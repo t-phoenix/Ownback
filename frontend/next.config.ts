@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
       { source: "/icons/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ];
   },
+  // One llms.txt, kept with the marketing site; without this the app shell answers /llms.txt.
+  async redirects() {
+    return [{ source: "/llms.txt", destination: "https://www.ownback.tech/llms.txt", permanent: false }];
+  },
   async rewrites() {
     return API.startsWith("http") ? [{ source: "/api/:path*", destination: `${API}/:path*` }] : [];
   },

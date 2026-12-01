@@ -1,10 +1,17 @@
 # Ownback socials launch kit
 
+Rules for the ongoing content (pillars, narration, comments, compliance): [../content/PLAYBOOK.md](../content/PLAYBOOK.md).
+
 All images were rendered from the real Ownback mark (`frontend/components/logo.tsx`, extruded in three.js).
 To re-render: `node business/socials/src/render.mjs` (it uses your installed Chrome).
 
 | File | Use |
 |---|---|
+| `ownback-logo.svg` | Flat Slice mark (mint + gold, transparent). Web, docs, favicons |
+| `ownback-logo-3d-2048.svg` | Vector 3D Slice mark (transparent). Same composition as the PNG master |
+| `ownback-avatar-1000x1000.svg` | Vector avatar: 3D mark on dark green. X / YouTube profile |
+| `ownback-logo-lockup.svg` | Mark + “Ownback” wordmark for dark backgrounds (outlined paths) |
+| `ownback-logo-lockup-light.svg` | Same lockup for light backgrounds |
 | `ownback-logo-3d-2048.png` | 2048² transparent master logo: press, decks, website |
 | `ownback-avatar-1000x1000.png` | Profile picture on X and YouTube (both crop it to a circle; the logo sits inside the safe area) |
 | `ownback-x-header-1500x500.png` | X header. The text sits right of the avatar overlap. |
@@ -22,10 +29,10 @@ To re-render: `node business/socials/src/render.mjs` (it uses your installed Chr
 
 **Bio** (≤160 characters):
 ```
-Own what you buy. A small share of every purchase goes into the companies behind it: Apple, TSMC, even gold. You approve every buy. Built at @ETHGlobal Mumbai.
+Own what you buy. A small share of every purchase goes into the companies behind it: Apple, TSMC, even gold. You approve every buy. Built at @ETHGlobal.
 ```
 
-**Location:** `Mumbai, India` · **Website:** `ownback.tech` · **Birthday:** leave it hidden.
+**Location:** `Onchain` · **Website:** `ownback.tech` · **Birthday:** leave it hidden.
 
 **Header and avatar:** the files above. Under Profile → Edit, also set *Professional category: Technology / Fintech* (optional).
 
@@ -60,7 +67,7 @@ Nothing ever buys without your signature.
 ```
 4/
 ```
-Built in 36 hours at @ETHGlobal Mumbai.
+Built in 36 hours at @ETHGlobal.
 
 Join the waitlist → ownback.tech
 
@@ -82,7 +89,7 @@ Ownback puts a small share of every purchase into the companies behind it. Snap 
 
 You approve every buy. Nothing happens without your signature.
 
-Built at ETHGlobal Mumbai.
+Built at ETHGlobal.
 Waitlist: https://ownback.tech
 ```
 **Links** (Customization → Profile → Links): `Website → https://ownback.tech` and `X → https://x.com/ownbacktech`
@@ -99,7 +106,7 @@ Ten years of MacBooks, AirPods, iPhones and Watches, and never a single share of
 
 Ownback fixes that. Snap any receipt, and 5% goes into a USDC jar. When the jar is full, you approve, and it buys tokenized shares of the companies behind what you bought, straight into your own wallet.
 
-Built at ETHGlobal Mumbai. Join the waitlist: https://ownback.tech
+Built at ETHGlobal. Join the waitlist: https://ownback.tech
 
 Not financial advice. Tokenized stocks carry market risk.
 
@@ -124,7 +131,7 @@ A live, end-to-end Ownback demo on mainnet: from a receipt to tokenized Apple sh
 1:53 Own what you buy
 
 Waitlist: https://ownback.tech
-Built at ETHGlobal Mumbai.
+Built at ETHGlobal.
 
 Not financial advice. Tokenized stocks carry market risk.
 ```

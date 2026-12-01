@@ -2,15 +2,13 @@
 (function () {
   const wrap = document.getElementById('cards'), tally = document.getElementById('tally');
   if (!wrap) return;
-  const RATE = 83.66; // ₹ per $, example
   const POOL = [
-    { item: 'iPhone 16 · 128 GB', inr: 79900, tk: 'AAPL', co: 'Apple', px: 231.4, also: 'and pieces of TSMC and Corning' },
-    { item: 'Nike running shoes', inr: 7495, tk: 'NKE', co: 'Nike', px: 75, also: '' },
-    { item: 'Starbucks cold coffee × 14', inr: 4410, tk: 'SBUX', co: 'Starbucks', px: 95, also: '' },
-    { item: 'Echo Dot, ordered on Amazon', inr: 5499, tk: 'AMZN', co: 'Amazon', px: 205, also: '' },
-    { item: 'Uber rides, last month', inr: 2340, tk: 'UBER', co: 'Uber', px: 75, also: '' },
+    { item: 'iPhone 16 · 128 GB', price: 955, tk: 'AAPL', co: 'Apple', px: 231.4, also: 'and pieces of TSMC and Corning' },
+    { item: 'Nike running shoes', price: 89.99, tk: 'NKE', co: 'Nike', px: 75, also: '' },
+    { item: 'Starbucks cold coffee × 14', price: 52.5, tk: 'SBUX', co: 'Starbucks', px: 95, also: '' },
+    { item: 'Echo Dot, ordered on Amazon', price: 49.99, tk: 'AMZN', co: 'Amazon', px: 205, also: '' },
+    { item: 'Uber rides, last month', price: 28.4, tk: 'UBER', co: 'Uber', px: 75, also: '' },
   ];
-  const usd = (inr) => inr * .05 / RATE;
   const fmt = (n) => (n >= 1 ? n.toFixed(2) : n.toFixed(4));
   const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch { /* unsupported */ } };
   let deck = [], done = 0, saved = 0;
@@ -42,9 +40,9 @@
   }
 
   function card(o, idx) {
-    const share = usd(o.inr), maker = share * .7, qty = maker / o.px;
+    const share = o.price * .05, maker = share * .7, qty = maker / o.px;
     const el = document.createElement('article'); el.className = 'card';
-    el.innerHTML = `<div class="top"><i>ORDER · ${['12', '18', '24'][idx]} NOV</i><b>${o.item}</b><span>₹${o.inr.toLocaleString('en-IN')}</span></div>
+    el.innerHTML = `<div class="top"><i>ORDER · ${['12', '18', '24'][idx]} NOV</i><b>${o.item}</b><span>$${o.price.toLocaleString('en-US', { minimumFractionDigits: o.price % 1 ? 2 : 0 })}</span></div>
       <div class="prize"><span class="you">You’d own</span><span class="qty">${fmt(qty)}</span><span class="tk">${o.tk} · ${o.co}</span><span class="also">${o.also}</span>
       <span class="math">5% = $${share.toFixed(2)} · 70% to the maker</span></div><canvas aria-label="Scratch area for ${o.item}"></canvas><span class="sheen"></span>`;
     const prize = el.querySelector('.prize'), cv = el.querySelector('canvas');

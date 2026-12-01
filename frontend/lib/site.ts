@@ -1,8 +1,12 @@
 /** Canonical site facts used by metadata, sitemap, manifest and structured data. One place, so they never drift. */
 
 function siteUrl(): string {
-  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
-  if (explicit) return explicit.replace(/\/$/, "");
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) {
+    // A comma-joined value once broke every canonical and sitemap URL silently; fail the build instead.
+    if (!/^https?:\/\/[^\s,/]+(\/[^\s,]*)?$/.test(explicit)) throw new Error(`NEXT_PUBLIC_SITE_URL must be one URL, got "${explicit}"`);
+    return explicit.replace(/\/$/, "");
+  }
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
   if (vercel) return `https://${vercel}`;
   return "http://localhost:3000";

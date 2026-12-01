@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 const steps = [
   { name: "Add a purchase", text: "Snap a receipt or an order screenshot, record a voice note, or type it in. A private AI model on 0G reads the shop, item, amount and date. The photo is deleted after reading; only those four fields are kept." },
-  { name: "See who is behind it", text: "Ownback finds the maker, the companies that supply it and the materials inside it. For a ₹79,900 iPhone that is Apple, then TSMC, Qualcomm and Corning, then gold and silver. You can untick any of them." },
+  { name: "See who is behind it", text: "Ownback finds the maker, the companies that supply it and the materials inside it. For a $955 iPhone that is Apple, then TSMC, Qualcomm and Corning, then gold and silver. You can untick any of them." },
   { name: "Your share fills jars", text: "You choose 2–10% of each purchase (5% by default). It is split 70 / 20 / 10 across maker, suppliers and materials, in US dollars (USDC), into jars inside your own vault on Arc. When a jar reaches the capacity you set, it shows as ready to buy." },
   { name: "You approve the buy", text: "When a jar reaches $5 (you can set $1–$50), we remind you on Sunday. You see the live price, the most you will pay (+1%) and every fee in dollars and percent, capped at 5% by default. Nothing buys without your OK." },
   { name: "Shares land in your wallet", text: "Approved buys go through the cheapest venue within your fee limit, and the shares land in your own Solana wallet. Each step leaves a public proof trail you can open." },
@@ -25,7 +25,7 @@ const faqs = [
   { q: "What does it cost?", a: "Fees are shown in dollars and percent before every buy and are capped by you (5% of each buy by default). If fees would be higher, the jar waits. The network fee for saving a purchase is covered." },
   { q: "Is my receipt stored?", a: "No. Receipts and emails are read by a private AI model on 0G and are not stored. Only the shop, item, amount and date are kept, and you can delete them any time." },
   { q: "What if a brand isn't listed?", a: "If a brand is private or has no tracker yet, you can put your share into a fallback such as the S&P 500, or skip the purchase. Nothing is saved without your confirmation." },
-  { q: "Where is Ownback available?", a: "Ownback isn't available in the US: the shares it buys aren't offered to US persons. It is built first for people in India and other non-US markets." },
+  { q: "Where is Ownback available?", a: "Ownback isn't available in the US: the shares it buys aren't offered to US persons." },
 ];
 
 const jsonLd = {

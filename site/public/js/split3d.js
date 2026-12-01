@@ -49,7 +49,7 @@
     x.fillStyle = '#0f7b4f'; x.beginPath(); x.moveTo(78, 168); x.lineTo(78, 132); x.arc(78, 168, 36, -Math.PI / 2, 0, true); x.closePath(); x.fill();
     x.fillStyle = '#e9b949'; x.beginPath(); x.moveTo(84, 162); x.lineTo(84, 126); x.arc(84, 162, 36, -Math.PI / 2, 0, false); x.closePath(); x.fill();
     x.fillStyle = '#121212'; x.font = F(800, 40, 'Bricolage Grotesque'); x.fillText('Ownback', 136, 180);
-    x.font = F(700, 22, 'JetBrains Mono'); x.fillStyle = '#6b6b66'; x.fillText('FROM YOUR IPHONE 16 · ₹79,900', 56, 270);
+    x.font = F(700, 22, 'JetBrains Mono'); x.fillStyle = '#6b6b66'; x.fillText('FROM YOUR IPHONE 16 · $955', 56, 270);
     x.fillStyle = '#121212'; x.font = F(800, 112, 'Bricolage Grotesque'); x.fillText('$47.75', 50, 390);
     x.save(); x.translate(56, 420); x.rotate(-.03); x.fillStyle = '#ff2e88'; x.fillRect(0, 0, 300, 46); x.fillStyle = '#fff'; x.font = F(700, 26); x.fillText('5% set aside for you', 14, 32); x.restore();
     const bx = 56, bw = W - 112; [[.7, '#0f7b4f'], [.2, '#e9b949'], [.1, '#ff2e88']].reduce((o, [k, c]) => { x.fillStyle = c; x.fillRect(bx + o * bw, 520, k * bw - 6, 34); return o + k; }, 0);

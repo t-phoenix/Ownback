@@ -1,3 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin
+
+Sitemap: https://www.ownback.tech/sitemap.xml
+Sitemap: https://app.ownback.tech/sitemap.xml

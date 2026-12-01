@@ -1,0 +1,33 @@
+# Ownback
+
+> Ownback is a borderless onchain app: a small share of every purchase goes into USDC jars for the companies behind it, and you approve each buy of tokenized shares into your own wallet. Not related to OwnBackup.
+
+- Snap a receipt or an order screenshot. A private AI model on 0G reads it and finds who is behind each item: the maker (an iPhone points to Apple), the companies behind it (TSMC, Qualcomm) and the raw materials (gold).
+- 5% of the purchase by default (2–10%) goes into a USDC jar for each, split 70% maker, 20% companies behind it, 10% materials. The jars live in a vault on Arc.
+- When a jar is full, the app shows the live price, maximum slippage and every fee in dollars. Nothing buys without the user's signature.
+- The money moves to the user's own Solana account with Circle CCTP, and a Jupiter swap buys tokenized shares (xStocks) into the user's own wallet. Ownback pays the Solana gas.
+- Sign in with Google; wallets are created for the user, with no seed phrase.
+- Free for the first 1,000 people. Market and network fees still apply and are shown before each buy.
+- Tokenized stocks are not offered to US persons. Not financial advice; tokenized stocks carry market risk.
+- Built in 36 hours at ETHGlobal in November 2026; live on mainnet.
+
+## Pages
+
+- [Home](https://www.ownback.tech/): the story, the four steps and the FAQ
+- [How it works](https://app.ownback.tech/how-it-works): every step, with the FAQ
+- [Risks](https://app.ownback.tech/risks): what can go wrong, in plain words
+- [Terms](https://app.ownback.tech/terms)
+- [App](https://app.ownback.tech)
+
+## Onchain proof
+
+- [OwnbackVault on Arc mainnet](https://explorer.arc.io/address/0x273104299Bb7795aC06ef1cAac59C88E3EFEB864)
+- [Solana buy relay](https://solscan.io/account/DakifiCe43yFhZTctiAEMh4bRT7ZYwFJbBC7fMsMARwN)
+- [A real mainnet buy: USDC to AAPLx through Jupiter](https://solscan.io/tx/z8KApSXD4pjJBSokMvfRJqbcr7ChNjbGndwDv2XLoCUDNM1to8CfG8H23poEZCTmHsHb8j1h4hiySbNiyqZ3wxr)
+
+## Elsewhere
+
+- [X](https://x.com/ownbacktech)
+- [YouTube](https://www.youtube.com/@ownbacktech)
+- [GitHub](https://github.com/t-phoenix/Ownback)
+- [Product Hunt](https://www.producthunt.com/posts/ownback)

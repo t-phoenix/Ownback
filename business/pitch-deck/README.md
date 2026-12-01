@@ -2,13 +2,15 @@
 
 14-slide story deck: from an iPhone receipt to "own a piece of it".
 
-- **Live deck (view, present, export PPTX/PDF):** https://claude.ai/artifact/8dkUKzrSxgjTPLfXZR1y3a
-- **Built with:** the claude.ai Slides artifact type. Each slide is one `<section>` on a 1920×1080 canvas, with speaker notes in `<aside>`.
-- **Snapshot:** published version 9, 10 Nov 2026.
+- **Share this for EthGlobal Spotlight:** [`Ownback · EthGlobal Spotlight.pdf`](./Ownback%20·%20EthGlobal%20Spotlight.pdf)
+- **Regenerate PDF:** `node export-pdf.mjs` (needs Google Chrome + ImageMagick). Screenshots each slide at exact 1920×1080 with a fixed header/body/footer shell so footers never overlay content.
+- **Live deck (view / present):** https://claude.ai/artifact/8dkUKzrSxgjTPLfXZR1y3a
+- **Built with:** HTML slides on a 1920×1080 canvas; speaker notes live in `<aside>` and are stripped from the shareable PDF.
 
 ## Files
 
 - `deck.json`: slide order, sections, fonts.
+- `export-pdf.mjs`: builds `export/spotlight-deck.html` and prints the Spotlight PDF.
 - `slides/<id>.html`: one file per slide, in the order below.
 
 | # | id | Headline |
@@ -47,6 +49,6 @@ Slides use `/_blob/<id>` URLs, which work only inside the artifact. The source f
 - Ledger Green tokens from `frontend/design-tokens.md`. Fonts: Bricolage Grotesque, Source Sans 3, JetBrains Mono.
 - Figures come from `docs/tx-log.md` (mainnet vault, $0.30 → AAPLx smoke test), `docs/01` (example split) and `business/funding-roadmap.md` (competitors, revenue, gates, ask).
 
-## Still to fill
+## Spotlight close
 
-The close slide still has the placeholders `[OWNBACK URL]` and `[TEAM NAMES]`.
+Close slide ask is framed for ETHGlobal Spotlight (audience + feedback → 1,000 owners), with `ownback.tech` and Abhinil Agarwal on the footer.

@@ -160,7 +160,7 @@
   const msgs = [...document.querySelectorAll('#thread .msg')], order = $('order'), lock = $('lock');
   const jartags = [...shots.jars.el.querySelectorAll('.jartag')], ripple = $('ripple'), approved = $('approved');
   const set = (el, cls, on) => el.classList.toggle(cls, !!on);
-  const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+  const usd = (n) => '$' + Math.round(n).toLocaleString('en-US');
   let capNow = null, capTimer = 0;
   function caption(html) {
     if (html === capNow) return; capNow = html; capEl.classList.remove('on'); clearTimeout(capTimer);
@@ -246,7 +246,7 @@
     if (window.OBCoin) window.OBCoin.active = used.has('hero');
     caption(typeof cap === 'function' ? cap(t) : cap || null);
     const hi = HUD_ON.indexOf(name); set(hud, 'on', hi >= 0);
-    if (hi >= 0) spentEl.textContent = inr(27723 * ease(hi === 0 ? t * .45 : hi === 1 ? .45 + t * .55 : 1));
+    if (hi >= 0) spentEl.textContent = usd(331 * ease(hi === 0 ? t * .45 : hi === 1 ? .45 + t * .55 : 1));
     set(endcta, 'on', (name === 'vault' && t > .6) || name === 'vaultIn');
     hint.style.opacity = cur < .004 ? 1 : 0;
     stage.dataset.scene = name;

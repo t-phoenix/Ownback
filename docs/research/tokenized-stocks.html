@@ -1,0 +1,428 @@
+<title>Tokenized Stocks Census</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a research ledger. Wide single column, sections as numbered chapters of the report, data tables in their own scroll boxes. Ownback mint + gold on deep green. */
+:root{
+  --bg:#f5f8f6; --surface:#ffffff; --ink:#0f2a22; --muted:#55706a; --line:#d7e3de;
+  --accent:#0f8f6e; --accent-soft:#e1f3ec; --gold:#b9821c; --gold-soft:#f8eed8;
+  --pass:#13895f; --pass-bg:#dcf2e7; --warn:#a96a00; --warn-bg:#fbefd5; --fail:#c0392b; --fail-bg:#f9e0dc; --unk:#6f7d79; --unk-bg:#e8eeec;
+  --f-display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Manrope",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1a15; --surface:#11241d; --ink:#e4f1ec; --muted:#93aca5; --line:#24403a;
+  --accent:#4fd1a5; --accent-soft:#163a2f; --gold:#e3b04f; --gold-soft:#3a2f17;
+  --pass:#5fd39f; --pass-bg:#173a2b; --warn:#f0b54a; --warn-bg:#3b2e14; --fail:#ff8a7a; --fail-bg:#43201b; --unk:#9fb0ab; --unk-bg:#1f312b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1a15; --surface:#11241d; --ink:#e4f1ec; --muted:#93aca5; --line:#24403a;
+  --accent:#4fd1a5; --accent-soft:#163a2f; --gold:#e3b04f; --gold-soft:#3a2f17;
+  --pass:#5fd39f; --pass-bg:#173a2b; --warn:#f0b54a; --warn-bg:#3b2e14; --fail:#ff8a7a; --fail-bg:#43201b; --unk:#9fb0ab; --unk-bg:#1f312b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--f-body)}
+.wrap{max-width:1180px;margin:0 auto;padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:56px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.02em}
+h2{font-size:clamp(22px,3vw,30px);letter-spacing:-.01em}
+h3{font-size:18px}
+p{margin:0;max-width:72ch}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eyebrow{font:600 12px/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.muted{color:var(--muted)}
+.num,td.n,th.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+section{display:flex;flex-direction:column;gap:18px;min-width:0}
+header{display:flex;flex-direction:column;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.kpi{background:var(--surface);padding:16px 18px;display:flex;flex-direction:column;gap:4px}
+.kpi b{font:600 26px/1.1 var(--f-mono);font-variant-numeric:tabular-nums}
+.kpi span{font-size:12.5px;color:var(--muted)}
+.takeaways{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:0;margin:0;list-style:none}
+.takeaways li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.takeaways strong{font-family:var(--f-display);font-size:16px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 11.5px/1.3 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface);position:sticky;top:0;z-index:1}
+td.n,th.n{text-align:right;white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+.bar{display:flex;align-items:center;gap:8px;min-width:150px}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--accent)}
+.bar.gold i{background:var(--gold)}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:26px;padding:2px 7px;border-radius:999px;font:600 11px/1.5 var(--f-mono);white-space:nowrap}
+.P{color:var(--pass);background:var(--pass-bg)} .W{color:var(--warn);background:var(--warn-bg)} .F{color:var(--fail);background:var(--fail-bg)} .U{color:var(--unk);background:var(--unk-bg)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.hist{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;align-items:end;height:180px;padding:12px 12px 0;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.hist div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;min-width:0}
+.hist i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--accent)}
+.hist i.w{background:var(--gold)} .hist i.f{background:var(--fail)}
+.hist small{font:500 11px var(--f-mono);color:var(--muted)}
+.hist-x{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;padding:6px 12px 0;font:500 10.5px var(--f-mono);color:var(--muted);text-align:center}
+.mechs{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+.mech{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.mech .who{font:500 12px var(--f-mono);color:var(--gold)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:500 12px var(--f-mono)}
+.flow span{background:var(--accent-soft);color:var(--ink);padding:4px 8px;border-radius:6px}
+.flow em{font-style:normal;color:var(--muted)}
+.mech ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.group ol{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+.group li{display:grid;grid-template-columns:44px 1fr;gap:10px;font-size:14px}
+.group li code{font:600 12px var(--f-mono);color:var(--accent);padding-top:2px}
+.group li .rule{font-size:12.5px;color:var(--muted)}
+.auto{font:600 10px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-left:6px}
+.matrix th.iss{writing-mode:initial;text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink);white-space:nowrap}
+.matrix td{text-align:center;vertical-align:middle}
+.matrix td:first-child,.matrix th:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:2;min-width:220px}
+.matrix td.note{font-size:12px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.controls input,.controls select{font:14px var(--f-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.controls input{flex:1 1 220px}
+.controls button{font:600 13px var(--f-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+.controls button:hover{border-color:var(--accent)}
+.explorer{max-height:620px}
+.verdict{font:600 11px var(--f-mono);white-space:nowrap}
+.src{font-size:13px;columns:2 320px;column-gap:28px;margin:0;padding-left:18px}
+.src li{break-inside:avoid;margin-bottom:6px}
+.callout{background:var(--gold-soft);border-radius:10px;padding:14px 16px;font-size:14px;max-width:none}
+.small{font-size:13px}
+@media (prefers-reduced-motion:no-preference){.bar i,.hist i{transition:width .4s ease,height .4s ease}}
+</style>
+
+<div class="wrap">
+<header>
+  <span class="eyebrow">Ownback research · snapshot 20 Nov 2026</span>
+  <h1>Tokenized Stocks Census</h1>
+  <p>Every tokenized stock and ETF CoinGecko tracks, grouped by issuer, priced against the real exchange, with how each issuer works, who has audited it, and the checks Ownback should run before any jar buys one.</p>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<section id="overview">
+  <span class="eyebrow">01 · Overview</span>
+  <h2>What the data says</h2>
+  <ul class="takeaways" id="takeaways"></ul>
+  <p class="callout"><b>How to read the price gap.</b> Exchange reference prices are Thursday 19 Nov's close plus after-hours (data as of 21:00 UTC). Token prices are CoinGecko's latest, fetched Friday 20 Nov before the US open. When the exchange is closed, a gap is normal: the token keeps trading and the stock doesn't. Only gaps during market hours point to a broken peg.</p>
+</section>
+
+<section id="issuers">
+  <span class="eyebrow">02 · Market</span>
+  <h2>Issuers by trading volume</h2>
+  <p class="muted small">"Active" means at least $10k traded in 24 hours and a matched exchange price. Median gap and "within 1%" are measured on active tokens only. "Stale" means CoinGecko hasn't seen a price update for over 24 hours, which usually means nobody is trading it.</p>
+  <div class="scroll"><table id="issuerTable"></table></div>
+</section>
+
+<section id="gap">
+  <span class="eyebrow">03 · Peg</span>
+  <h2>How far tokens drift from the exchange price</h2>
+  <p>Absolute gap between the token's price and the exchange price, for active tokens. Most good issuers sit under 0.5%. Gaps over 3% usually mean a thin pool, a stale price, or a corporate action the token hasn't applied yet.</p>
+  <div><div class="hist" id="hist"></div><div class="hist-x" id="histx"></div></div>
+</section>
+
+<section id="mechanisms">
+  <span class="eyebrow">04 · Mechanisms</span>
+  <h2>How tokenized stocks work behind the scenes</h2>
+  <p>Every token in this list follows one of five designs. The design decides what you own, who you can claim against if the issuer fails, and why the price can drift.</p>
+  <div class="mechs">
+    <article class="mech">
+      <h3>1 · Custody-backed note</h3>
+      <span class="who">xStocks · Ondo · Robinhood · Coinbase · bStocks · ST0x · EQX</span>
+      <div class="flow"><span>Authorized participant</span><em>→ buys</em><span>Real share at broker</span><em>→ held by</em><span>Custodian (e.g. Alpaca)</span><em>→ issuer mints</em><span>Token 1:1</span></div>
+      <ul>
+        <li>An issuing company (often an SPV in Jersey, BVI, ADGM or Liechtenstein's regime) buys the share and issues a token that tracks it. Legally the token is a debt note or certificate. You're a creditor of the issuer, not a shareholder.</li>
+        <li>Only verified, KYC'd participants can mint and redeem, and only while the exchange is open. Everyone else trades the token on a DEX or exchange.</li>
+        <li>Arbitrage keeps the price close: if the token trades above the share, participants mint and sell, and if it trades below, they buy and redeem. Off-hours that loop stops and the price floats.</li>
+        <li>Dividends and splits are applied with an on-chain multiplier or rebase. A wallet that reads the raw balance without the multiplier shows the wrong amount.</li>
+      </ul>
+    </article>
+    <article class="mech">
+      <h3>2 · Broker-held share with a token record</h3>
+      <span class="who">Dinari dShares · Backpack Securities</span>
+      <div class="flow"><span>User order</span><em>→</em><span>Registered broker-dealer buys</span><em>→</em><span>Share in custodial account</span><em>→</em><span>Token sent to wallet</span></div>
+      <ul>
+        <li>A regulated broker-dealer buys the share for you and holds it. The token is your claim on that brokerage position.</li>
+        <li>Redemption is part of the design: send the token to the order contract and the broker sells, or delivers the share where that's offered.</li>
+        <li>Stronger legal standing than a note, but secondary liquidity is usually thin. Dinari trades only about $0.3M a day.</li>
+      </ul>
+    </article>
+    <article class="mech">
+      <h3>3 · Pre-IPO SPV wrapper</h3>
+      <span class="who">PreStocks · Republic · Tessera · Gate</span>
+      <div class="flow"><span>SPV buys private shares</span><em>→</em><span>Tokens = slices of the SPV</span><em>→</em><span>Trade on DEX</span></div>
+      <ul>
+        <li>The token is an economic interest in a vehicle that says it holds private-company shares. It gives no ownership, voting or information rights.</li>
+        <li>The company may refuse the transfer. In May 2026 Anthropic and OpenAI said SPV transfers of their stock were void, and the tokens fell 34–39% in a week.</li>
+        <li>When the company lists, the token must be swapped into a listed-stock token before a deadline, or it expires.</li>
+      </ul>
+    </article>
+    <article class="mech">
+      <h3>4 · Native ledger shares</h3>
+      <span class="who">Aktionariat · Figure · Securitize</span>
+      <div class="flow"><span>Company issues shares</span><em>→ directly as</em><span>Tokens on a register</span></div>
+      <ul>
+        <li>The token is the share itself: a Swiss ledger-based security, or a register entry kept by a transfer agent. You are a real shareholder.</li>
+        <li>These are mostly small private companies or funds, not the large public stocks that Ownback's receipts point to. Volume is near zero.</li>
+      </ul>
+    </article>
+    <article class="mech">
+      <h3>5 · Synthetic or perpetual</h3>
+      <span class="who">Hyperliquid HIP-3 markets (not in this list)</span>
+      <div class="flow"><span>Oracle price</span><em>→</em><span>USDC-margined perp</span><em>→</em><span>Funding, leverage</span></div>
+      <ul>
+        <li>No share exists anywhere. You hold a derivative position priced by an oracle, with funding rates and liquidation risk.</li>
+        <li>Useful as a price signal (Ownback's registry already tracks 324 such markets), but it can't be used to "own what you buy".</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section id="profiles">
+  <span class="eyebrow">05 · Issuers</span>
+  <h2>Who issues them, who holds the shares, who audited the code</h2>
+  <p class="muted small">From issuer docs, filings and news coverage. "Not found" means no public evidence turned up in this research. It doesn't mean the thing doesn't exist, but a buyer can't rely on it until it's found.</p>
+  <div class="scroll"><table id="profileTable"></table></div>
+</section>
+
+<section id="checks">
+  <span class="eyebrow">06 · Checks</span>
+  <h2>What to check before buying a tokenized asset</h2>
+  <p>Twenty checks in four groups. <b>I-checks</b> describe the issuer and change rarely, so they're reviewed by hand and re-checked monthly. <b>T-checks</b> describe one token at one moment and can run automatically before every buy. Checks marked <span class="auto">auto</span> can run from public APIs today.</p>
+  <div class="checks" id="checkGroups"></div>
+</section>
+
+<section id="matrix">
+  <span class="eyebrow">07 · Matrix</span>
+  <h2>Issuer check matrix</h2>
+  <div class="legend"><span><i class="chip P">P</i> passes</span><span><i class="chip W">W</i> partial or caveat</span><span><i class="chip F">F</i> fails</span><span><i class="chip U">?</i> no public evidence found</span><span><i class="chip U">–</i> not applicable</span></div>
+  <div class="scroll"><table class="matrix" id="matrixTable"></table></div>
+  <p class="muted small">Grade: <b>A</b> = custody, attestation, audit and legal claim all pass. <b>B</b> = all four have evidence, but some only partly pass. <b>C</b> = at least one fails or has no public evidence, because a buyer can't rely on what nobody has published. Ownback's rule should be: buy only from A or B issuers, and only when every T-check for the token passes at that moment.</p>
+</section>
+
+<section id="explorer">
+  <span class="eyebrow">08 · Tokens</span>
+  <h2>Every token, with its automatic checks</h2>
+  <p class="muted small">T1 liquidity (24h volume ≥ $100k, partial ≥ $10k) · T2 price gap (≤ 1%, partial ≤ 3%) · T3 fresh price (updated in the last 24h) · T4 age (trading ≥ 90 days, partial ≥ 30; known for the top tokens only) · T5 supply (market value ≥ $1M, partial ≥ $100k). The verdict also counts the issuer's grade from the matrix.</p>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search ticker or company, e.g. AAPL or Apple" aria-label="Search tokens">
+    <select id="fIssuer" aria-label="Filter by issuer"><option value="">All issuers</option></select>
+    <select id="fVerdict" aria-label="Filter by verdict"><option value="">All verdicts</option><option>Ready</option><option>Review</option><option>Blocked</option></select>
+    <select id="sort" aria-label="Sort tokens"><option value="vol">Sort: 24h volume</option><option value="mcap">Sort: market value</option><option value="gap">Sort: largest gap</option><option value="sym">Sort: ticker</option></select>
+    <span class="muted small num" id="count"></span>
+  </div>
+  <div class="scroll explorer"><table id="tokTable"></table></div>
+  <div class="controls"><button id="more" type="button">Show 100 more</button></div>
+</section>
+
+<section id="method">
+  <span class="eyebrow">09 · Method</span>
+  <h2>How this was built, and its limits</h2>
+  <ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;max-width:80ch">
+    <li><b>Token list:</b> CoinGecko categories for tokenized stocks, ETFs, pre-IPO and each issuer's ecosystem, merged by coin ID on 20 Nov 2026. CoinGecko lists 139 xStocks, while xStocks' own catalogue has 1,435, so tokens CoinGecko doesn't track (mostly illiquid) are missing here. Ownback's registry in <code>database/registry</code> holds the issuer-side lists.</li>
+    <li><b>Issuer:</b> taken from CoinGecko's issuer category, or else from the token's name. CoinGecko files Reality (rTokens on Arbitrum) and Remora (rStocks on Solana) in one category, so they are shown together.</li>
+    <li><b>Exchange price:</b> the underlying ticker comes from the token symbol with the issuer's prefix or suffix removed (NVDAx → NVDA). Gaps over 50% are treated as a wrong match (a split, a different share class, or a different company), excluded from the stats, and shown as "no match".</li>
+    <li><b>Age:</b> the first daily price in CoinGecko's history, fetched for the highest-volume tokens of each issuer. The free API only returns the last 365 days, so older tokens show "1 yr+". CoinGecko may also start tracking a token after it launched, so every age is a lower bound. Tokens without a fetched age can't reach "Ready" and show as "Review".</li>
+    <li><b>Volume</b> is CoinGecko's 24h figure across the venues it tracks. Centralized-exchange volume can be inflated, and some issuers trade mostly inside their own exchange (bStocks on Binance, Robinhood in its app).</li>
+    <li><b>Not advice.</b> This is a technical and operational review for Ownback's buy pipeline, not an investment recommendation.</li>
+  </ul>
+  <h3>Sources</h3>
+  <ol class="src" id="sources"></ol>
+</section>
+</div>
+
+<script>
+const fmt$=v=>v==null?'–':v>=1e9?'$'+(v/1e9).toFixed(2)+'B':v>=1e6?'$'+(v/1e6).toFixed(1)+'M':v>=1e3?'$'+(v/1e3).toFixed(0)+'k':'$'+Math.round(v);
+const fmtP=v=>v==null?'–':v>=1000?v.toFixed(0):v>=1?v.toFixed(2):v.toPrecision(3);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const chip=(c,t)=>`<span class="chip ${c==='?'||c==='–'?'U':c}" title="${esc(t||'')}">${c}</span>`;
+
+/* Issuer-level checks. Status codes: P pass, W partial, F fail, ? unknown, – n/a */
+const CHECKS=[
+ {g:'Identity: is this the real token?',items:[
+  ['I1','Official mint list','The issuer publishes every mint or contract address on its own site or API.','Address must match the issuer list exactly, per chain.',1],
+  ['I2','Independent listing','An index (CoinGecko, block explorer label) lists the same address.','Two sources plus an on-chain read (Ownback\'s existing three-source gate).',1],
+  ['I3','On-chain identity','symbol(), decimals and mint authority read from the chain match the issuer\'s docs.','Mint or upgrade authority must belong to the issuer.',1],
+  ['I4','Not a copycat or wrapper','Not a wrapped, bridged or meme token that borrows a stock name.','Reject names like "Wrapped …" or tokens from launchpads.',1]]},
+ {g:'Backing and legal: is there a real share behind it?',items:[
+  ['I5','Regulated issuer','A legal issuer with a prospectus or licence in a named regime.','Named entity plus regulator; unknown counts as a fail for new issuers.',0],
+  ['I6','Named custodian','The shares sit with a named, regulated custodian or broker, kept apart from the issuer\'s own funds.','Custodian named in issuer docs.',0],
+  ['I7','Reserve attestation','An independent firm confirms the shares exist and match token supply.','At least weekly, by a named third party; latest report under 35 days old.',0],
+  ['I8','Holder\'s legal claim','What you can claim if the issuer fails: the share itself, a secured claim, or only an unsecured debt.','Secured or bankruptcy-remote passes; unsecured creditor fails.',0],
+  ['I9','Redemption path','A documented way to turn tokens back into the share or its cash value.','Redemption open to some holders, with the KYC rules stated.',0],
+  ['I10','Company consent','For private companies: the company allows the transfer.','Any public objection from the company is an automatic fail.',0]]},
+ {g:'Contract and control: what can the code do?',items:[
+  ['I11','Published code audit','A named security firm audited the token contracts, and the report is public and covers the deployed version.','Report link plus deployed code matching the audited commit.',0],
+  ['I12','Admin powers disclosed','Freeze, blacklist, pause, upgrade and mint powers are documented, ideally behind a multisig and timelock.','Undisclosed upgrade powers count as a fail.',0],
+  ['I13','Corporate actions','Dividends and splits are applied on-chain (multiplier or rebase), and the method is documented.','Ownback must read the multiplier when it shows quantity.',0],
+  ['I14','Oracle price feed','A Chainlink or Pyth feed exists for the token.','Needed for any fair-price check other than the pool itself.',1],
+  ['I15','Eligibility clear','Who may hold it (country, KYC) is stated, and it matches Ownback\'s users.','Ownback must block regions the issuer excludes (e.g. the US).',0],
+  ['I16','Reachable by Ownback','On a chain Ownback can buy on today (Solana, via CCTP and Jupiter).','Other chains need a new route first.',1]]},
+ {g:'Market: is this a fair moment to buy this token?',items:[
+  ['T1','Liquidity','24h volume, and the price impact of the actual order on the route.','Volume ≥ $100k, and impact on the order ≤ 0.5% (Ownback measures impact on $1 today).',1],
+  ['T2','Price gap','Token price against the exchange price during market hours.','≤ 1% passes, ≤ 3% partial; when the exchange is closed, warn and cap slippage instead.',1],
+  ['T3','Fresh price','The pool and the oracle have both updated recently.','Oracle under 1 hour old during market hours; pool traded in the last 24h.',1],
+  ['T4','Age and track record','How long the token has traded.','≥ 90 days passes, ≥ 30 days partial.',1],
+  ['T5','Supply backing','Token supply × price, as a sanity check against the attestation.','Market value ≥ $1M, and supply never above the attested shares.',1],
+  ['T6','Market state','The exchange is open, the stock isn\'t halted, and no corporate action is pending.','Off-hours or halted: hold the buy, or show the risk and cap slippage.',1],
+  ['T7','Fee cap','Total fees within the user\'s limit.','(fee × 10,000) / amount ≤ maxFeeBps, as in docs/05.',1]]}
+];
+const ISS=['xStocks','Ondo','bStocks','Robinhood','Coinbase','Reality / Remora','Backpack','Dinari','ST0x','EQX','PreStocks','Anchored'];
+/* rows: check -> statuses per issuer in ISS order, with notes */
+const M={
+ I1:['P','P','P','P','P','W','W','P','P','W','P','?'],
+ I2:['P','P','P','P','P','P','P','P','P','P','P','P'],
+ I3:['P','P','?','?','?','?','?','?','?','?','?','?'],
+ I4:['W','P','P','P','P','P','P','P','P','P','P','?'],
+ I5:['P','P','W','P','P','?','W','P','P','W','F','?'],
+ I6:['P','P','W','P','P','W','W','P','?','?','F','?'],
+ I7:['P','P','W','?','?','P','?','W','?','?','F','?'],
+ I8:['W','W','W','W','W','?','P','P','F','W','F','?'],
+ I9:['W','W','W','W','W','?','P','P','?','?','W','?'],
+ I10:['–','–','–','–','–','–','–','–','–','–','F','–'],
+ I11:['?','P','?','?','?','?','?','P','?','?','?','?'],
+ I12:['W','W','W','?','W','?','?','?','?','?','?','?'],
+ I13:['P','P','P','P','P','?','?','?','?','?','–','?'],
+ I14:['P','P','?','P','P','W','?','?','?','?','F','?'],
+ I15:['P','P','W','W','W','?','?','P','W','?','?','?'],
+ I16:['P','P','F','F','F','W','P','F','F','F','P','F']
+};
+const NOTES={
+ xStocks:'I4: CoinGecko lists "Wrapped" xStocks too; buy only the base mint. I11: no published audit of Backed\'s contracts found (BlockEden, Oct 2025, and nothing since the Kraken deal).',
+ Ondo:'Audits by Spearbit, Cyfrin and Cantina (Feb 2026); daily attestation by Ankura Trust; upgradeable contracts.',
+ bStocks:'Issued by BTech Holdings (Binance affiliate) through an SPV; daily self-reported reconciliation; issuer can block addresses; BNB Chain only.',
+ Robinhood:'Jersey-issued debt securities; the 10-Q says holders have no rights in the underlying stock; EU only; mints happen on weekdays only.',
+ Coinbase:'Coinbase Onchain SPV Ltd (ADGM); Alpaca custody; freeze and blacklist for restricted regions; Base only; not for US users.',
+ 'Reality / Remora':'Reality (Arbitrum): daily proof of reserves by The Network Firm, over 100% reserves. Remora (Solana): monthly checks, Pyth prices, marked "Deprecated" on DeFiLlama.',
+ Backpack:'Tokens redeemable 1:1 for shares Backpack Securities holds; listed on Solana through Sunrise (Wormhole); custodian not named publicly.',
+ Dinari:'SEC-registered broker-dealer; Alpaca custody; audit by Hacken (per Dinari); reserve auditor not named; not on Solana.',
+ ST0x:'S01 Issuer GmbH under a Liechtenstein FMA-approved prospectus; holders are unsecured creditors; Base only.',
+ EQX:'EQX SPC Ltd (BVI); limited-recourse debt claim per ticker; native HIP-1 tokens on Hyperliquid since Oct 2026.',
+ PreStocks:'SPV economic interest with no rights; attestation promised but never published; Anthropic and OpenAI called SPV transfers void.',
+ Anchored:'No public issuer documentation found, and zero trading volume.'
+};
+function grade(i){const crit=['I6','I7','I8','I11'].map(k=>M[k][i]);if(crit.includes('F')||crit.includes('?'))return'C';if(crit.every(c=>c==='P'))return'A';return'B'}
+const GRADE=Object.fromEntries(ISS.map((n,i)=>[n,grade(i)]));
+
+const PROFILES=[
+ ['xStocks','Backed Finance (Kraken since Dec 2025)','Tracker certificate, 1:1 collateral','Alpaca, Maerki Baumann, InCore','Chainlink proof of reserve; cadence varies by source','None published','Jun 2025','Solana, Ethereum, Arbitrum, BNB, TON'],
+ ['Ondo','Ondo Global Markets (renamed Ondo Stocks, Jul 2026)','Contractual exposure, 1:1 backed','Alpaca; DTC-held shares from Jul 2026','Daily, Ankura Trust','Spearbit, Cyfrin, Cantina (Feb 2026)','Sep 2025','Ethereum, Solana, BNB, HyperEVM'],
+ ['bStocks','BTech Holdings (Binance affiliate)','SPV holds shares, 1:1 mint','Not named','Daily reconciliation (self-reported)','Not found','Jun 2026','BNB Chain'],
+ ['Robinhood','Robinhood (Jersey issuer)','Tokenized debt security, 1:1 backed','Custodied shares (EU)','Not found','Not found for token contracts','Jun 2025 (EU), chain Jul 2026','Robinhood Chain (Arbitrum L2)'],
+ ['Coinbase','Coinbase Onchain SPV Ltd (ADGM)','Claim on 1:1 custodied stock','Alpaca','Not found','Not found','Aug 2026','Base'],
+ ['Reality / Remora','Reality Protocol · Remora Markets','Custody-backed rTokens / rStocks','"Verified brokers"','Reality daily (The Network Firm); Remora monthly','Not found','2025–2026','Arbitrum, Morph, Solana'],
+ ['Backpack','Backpack Securities','Redeemable 1:1 for held shares','Backpack Securities','Not found','Not found','Jun 2026','Solana (via Sunrise)'],
+ ['Dinari','Dinari Securities LLC (SEC broker-dealer)','Broker-held share','Alpaca Securities','Independent firm, not named','Hacken (per Dinari)','2023–24','Ethereum, Base, Arbitrum, Avalanche'],
+ ['ST0x','S01 Issuer GmbH, Berlin','Unsecured contractual claim','Not found','Not found','Not found','2026','Base'],
+ ['EQX','EQX SPC Ltd (BVI)','Limited-recourse debt per ticker','Not found','Not found','Not found','Oct 2026','Hyperliquid (HIP-1)'],
+ ['PreStocks','PreStocks SPV','Economic interest in SPV, no rights','SPV (unverified)','Promised, never published','Not found','Aug 2025','Solana'],
+ ['Anchored','Unknown','Unknown','Unknown','Not found','Not found','–','Arbitrum, Base, Monad, Ethereum']
+];
+
+const SOURCES=[
+ ['CoinGecko API: categories and markets (fetched 20 Nov 2026)','https://www.coingecko.com/en/categories/tokenized-stock'],
+ ['Yahoo Finance spark API: exchange reference prices','https://finance.yahoo.com'],
+ ['Kraken: xStocks FAQ','https://support.kraken.com/articles/xstocks-faq'],
+ ['BlockEden: 58% market share, zero audits (xStocks, Oct 2025)','https://blockeden.xyz/blog/2025/10/30/xstocks/'],
+ ['Allium: xStocks, tokenized stocks you don\'t legally own','https://www.allium.so/blog/xstocks-tokenized-stocks-you-dont-legally-own/'],
+ ['Ledger Insights: Kraken acquires Backed','https://www.ledgerinsights.com/kraken-acquires-backed-after-xstocks-tokenized-securities-volumes-hit-10-billion/'],
+ ['Ondo: Trust & Transparency','https://docs.ondo.finance/ondo-global-markets/trust-and-transparency'],
+ ['MetaMask: What is Ondo Stocks?','https://metamask.com/news/what-is-ondo-stocks'],
+ ['bStocks official site','https://www.bstocks.finance/en'],
+ ['Finst: what are bStocks','https://finst.com/en/learn/articles/what-are-bstocks'],
+ ['Robinhood 10-Q, Q3 2026','https://www.sec.gov/Archives/edgar/data/0001783879/000178387926000167/hood-20260930.htm'],
+ ['SQD: Robinhood stock token volume on-chain','https://sqd.dev/learn/robinhood-stock-token-volume/'],
+ ['CoinDesk: Coinbase debuts tokenized stocks on Base','https://www.coindesk.com/business/2026/08/24/coinbase-debuts-tokenized-stocks-on-base-network-joining-race-to-bring-equities-on-blockchain'],
+ ['Base blog: Stocks just got updated','https://blog.base.org/tokenized-stocks'],
+ ['Crypto Briefing: Reality assets reach $138M on Arbitrum','https://cryptobriefing.com/reality-assets-138m-arbitrum-one/'],
+ ['DefiLlama: Remora Markets','https://defillama.com/protocol/remora-markets'],
+ ['PR Newswire: Backpack launches securities platform','https://www.prnewswire.com/news-releases/backpack-launches-securities-platform-bridging-traditional-and-digital-asset-markets-302788563.html'],
+ ['Crypto Times: tokenized Anthropic on Solana','https://www.cryptotimes.io/2026/11/19/tokenized-anthropic-shares-set-to-trade-24-7-on-solana-from-nasdaq-debut/'],
+ ['Dinari: dShares','https://dinari.com/dshares'],
+ ['ST0x FAQs','https://www.st0x.io/faqs'],
+ ['DeFi Prime: EQX share-backed equities for Hyperliquid','https://defiprime.com/eqx-unveils-tokenized-equities-on-hyperliquid'],
+ ['CoinDesk: Anthropic, OpenAI tokens plunge on SPV transfer warning','https://www.coindesk.com/markets/2026/05/13/anthropic-openai-tokens-plunge-nearly-40-as-ai-firms-warn-spv-transfers-are-invalid'],
+ ['Coinpaprika: tokenized pre-IPO shares explained','https://coinpaprika.com/education/tokenized-pre-ipo-shares/'],
+ ['SEC: Innovation Exemption for tokenized NMS stock (Sep 2026)','https://www.sec.gov/newsroom/press-releases/2026-90-sec-issues-innovation-exemption-facilitate-trading-tokenized-nms-stock-request-comment'],
+ ['Skadden: the Innovation Exemption framework','https://www.skadden.com/insights/publications/2026/09/sec-innovation-exemption-establishes']
+];
+
+function tokChecks(r){
+  const [sym,name,iss,u,price,ref,gap,vol,mcap,first,stale,chains,match]=r;
+  const t1=vol>=1e5?'P':vol>=1e4?'W':'F';
+  const t2=match==='mismatch'?'F':gap==null?'?':Math.abs(gap)<=1?'P':Math.abs(gap)<=3?'W':'F';
+  const t3=stale?'F':'P';
+  let t4='?';if(first){const d=(Date.parse('2026-11-20')-Date.parse(first))/864e5;t4=d>=90?'P':d>=30?'W':'F'}
+  const t5=mcap>=1e6?'P':mcap>=1e5?'W':'F';
+  const g=GRADE[iss]||'C';
+  const all=[t1,t2,t3,t4,t5];
+  const v=(g==='C'||all.includes('F'))?'Blocked':(g==='A'||g==='B')&&all.every(c=>c==='P')?'Ready':'Review';
+  return {t:[t1,t2,t3,t4,t5],g,v};
+}
+
+fetch('tokenized-stocks-data.json').then(r=>r.json()).then(D=>{
+  const m=D.meta;
+  document.getElementById('kpis').innerHTML=[
+   [m.tokens.toLocaleString(),'tokens tracked'],[D.issuers.length,'issuers'],[m.underlyings.toLocaleString(),'different stocks and ETFs'],
+   [fmt$(m.vol),'traded in 24 hours'],[fmt$(m.mcap),'token market value'],[m.medgap+'%','median gap, active tokens']
+  ].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+
+  const top=D.issuers.slice(0,3), topVol=top.reduce((a,b)=>a+b.vol,0);
+  const sol=D.tokens.filter(r=>r[11].split(',').includes('solana'));
+  const solActive=sol.filter(r=>r[7]>=1e4).length;
+  const ready=D.tokens.map(tokChecks).filter(c=>c.v==='Ready').length;
+  const tk=[
+   [`Three issuers handle ${Math.round(topVol/m.vol*100)}% of volume`,`${top.map(i=>i.name).join(', ')} trade ${fmt$(topVol)} of the ${fmt$(m.vol)} that moved in the last 24 hours. bStocks leads, and most of its trading happens on Binance's own markets, so on-chain pools are thinner than the headline volume suggests.`],
+   [`Most tokens barely trade`,`${m.zeroVol.toLocaleString()} tokens show zero volume, and ${m.stale.toLocaleString()} haven't had a price update in 24 hours. Only ${m.active.toLocaleString()} of ${m.tokens.toLocaleString()} trade at least $10k a day with a matched exchange price.`],
+   [`Active tokens hold their peg`,`${Math.round(m.within1/m.active*100)}% of active tokens are within 1% of the exchange price, with a median gap of ${m.medgap}%. ${m.over3} active tokens are more than 3% off.`],
+   [`Solana is where Ownback can buy`,`${sol.length.toLocaleString()} tokens exist on Solana, from xStocks, Ondo, Backpack, Remora and the pre-IPO issuers. ${solActive} of them trade at least $10k a day.`],
+   [`Audits are the weakest link`,`Of the 12 stock issuers reviewed, only Ondo and Dinari point to a named smart-contract audit. xStocks, the largest issuer on Solana, has no public audit report that this research could find.`],
+   [`${ready} tokens pass every automatic check today`,`They come from a grade A or B issuer, trade at least $100k a day, sit within 1% of the exchange price, are fresh, are 90+ days old and hold at least $1M in supply. Ages were fetched only for each issuer's busiest tokens, so more Ondo and Dinari tokens may qualify once their age is checked. Every xStocks token is blocked for now, because no public audit of its contracts was found.`]
+  ];
+  document.getElementById('takeaways').innerHTML=tk.map(([h,p])=>`<li><strong>${h}</strong><span class="muted">${p}</span></li>`).join('');
+
+  const maxV=D.issuers[0].vol;
+  document.getElementById('issuerTable').innerHTML=`<thead><tr><th>Issuer</th><th>Grade</th><th class="n">Tokens</th><th>24h volume</th><th class="n">Market value</th><th class="n">Active</th><th class="n">Median gap</th><th class="n">Within 1%</th><th class="n">Stale</th><th>Earliest seen</th><th>Chains</th></tr></thead><tbody>`+
+   D.issuers.map(i=>`<tr><td><b>${esc(i.name)}</b></td><td>${GRADE[i.name]?chip(GRADE[i.name]==='A'?'P':GRADE[i.name]==='B'?'W':'F',''):''} <span class="small num">${GRADE[i.name]||'not graded'}</span></td><td class="n">${i.n}</td><td><div class="bar"><i style="width:${Math.max(2,i.vol/maxV*120)}px"></i><span class="num small">${fmt$(i.vol)}</span></div></td><td class="n">${fmt$(i.mcap)}</td><td class="n">${i.active}</td><td class="n">${i.medgap==null?'–':i.medgap+'%'}</td><td class="n">${i.active?Math.round(i.within1/i.active*100)+'%':'–'}</td><td class="n">${i.stale}</td><td class="num small">${!i.firstSeen?'–':i.firstSeen<='2025-11-22'?'1 yr+':i.firstSeen}</td><td class="small">${esc(i.chains.join(', '))}</td></tr>`).join('')+`</tbody>`;
+
+  const edges=[0,0.25,0.5,1,2,3,5,10,50], labels=['<0.25%','0.25–0.5','0.5–1','1–2','2–3','3–5','5–10','10–50','no match'];
+  const act=D.tokens.filter(r=>r[7]>=1e4);
+  const bins=new Array(9).fill(0);
+  act.forEach(r=>{if(r[12]==='mismatch'){bins[8]++;return} if(r[6]==null)return; const a=Math.abs(r[6]); let k=7; for(let j=1;j<8;j++){if(a<edges[j]){k=j-1;break}} bins[k]++});
+  const mx=Math.max(...bins);
+  document.getElementById('hist').innerHTML=bins.map((b,k)=>`<div><small>${b}</small><i class="${k>=5?'f':k>=3?'w':''}" style="height:${Math.max(2,b/mx*130)}px"></i></div>`).join('');
+  document.getElementById('histx').innerHTML=labels.map(l=>`<span>${l}</span>`).join('');
+
+  document.getElementById('profileTable').innerHTML=`<thead><tr><th>Issuer</th><th>Entity</th><th>What you hold</th><th>Custody</th><th>Reserve attestation</th><th>Code audit</th><th>Launched</th><th>Chains</th></tr></thead><tbody>`+
+   PROFILES.map(p=>`<tr>${p.map((c,i)=>`<td${i===0?'':' class="small"'}>${i===0?'<b>'+esc(c)+'</b>':/^(Not found|None published|Unknown)/.test(c)?'<span class="chip F" style="font-weight:500">'+esc(c)+'</span>':esc(c)}</td>`).join('')}</tr>`).join('')+`</tbody>`;
+
+  document.getElementById('checkGroups').innerHTML=CHECKS.map(g=>`<div class="group"><h3>${g.g}</h3><ol>${g.items.map(([id,t,d,rule,auto])=>`<li><code>${id}</code><div><b>${t}</b>${auto?'<span class="auto">auto</span>':''}<br>${d}<div class="rule">Pass rule: ${rule}</div></div></li>`).join('')}</ol></div>`).join('');
+
+  const iRows=CHECKS.slice(0,3).flatMap(g=>g.items);
+  document.getElementById('matrixTable').innerHTML=`<thead><tr><th>Check</th>${ISS.map(n=>`<th class="iss">${esc(n)}</th>`).join('')}</tr></thead><tbody>`+
+   iRows.map(([id,t])=>`<tr><td><span class="num small">${id}</span> ${t}</td>${M[id].map((s,i)=>`<td>${chip(s,ISS[i]+': '+t)}</td>`).join('')}</tr>`).join('')+
+   `<tr><td><b>Grade</b></td>${ISS.map(n=>`<td><b class="num">${GRADE[n]}</b></td>`).join('')}</tr>`+
+   `<tr><td><b>T1–T7</b> (per token, per buy)</td>${ISS.map(()=>`<td class="small muted">see §08</td>`).join('')}</tr>`+
+   `<tr><td><b>Notes</b></td>${ISS.map(n=>`<td class="note" style="text-align:left;min-width:200px">${esc(NOTES[n])}</td>`).join('')}</tr></tbody>`;
+
+  const sel=document.getElementById('fIssuer');
+  D.issuers.forEach(i=>sel.insertAdjacentHTML('beforeend',`<option>${esc(i.name)}</option>`));
+  const rows=D.tokens.map(r=>({r,c:tokChecks(r)}));
+  let limit=100;
+  const head=`<thead><tr><th>Token</th><th>Issuer</th><th class="n">Price</th><th class="n">Exchange</th><th class="n">Gap</th><th class="n">24h vol</th><th class="n">Value</th><th>First seen</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th><th>T5</th><th>Issuer</th><th>Verdict</th></tr></thead>`;
+  function render(){
+    const q=document.getElementById('q').value.trim().toLowerCase(), fi=sel.value, fv=document.getElementById('fVerdict').value, so=document.getElementById('sort').value;
+    let L=rows.filter(({r,c})=>(!q||r[0].toLowerCase().includes(q)||r[1].toLowerCase().includes(q)||r[3].toLowerCase()===q)&&(!fi||r[2]===fi)&&(!fv||c.v===fv));
+    const key={vol:x=>-x.r[7],mcap:x=>-x.r[8],gap:x=>-(x.r[6]==null?-1:Math.abs(x.r[6])),sym:x=>x.r[0]}[so];
+    L.sort((a,b)=>{const A=key(a),B=key(b);return A<B?-1:A>B?1:0});
+    document.getElementById('count').textContent=`${L.length.toLocaleString()} tokens`;
+    document.getElementById('tokTable').innerHTML=head+'<tbody>'+L.slice(0,limit).map(({r,c})=>`<tr><td><b class="num">${esc(r[0])}</b><br><span class="small muted">${esc(r[1])}</span></td><td class="small">${esc(r[2])}</td><td class="n">${fmtP(r[4])}</td><td class="n">${r[12]==='ok'?fmtP(r[5]):r[12]==='mismatch'?'no match':'–'}</td><td class="n">${r[6]==null?'–':(r[6]>0?'+':'')+r[6].toFixed(2)+'%'}</td><td class="n">${fmt$(r[7])}</td><td class="n">${fmt$(r[8])}</td><td class="num small">${!r[9]?'–':r[9]<='2025-11-22'?'1 yr+':r[9]}</td>${c.t.map(s=>`<td>${chip(s)}</td>`).join('')}<td>${chip(c.g==='A'?'P':c.g==='B'?'W':'F','Issuer grade '+c.g)}</td><td><span class="verdict chip ${c.v==='Ready'?'P':c.v==='Review'?'W':'F'}">${c.v}</span></td></tr>`).join('')+'</tbody>';
+    document.getElementById('more').hidden=L.length<=limit;
+  }
+  ['q','fIssuer','fVerdict','sort'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{limit=100;render()}));
+  document.getElementById('more').addEventListener('click',()=>{limit+=100;render()});
+  render();
+}).catch(e=>{document.getElementById('kpis').innerHTML=`<div class="kpi"><b>Data didn't load</b><span>${esc(e.message)}. Reload the page.</span></div>`});
+document.getElementById('sources').innerHTML=SOURCES.map(([t,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('');
+</script>
