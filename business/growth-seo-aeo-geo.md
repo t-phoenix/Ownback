@@ -142,3 +142,48 @@ This also opens a B2B story for grants (Circle, Solana, 0G) and for G2-type list
 Everything to paste, and which site gets what: [listing-kit.md § 4](listing-kit.md#4--where-to-list).
 
 **Can this be automated?** Partly. Every site needs an account you create and sign in to yourself; I can't create accounts or type passwords. Once you're signed in to a site in the browser, I can fill in its form from the kit and stop before **Submit**, so you check it and click. Product Hunt launched on 24 Nov.
+
+---
+
+## 8 · Update, 2 Dec 2026 (after the second round of fixes)
+
+| | 1st check | After round 1 | Now |
+|---|---|---|---|
+| SEO | 42 | 82 | **100** on this checklist |
+| AEO | 38 | 65 | **100** on this checklist |
+| GEO | 22 | 56 | **60**: the rest is off-site work (below) |
+
+**What changed:** fonts are self-hosted; the app shell is `noindex`, so `www.ownback.tech` is the one home page; the landing has the story and a guides section; six new pages, each with Article, Breadcrumb and FAQ schema:
+
+- [/what-if](https://www.ownback.tech/what-if): calculator with real year-end prices for 8 brands ([prices](../site/pages/prices.json))
+- [/learn/what-is-a-stock-back-app](https://www.ownback.tech/learn/what-is-a-stock-back-app)
+- [/learn/tokenized-stocks](https://www.ownback.tech/learn/tokenized-stocks)
+- [/learn/whos-behind-your-iphone](https://www.ownback.tech/learn/whos-behind-your-iphone)
+- [/compare/ownback-vs-stash-stock-back](https://www.ownback.tech/compare/ownback-vs-stash-stock-back)
+- [/compare/ownback-vs-acorns](https://www.ownback.tech/compare/ownback-vs-acorns)
+
+A checklist score of 100 means nothing on the pages is holding them back. Rankings still depend on Google crawling them (submit the sitemaps) and on backlinks.
+
+## 9 · Backlinks, in plain words
+
+A **backlink** is a link to your site from someone else's site. Search engines treat each one as a vote: "this page is worth reading". Votes from well-known sites count more, and the words in the link tell Google what the page is about. AI answer engines work the same way: they repeat what many independent pages say.
+
+**Do we have any?** A few: Product Hunt, the ETHGlobal showcase, the GitHub repo, the X and YouTube profiles, and three Reddit posts. Most social links are marked `nofollow`, which counts less for ranking but still helps people and AI engines find us. To see the real list, open Search Console → Links once the site is verified.
+
+**How to get more:** give people something worth linking to, then show it to them. The `/what-if` calculator and the brand table are built for this: journalists, bloggers and Reddit like a surprising number with a source.
+
+## 10 · Low-hanging fruit (about a day in total)
+
+| # | Do this | Time | Moves |
+|---|---|---|---|
+| 1 | **Crunchbase** company profile: kit fields, website `https://www.ownback.tech`, add the OwnBackup line | 30 min | GEO (entity) |
+| 2 | **LinkedIn** company page: About = the Medium block plus the OwnBackup line | 15 min | GEO (entity) |
+| 3 | **GitHub repo** settings: website `https://www.ownback.tech`, description = the One-liner, topics `stock-back`, `tokenized-stocks`, `usdc`, `solana`, `fintech` | 2 min | Backlink, GEO |
+| 4 | **X, YouTube, Product Hunt**: website `https://www.ownback.tech`, location "Onchain" | 10 min | Consistency |
+| 5 | **Free directories** in one evening: AlternativeTo, SaaSHub, Peerlist, Microlaunch, Uneed, Fazier. Paste from the [listing kit](listing-kit.md); where a site allows extra links, add `/what-if` | 2 h | Backlinks |
+| 6 | **Show HN with the calculator**: "Show HN: What your Apple/Tesla/Nike spending would be worth as stock". A tool people can try fits Show HN better than a product page | 30 min + 2 h in comments | Backlinks, traffic |
+| 7 | **r/dataisbeautiful**: a chart of the $500-a-year brand table, marked OC, with the source and method in the first comment. Read their rules first | 1 h | Backlinks, traffic |
+| 8 | **Ask partners to link**: Arc, 0G, Arkiv, ETHGlobal showcase. Send them the vault address and `/learn/whos-behind-your-iphone` | 30 min | Strong backlinks |
+| 9 | **Hashnode post 4** from the kit ("What if you'd bought Apple stock instead of iPhones?"), linking `/what-if` | 2 h | Backlink, GEO |
+
+**Keep the pages fresh:** when prices move a lot (earnings, a big run), update `site/pages/prices.json`, run `pnpm pages` and redeploy. A dated, current number is what gets quoted.

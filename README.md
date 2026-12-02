@@ -2,7 +2,9 @@
 
 **Own what you buy.** A small share of every purchase (2–10%, default 5%) goes into USDC jars on Arc. When a jar is ready, the user approves the buy, and it buys tokenized shares of the company that made the product, the companies behind it, and the raw materials in it. The buy runs on whichever chain is cheapest all-in. The shares land in the user's own wallet, on mainnet.
 
-ETHGlobal Mumbai · hacking runs Thu 5 Nov 21:00 IST to Sat 7 Nov 09:00 IST · partner prizes: **Arc (Circle) · 0G · Arkiv**
+**Live:** [www.ownback.tech](https://www.ownback.tech) · **App:** [app.ownback.tech](https://app.ownback.tech) · Built at ETHGlobal, Nov 2026 · partner prizes: **Arc (Circle) · 0G · Arkiv**
+
+Ownback is a borderless onchain consumer app. Not related to OwnBackup.
 
 ---
 
