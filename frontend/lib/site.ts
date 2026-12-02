@@ -14,6 +14,8 @@ function siteUrl(): string {
 
 export const site = {
   url: siteUrl(),
+  /** The marketing site: one company entity for search and answer engines, shared with www.ownback.tech. */
+  home: "https://www.ownback.tech",
   name: "Ownback",
   title: "Ownback · Own what you buy",
   tagline: "Own a piece of what you buy.",

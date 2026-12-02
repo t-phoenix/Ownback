@@ -42,11 +42,11 @@ export const viewport: Viewport = {
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "Organization", "@id": `${site.url}/#org`, name: site.name, url: site.url, logo: `${site.url}/brand/ownback-mark-1024.png`, slogan: site.tagline },
-    { "@type": "WebSite", "@id": `${site.url}/#site`, url: site.url, name: site.name, description: site.description, publisher: { "@id": `${site.url}/#org` }, inLanguage: "en" },
+    { "@type": "Organization", "@id": `${site.home}/#org`, name: site.name, url: `${site.home}/`, logo: `${site.url}/brand/ownback-mark-1024.png`, slogan: site.tagline },
+    { "@type": "WebSite", "@id": `${site.url}/#site`, url: site.url, name: site.name, description: site.description, publisher: { "@id": `${site.home}/#org` }, inLanguage: "en" },
     {
       "@type": "WebApplication", "@id": `${site.url}/#app`, name: site.name, url: site.url, applicationCategory: "FinanceApplication",
-      operatingSystem: "Web, iOS, Android (installable PWA)", description: site.description, publisher: { "@id": `${site.url}/#org` },
+      operatingSystem: "Web, iOS, Android (installable PWA)", description: site.description, publisher: { "@id": `${site.home}/#org` },
       featureList: [
         "Read receipts and order screenshots with a private AI model on 0G",
         "Find the maker, suppliers and materials behind a product",
