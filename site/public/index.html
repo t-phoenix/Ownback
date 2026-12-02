@@ -16,9 +16,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@ownbacktech">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.ownback.tech/#org","name":"Ownback","url":"https://www.ownback.tech/","logo":"https://app.ownback.tech/brand/ownback-mark-1024.png","slogan":"Own what you buy","description":"Ownback is a borderless onchain app: a small share of every purchase goes into USDC jars for the companies behind it, and the user approves each buy of tokenized shares into their own wallet.","disambiguatingDescription":"Ownback is a consumer app for owning shares in what you buy. Not related to OwnBackup.","sameAs":["https://x.com/ownbacktech","https://www.youtube.com/@ownbacktech","https://github.com/t-phoenix/Ownback","https://www.producthunt.com/posts/ownback"]},{"@type":"WebSite","@id":"https://www.ownback.tech/#site","url":"https://www.ownback.tech/","name":"Ownback","publisher":{"@id":"https://www.ownback.tech/#org"},"inLanguage":"en"},{"@type":"WebApplication","@id":"https://www.ownback.tech/#app","name":"Ownback","url":"https://app.ownback.tech","applicationCategory":"FinanceApplication","operatingSystem":"Web (installable PWA)","description":"Snap a receipt and a private AI model finds the companies behind each item. 5% goes into USDC jars onchain; when a jar is full you approve, and tokenized shares land in your own wallet.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free for the first 1,000 people. Market and network fees are shown before each buy."},"publisher":{"@id":"https://www.ownback.tech/#org"}},{"@type":"FAQPage","@id":"https://www.ownback.tech/#faq","mainEntity":[{"@type":"Question","name":"Is this real money?","acceptedAnswer":{"@type":"Answer","text":"Yes. The app runs on mainnet. You hold USDC, and the shares you buy are tokenized and go to your own wallet."}},{"@type":"Question","name":"Does Ownback buy anything on its own?","acceptedAnswer":{"@type":"Answer","text":"No. Every buy needs your approval. You see the live price, the quantity and the fees in dollars before you sign."}},{"@type":"Question","name":"Do I need crypto to start?","acceptedAnswer":{"@type":"Answer","text":"You sign in with Google. You only ever hold USDC; network fees are shown in dollars and capped by your own limit."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes, for the first 1,000 people, wherever they are. Ownback takes nothing from those accounts. Each buy still has its market and network fees, which you see in dollars, capped by your own limit, before you approve."}}]}]}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css">
 <link rel="preload" as="image" href="/img/01-salary.webp">
 </head>
@@ -156,7 +155,7 @@
     <span class="eyebrow">How it works</span>
     <h2 id="howh" style="font-size:clamp(36px,4.6vw,60px);margin-top:12px">Four steps, <span class="blk">all yours.</span></h2>
     <div class="how">
-      <div><span class="eyebrow">01</span><b>Add a purchase</b><p class="muted">Snap the receipt, or let Ownback find the invoice in your Gmail.</p></div>
+      <div><span class="eyebrow">01</span><b>Add a purchase</b><p class="muted">Snap the receipt or an order screenshot, from any shop, in any currency.</p></div>
       <div><span class="eyebrow">02</span><b>Save a share</b><p class="muted">2–10% of it (5% by default) goes into USDC jars, split between the maker, the companies behind it and the raw materials.</p></div>
       <div><span class="eyebrow">03</span><b>Approve the buy</b><p class="muted">When a jar is ready, you see the live price and every fee. Nothing buys until you tap.</p></div>
       <div><span class="eyebrow">04</span><b>Own it</b><p class="muted">Tokenized shares land in your own wallet, with a public proof of every step.</p></div>
@@ -167,6 +166,33 @@
       <details><summary>Do I need crypto to start?</summary><p>You sign in with Google. You only ever hold USDC; network fees are shown in dollars and capped by your own limit.</p></details>
       <details><summary>Is it free?</summary><p>Yes, for the first 1,000 people, wherever they are. Ownback takes nothing from those accounts. Each buy still has its market and network fees, which you see in dollars, capped by your own limit, before you approve.</p></details>
     </div>
+  </div>
+</section>
+
+<section class="section" id="story" aria-labelledby="storyh" style="padding-top:0">
+  <div class="wrap story">
+    <span class="eyebrow">Why we built it</span>
+    <h2 id="storyh">$8,250 on Apple. <span class="blk">$0 of Apple.</span></h2>
+    <p>In ten years one of us spent about $8,250 on iPhones, a MacBook and AirPods. The same money put into Apple stock at the end of each year would be worth about $38,200 today, at Apple’s November 2026 close. We bought everything Apple makes, and never a piece of Apple.</p>
+    <p>Ownback is the fix. A small share of every purchase goes into USDC jars for the companies behind it: the maker, the companies that build its parts, and the raw materials inside. When a jar is full, you approve the buy, and tokenized shares land in your own wallet.</p>
+    <a class="btn btn-line" href="/what-if">Run your own numbers</a>
+  </div>
+</section>
+
+<section class="section" id="guides" aria-labelledby="guidesh" style="padding-top:0">
+  <div class="wrap">
+    <span class="eyebrow">Guides</span>
+    <h2 id="guidesh">Know what <span class="blk">you own.</span></h2>
+    <ul class="guides">
+      <!-- guides:start -->
+      <li><a href="/what-if"><b>What if you’d bought the stock instead?</b><span>What your spending on Apple, Amazon, Tesla, Netflix, Nike and more would be worth as stock today.</span></a></li>
+      <li><a href="/learn/what-is-a-stock-back-app"><b>What is a stock-back app?</b><span>A stock-back app gives you a small slice of stock when you spend, instead of cash back or points.</span></a></li>
+      <li><a href="/learn/tokenized-stocks"><b>What is a tokenized stock?</b><span>A tokenized stock is a token on a blockchain that tracks a real share, backed by shares a custodian holds.</span></a></li>
+      <li><a href="/learn/whos-behind-your-iphone"><b>Who’s behind your iPhone?</b><span>Apple designs it, TSMC makes the chip, Corning makes the glass, Qualcomm made the modem, and there’s gold inside.</span></a></li>
+      <li><a href="/compare/ownback-vs-stash-stock-back"><b>Ownback vs Stash Stock-Back</b><span>Stash Stock-Back gives US cardholders stock in the shops they pay.</span></a></li>
+      <li><a href="/compare/ownback-vs-acorns"><b>Ownback vs Acorns</b><span>Acorns invests your spare change into a diversified portfolio for US users.</span></a></li>
+      <!-- guides:end -->
+    </ul>
   </div>
 </section>
 </main>

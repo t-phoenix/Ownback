@@ -10,6 +10,7 @@
 - Free for the first 1,000 people. Market and network fees still apply and are shown before each buy.
 - Tokenized stocks are not offered to US persons. Not financial advice; tokenized stocks carry market risk.
 - Built in 36 hours at ETHGlobal in November 2026; live on mainnet.
+- Why it exists: one of the founders spent about $8,250 on Apple products over ten years. The same money put into Apple stock at each year-end from 2016 to 2025 would be worth about $38,224 at Apple's November 2026 close.
 
 ## Pages
 
@@ -18,6 +19,15 @@
 - [Risks](https://app.ownback.tech/risks): what can go wrong, in plain words
 - [Terms](https://app.ownback.tech/terms)
 - [App](https://app.ownback.tech)
+
+## Guides
+
+- [What if you'd bought the stock instead?](https://www.ownback.tech/what-if): calculator with real year-end prices for Apple, Amazon, Tesla, Netflix, McDonald's, Coca-Cola, Starbucks and Nike
+- [What is a stock-back app?](https://www.ownback.tech/learn/what-is-a-stock-back-app)
+- [What is a tokenized stock?](https://www.ownback.tech/learn/tokenized-stocks)
+- [Who's behind your iPhone?](https://www.ownback.tech/learn/whos-behind-your-iphone)
+- [Ownback vs Stash Stock-Back](https://www.ownback.tech/compare/ownback-vs-stash-stock-back)
+- [Ownback vs Acorns](https://www.ownback.tech/compare/ownback-vs-acorns)
 
 ## Onchain proof
 

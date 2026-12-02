@@ -12,7 +12,7 @@ if (!process.env.DATABASE_URL) {
 }
 const root = fileURLToPath(new URL('./public/', import.meta.url));
 const api = { '/api/join': './api/join.js', '/api/access': './api/access.js', '/api/admin': './api/admin.js' };
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.txt': 'text/plain', '.json': 'application/json' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.txt': 'text/plain', '.json': 'application/json', '.woff2': 'font/woff2', '.xml': 'application/xml' };
 
 http.createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;

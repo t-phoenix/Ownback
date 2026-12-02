@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "node dev.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "pages": "node pages/build.mjs"
   },
   "dependencies": {
     "postgres": "3.4.9"

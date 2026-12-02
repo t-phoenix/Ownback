@@ -9,6 +9,8 @@ The scroll film, an updates sign-up, Launch-app links to the app, and a hidden a
   - `/api/admin`: the admin desk (sign in, list, remove, CSV export; approve/revoke and let-in only while gated).
 - **Admin desk** at `/admin`. It isn't linked anywhere, it sends `noindex`, and it's protected by `ADMIN_PASSWORD`.
 
+**Guide pages** (`/what-if`, `/learn/*`, `/compare/*`), the landing's guides list and `sitemap.xml` are written by [`pages/build.mjs`](pages/build.mjs) from the content in that file and the prices in [`pages/prices.json`](pages/prices.json). Edit there, run `pnpm pages`, and commit the output; `pnpm test` checks every page has one h1, its canonical, a sitemap entry and FAQ schema that matches the page.
+
 **Launch settings live in one file, [`public/js/config.js`](public/js/config.js):** the app URL, whether the gate is on, and the free-spot offer.
 
 - **Now (15 Nov 2026):** the gate is off. Every "Launch app" goes straight to `https://app.ownback.tech`, and the site says the app is free for the first 1,000 people. The form is an updates sign-up; emails still land in `/admin`.
