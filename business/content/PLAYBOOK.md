@@ -2,7 +2,7 @@
 
 The rules for the Ownback channels: YouTube, Instagram and X, all at **@ownbacktech**. Read this before you script, render, post or reply. Update it whenever a decision changes, and log the change at the bottom.
 
-Brand assets (logo, banner, bios, the launch thread): [../socials/README.md](../socials/README.md). The automated engine that applies these rules: [PIPELINE.md](PIPELINE.md).
+Brand assets (logo, banner, bios, the launch thread): [../socials/README.md](../socials/README.md). The automated engine that applies these rules: [PIPELINE.md](PIPELINE.md). How each video is crafted, step by step: [STUDIO.md](STUDIO.md) (built 2026-12-03, D23).
 
 ---
 
@@ -52,7 +52,7 @@ At least 4 in 5 pieces don't mention Ownback in the script. Ownback appears in t
 - **One idea per Short.** If it needs two, make two Shorts.
 - **Every number has a source** in the fact-check log (§8). If we can't source it, cut it.
 - **Make it loop.** The last line runs back into the first so a rewatch feels seamless.
-- **Scorecard before approval** (each scored 1–5, ship only if every score is 4 or more): hook, clarity, emotion, visual-voice sync, accuracy, and "would I send this to a friend?".
+- **Scorecard before approval** (each scored 1–5, averaged over the 3 critic viewers): hook, clarity, emotion, visual-voice sync, accuracy, and "would I send this to a friend?". **Pass: hook 4 or more, every other score 3.5 or more** (D17). If no draft passes after 3 tries, the best one goes to the human tap flagged *below bar*, with the critic's notes; the human decides.
 - **Pass the critic panel.** Three simulated viewers (skeptic, beginner, scroller) must be able to repeat the idea back. Then a human taps Approve ([PIPELINE §7](PIPELINE.md#7-the-tap-and-the-trust-ladder)).
 
 ---
@@ -61,8 +61,8 @@ At least 4 in 5 pieces don't mention Ownback in the script. Ownback appears in t
 
 The voice carries the feeling. A flat AI read loses viewers even when the visuals are great. **We don't record and we don't pay a subscription (D10).** The channel voice is **Chatterbox Turbo** (MIT license, runs free on our Mac), cloned from a reference clip of a **blend of Kokoro's synthetic voices** (Apache 2.0). It's a voice that belongs to no real person, so it needs no consent or license, and it's unique to Ownback. Kokoro alone is the fallback ([PIPELINE §2](PIPELINE.md#2-the-voice-free-expressive-and-ours)).
 
-- **The fit:** warm, curious, conversational, mid-pace, a slight smile, neutral international English. You pick 1 voice from 5 blended samples, once.
-- **Emotion comes from direction.** Each line's direction maps to Chatterbox's exaggeration setting, inline tags (`[chuckle]`, `[sigh]`, `[gasp]`) and inserted pauses.
+- **The voice is "june"** (D15): Kokoro `af_heart` 50% + `bf_emma` 50%, read by Chatterbox Turbo. Warm, curious, neutral international English. **One voice on every series and every platform.** It is the channel's sonic identity, like the jar is its visual one.
+- **Emotion comes from direction.** Each line's direction maps to inline tags (`[chuckle]`, `[sigh]`, `[surprised]`), sampling temperature and inserted pauses. Turbo ignores the old exaggeration setting.
 - **Generate 3 takes per line;** keep the most expressive take whose transcript matches the script exactly.
 - **Never** clone a real person without written consent, and never invent a named AI "host" pretending to be a person. The description says "Narrated with an AI voice."
 
@@ -119,7 +119,7 @@ These are starting values. The engine's bandit tunes them from our own results (
 | Fact check | Claude web search + the log in §8 | — | Required for every number and claim |
 | Narration | Chatterbox Turbo, local, cloned from a Kokoro voice blend (§3) | $0 | Kokoro alone as the fallback |
 | Word timing | WhisperX, or `business/intro-video/src/align.py` | $0 | Gives word timestamps to sync the visuals |
-| Rendering | **HyperFrames** (Apache 2.0, HTML → video) | $0 | See the decision log, D2. Fallback: Remotion |
+| Rendering | **Our own HTML → video renderer** (Playwright frames + ffmpeg, the intro-video method), [engine/render/](engine/render/) | $0 | D16. HyperFrames or Remotion only if it hits a limit |
 | Maths visuals | Manim (MIT) | $0 | Compounding curves, growth charts |
 | Carousels | HTML → PNG (the same tooling as `business/socials/src/render.mjs`) | $0 | 1080×1350 |
 
@@ -249,14 +249,23 @@ _Empty until we have results. The engine adds a rule only after 3 or more videos
 | D8 | 2026-12-02 | Quality comes from a hand-built visual template library, reused with new data, and the Ownback jar as the recurring visual motif |
 | D9 | 2026-12-02 | The engine optimises a normalised score (retention, shares and saves, subs, comments), not raw views. Rules need 3 or more supporting videos |
 | D10 | 2026-12-02 | Replaces D6. The voice is free: Chatterbox Turbo (MIT), local, cloned from a Kokoro (Apache 2.0) voice blend that belongs to no real person. Kokoro alone is the fallback. No ElevenLabs |
+| D15 | 2026-12-02 | The channel voice is **june** (Kokoro `af_heart` 0.5 + `bf_emma` 0.5 → Chatterbox Turbo on CPU), chosen by ear from 5 blends. One voice for all series: rotating voices does nothing for YouTube's checks (they judge repetitive, templated content, not the voice) and costs brand recognition. A second voice is allowed only as a character inside a video (e.g. reading a viewer's question in You Asked), never to make videos look less alike |
 | D11 | 2026-12-02 | Claude tokens only for judgement: 1 writing call, 1 fact-check call and 1 critic call per video, plus cheap daily and weekly calls (~40k tokens per video). Rendering, voice, numbers, layout QA (DOM checks, not vision) and scheduling are plain code |
 | D12 | 2026-12-02 | The watchlist updates itself weekly (momentum, outlier rate, relevance, activity): join after 2 weeks in the top 30, leave after 4 weeks in the bottom 5 or 30 days silent, 40 channels at most. IG and X watching is off until YouTube shows results |
 | D13 | 2026-12-02 | Brand world: 5 named series with their own playlists, the jar in every video, a coin "clink" sonic logo, consistent covers |
-| D14 | 2026-12-02 | No n8n and no paid renderer: Node scripts on the Mac (launchd) with HyperFrames rendering locally. About $1/month on top of the Claude plan |
+| D14 | 2026-12-02 | No n8n and no paid renderer: Node scripts on the Mac (launchd) rendering locally. About $1/month on top of the Claude plan |
+| D16 | 2026-12-02 | Refines D2. The pilot renders with our own HTML templates, screenshotted frame by frame by Playwright and muxed by ffmpeg, the method the intro video already used. No new dependency; same HTML-to-video idea as HyperFrames. Switch only if this hits a limit |
+| D17 | 2026-12-03 | The critic bar is hook ≥ 4 and every other score ≥ 3.5 (was all ≥ 4). After 3 drafts with no pass, the best draft goes to the tap flagged "below bar" instead of being dropped. Why: 9 Apple drafts plateaued at 3.0–3.3 with the 3 viewers asking for opposite fixes, at ~60k tokens a round. The human tap stays the final gate |
+| D20 | 2026-12-03 | Replaces D19's schedule. **One video a day.** 04:00: research in plain code (YouTube watchlist outliers, FRED facts, Google News, saved prices) → 1 Sonnet call writes 3 candidates from a sourced fact sheet → code checks, a mechanical fact check (every number is a cited fact; no web search) and a uniqueness gate (no subject reused within 30 days, no series or opening format twice in a row, no near-duplicate titles) → 1 Haiku call ranks → up to 3 videos go to Telegram. The human taps one; it uploads for the next best posting hour (from when the watchlist's winners were posted). About 25k tokens a day |
+| D23 | 2026-12-03 | **Every Short is made like an agency would make it (STUDIO.md).** A weekly slate sets the theme and one experiment. A writers' room pitches 20 ideas and code keeps the best 3. Each gets a research brief (the moment, viewers' own words from comments and searches, why now), 10 hooks, a beat sheet (hook, stakes, build, rehook, payoff, takeaway, one CTA, loop) and a storyboard. Videos render in 3D in one of 5 worlds; no world repeats within 4 videos, while the brand roles, fonts, june, the clink and the jar stay fixed. Music and sound effects are synthesised, so nothing is downloaded or licensed. A vision critic looks at each finished video and re-renders it once in another world if it is below the bar. A learning loop scores hook formula, world, CTA, length and series from YouTube numbers and advises the next run. Not built: b-roll (needs a Pexels key), pinned comments (the API can't pin), swipe rate (Studio only) |
+| D22 | 2026-12-03 | Replaces D20's Telegram pick and parks D21. **No Telegram, X or Instagram for now: YouTube only.** Each run uploads its videos straight to YouTube, each with a hook thumbnail (its own `thumb_text` line, rendered 1080×1920). Daily mode: the top-ranked video is scheduled for the next best hour and goes public by itself; the others stay Private, and the human swaps or unschedules in Studio. The engine moved to `~/ownback-jobs/content/engine` (macOS blocks background jobs from `~/Desktop`); launchd checks every 30 minutes and the code decides if a run is due. A test phase runs every 2 hours, 1 Private video per run, for 3 runs, then daily at 04:00. Runs stop before spending tokens when YouTube's upload quota (about 4 a day) is used up |
+| D21 | 2026-12-03 | _Parked by D22._ **X and Instagram post the picked Short at the same best hour as YouTube.** Native video on each, no cross-links. X: OAuth 2.0, pay-per-use (~$0.015 a post; links cost ~$0.20, so no link reply). Instagram: a Professional account linked to a Facebook Page, posted through Facebook Login for Business (the only login that uploads a local file). Neither API schedules, so the 5-minute Telegram poll posts when due; 3 tries, then a Telegram alert |
+| D19 | 2026-12-03 | Automated mode is on (`engine/auto.mjs`, launchd, Mon/Wed/Fri 05:00, at most 3 a week). Until the Telegram tap is built, **YouTube Private uploads are the review queue**: nothing goes public until a human makes it public in Studio. When no brief is queued, one Sonnet call writes the next one |
+| D18 | 2026-12-03 | No Apple examples in the first Shorts: Apple already carries the intro and demo videos. The first Short is a fresh idea (see `engine/briefs/`) |
 
 ## Open questions
 
 - **Q-C1:** the required crypto/VDA and tokenized-stock disclaimer for where the team is based and where the content is seen. Needs a qualified person.
-- **Q-C2:** ~~who narrates~~ **Decided 2 Dec 2026 (D10):** Chatterbox Turbo cloned from a Kokoro voice blend. Still open: which blend (you pick from 5 samples in the pilot), and whether Chatterbox runs fast enough on the 8 GB M2 (measured in the pilot).
+- **Q-C2:** ~~who narrates~~ **Decided 2 Dec 2026 (D10):** Chatterbox Turbo cloned from a Kokoro voice blend. Blend chosen: **june** (D15). Speed measured: 3.4–5× real time on the M2's CPU, fine for overnight batches ([PIPELINE §2](PIPELINE.md#2-the-voice-free-expressive-and-ours)). Closed.
 - **Q-C3:** ~~which countries we make content for~~ **Decided 2 Dec 2026:** borderless. Examples in $, no country targeting, and the only availability line is "not offered to US persons".
 - **Q-C4:** ~~the first lead magnets~~ **Decided 2 Dec 2026:** "The companies behind your phone" (keyword `LIST`) and "The $5-a-week compounding table, 1 to 30 years" (keyword `GUIDE`).

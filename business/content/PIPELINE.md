@@ -2,7 +2,7 @@
 
 How the @ownbacktech channels make, post and improve content with as little human work as possible. The rules every stage obeys are in [PLAYBOOK.md](PLAYBOOK.md). This file is the machine that follows them.
 
-**Status:** design v2, 2026-12-02. Nothing is built yet. Code will live in `business/content/engine/`.
+**Status:** design v2, 2026-12-02. Built and running since 2026-12-03 (PLAYBOOK D20, D22). The code lives outside the repo in `~/ownback-jobs/content/engine` (see its README); the voice-test scripts stay in `business/content/engine/voice/`.
 
 **v2 constraints:** the voice is free (no subscription; under $10 for life). Claude tokens are spent only where judgement matters. Code does everything else. The engine is cheap to run, and it learns.
 
@@ -68,13 +68,13 @@ The tap stays because this is money content from a company with a live product. 
 
 | | Choice | Why |
 |---|---|---|
-| **Engine** | **Chatterbox Turbo** (Resemble AI, **MIT license**), running locally on your Mac (Apple M2 with Metal) | Free forever, commercial use allowed. It has an emotion-intensity ("exaggeration") control and inline tags such as `[laugh]`, `[chuckle]`, `[sigh]` and `[gasp]` (the full list is in the model's `added_tokens.json`). It clones a voice from a 5–10 s clip |
-| **Whose voice** | **A voice that belongs to no one.** We blend 2–3 of **Kokoro**'s synthetic voices (Apache 2.0) into a new timbre, render a 10 s clip, and use that clip as Chatterbox's reference | No real person's voice, so no consent or licensing problem, and it's unique to Ownback. Cost: $0 |
+| **Engine** | **Chatterbox Turbo** (Resemble AI, **MIT license**), running locally on your Mac (Apple M2 with Metal) | Free forever, commercial use allowed. It takes inline tags such as `[laugh]`, `[chuckle]`, `[sigh]`, `[surprised]` and `[gasp]` (the full list is in the model's `added_tokens.json`). Turbo ignores the older exaggeration and CFG settings. It clones a voice from a 5–10 s clip |
+| **Whose voice** | **A voice that belongs to no one.** We blend 2–3 of **Kokoro**'s synthetic voices (Apache 2.0) into a new timbre, render a 10 s clip, and use that clip as Chatterbox's reference. **Chosen: "june"** = `af_heart` 0.5 + `bf_emma` 0.5 (PLAYBOOK D15), one voice for everything | No real person's voice, so no consent or licensing problem, and it's unique to Ownback. Cost: $0 |
 | **Fallback** | Kokoro alone (fast, clean, less emotional) | If Chatterbox is too slow or breaks |
 | **Optional upgrade** | One licensed recording from a voice actor, with a written AI-cloning consent (the open VCC template). Only if a cheap deal turns up | Real human timbre, still a one-time cost |
 
 **How the emotion gets in:**
-- Each script line carries a direction (`curious`, `quiet`, `bright reveal`). Code maps it to Chatterbox settings: exaggeration 0.3–0.8, a pace setting, inline tags, and pauses inserted as silence (300–600 ms before every number).
+- Each script line carries a direction (`curious`, `quiet`, `bright reveal`). Code maps it to inline tags, a sampling temperature (0.7–0.9), and pauses inserted as silence (300–600 ms before every number).
 - **3 takes per line,** picked by code. Whisper must transcribe the take exactly as the script; among passing takes, keep the one with the most pitch and energy variation and no clipping.
 - **A pronunciation map** for tickers and names (TSMC → "T-S-M-C", USDC → "U-S-D-C", Nvidia → "en-VID-ia").
 - Chatterbox adds an inaudible watermark to its output. That's fine, and honest.
@@ -200,10 +200,10 @@ The prompt carries the PLAYBOOK rules (cached text), the active §9 rules, 5 hoo
 |---|---|---|
 | Voice | §2, 3 takes per line, auto-picked | Chatterbox Turbo (local) |
 | Timing | Word timestamps | `whisper.cpp` or WhisperX (local), or `intro-video/src/align.py` |
-| Scenes | Each line's template is placed so its key change lands on the stressed word | HyperFrames compositions built from the template library |
+| Scenes | Each line's template is placed so its key change lands on the stressed word | HTML templates in [engine/render/compose.html](engine/render/compose.html) (PLAYBOOK D16) |
 | Captions | Word-by-word highlight, 2–4 words on screen, the stressed word in mint or gold (PLAYBOOK §3b) | Part of the render |
 | Sound | A rotating music bed, the coin "clink" sound on reveals, music ducked under the voice, a drop before the key line, loudness −14 LUFS | ffmpeg |
-| Render | 1080×1920 MP4, plus a cover frame and an `.srt` caption file | HyperFrames, Manim for curves |
+| Render | 1080×1920 MP4, plus a cover frame and an `.srt` caption file | Playwright frames + ffmpeg ([engine/render/render.mjs](engine/render/render.mjs)) |
 | **Layout QA** | Templates are HTML, so code measures every text box *in the browser before rendering*: overflow, overlap, outside the safe zone, font under the minimum. **No vision tokens.** | Playwright DOM checks |
 | Visual QA (rarely) | Only when a template is new or the DOM check flags a problem: one Haiku vision call on a contact sheet | ~2k tokens, rare |
 | Carousel | The same script reshaped into 6–8 slides at 1080×1350 | HTML → PNG |
@@ -343,7 +343,7 @@ Calls run headless with no tools unless they need them, a short system prompt an
 
 ## 12. Setup checklist (humans only; agents never create accounts or handle keys)
 
-Keys go in `business/content/engine/.env` (git-ignored).
+Keys go in `~/ownback-jobs/content/engine/.env` (outside any repo).
 
 - **Google Cloud:** YouTube Data API v3 and the YouTube Analytics API, an OAuth client, and the **audit request on day 1**.
 - **Instagram:** Professional account, a Facebook Page, and a Meta developer app with our account as an Instagram tester.
@@ -358,7 +358,7 @@ Keys go in `business/content/engine/.env` (git-ignored).
 | Item | Cost |
 |---|---|
 | Voice (Chatterbox + Kokoro, local) | **$0** |
-| Rendering (HyperFrames, local) | $0 |
+| Rendering (our HTML renderer, local) | $0 |
 | Claude | Your existing plan (~0.9M tokens/month) |
 | YouTube, Instagram, Twelve Data, Telegram, Reddit, InstantDM free tier | $0 |
 | X API | < $1 |
@@ -382,7 +382,7 @@ Keys go in `business/content/engine/.env` (git-ignored).
 
 | Phase | What | Done when |
 |---|---|---|
-| **A · Pilot** | Voice chosen (Kokoro blend → Chatterbox; speed measured on this Mac). The writing call, the checks, 6 templates, captions, sound, render, DOM QA | The Apple $8,250 Short passes every gate and you approve it |
+| **A · Pilot** (built: [engine/](engine/README.md)) | Voice chosen (Kokoro blend → Chatterbox; speed measured on this Mac). The writing call, the checks, 6 templates, captions, sound, render, DOM QA | The Apple $8,250 Short passes every gate and you approve it |
 | **B · Ship** | Telegram tap, the ready queue, YouTube, IG and X publishing with SEO, captions upload, pinned comment | 2 weeks of posts with only taps from you |
 | **C · Sense** | Watchlist with auto-updating, signals, idea bank, bandit, 14 templates, carousels | Ideas come from signals, not from you |
 | **D · Learn** | Measuring, retention-to-line, the digest and gap report, rule promotion, the trust ladder, comment classing | The first Sunday digest proposes 3 experiments by itself |
