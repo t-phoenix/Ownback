@@ -322,7 +322,7 @@ The automation keeps running on the current engine while each phase is built and
 | 5 Script | the beat sheet, checked in code (beat order, rehook in the middle, one CTA, no question hook) | — |
 | 6 Storyboard | every line: shot, props, camera, transition, on-screen words, type style, sound effects, music cue; `lintBoard` enforces the board rules | — |
 | 7 Art direction | 5 worlds (Grocery Aisle, Receipt Noir, Blueprint, Museum, Jar World); no repeat within 4 videos; contrast tested | more worlds later (Arcade, Editorial, Weather, Broadcast, Kitchen Table) |
-| 8 Assets | `render/studio.html`: Three.js on the GPU; 16 procedural props, the jar character with 3 poses, 10 shot types, 7 camera moves, 5 transitions, 7 kinetic type styles | downloaded CC0 models and AI images (procedural props instead) |
+| 8 Assets | `render/studio.html`: Three.js on the GPU; 73 CC0 Kenney 3D models, 130 Fluent 3D emoji, hand-built props and the jar character; 14 shot types (incl. stickers, bars, map, globe); studio HDRI lighting; 7 camera moves, 5 transitions, 7 kinetic type styles (D24) | AI images |
 | 9 Voice and sound | longer pauses before reveals; `sound/sound.py` synthesises 5 music moods and 10 sound effects; the bed ducks under the voice and drops before the payoff | per-beat speaking speed |
 | 10 Edit | a move at least every 2.5 s (camera punches), captions styled per world, safe-zone QA | — |
 | 11 Review room | `critic.mjs`: a vision critic on a contact sheet and the thumbnail; below the bar, a re-render in another world | — |
