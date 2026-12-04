@@ -75,8 +75,14 @@ export function clearSessionCookies(c: Context) {
   deleteCookie(c, 'ob_csrf', { path: '/' });
 }
 
+/** Native apps (docs/17) send the session ID as a bearer token. When present it is the only credential read. */
+export function bearerSession(c: Context): string | undefined {
+  const m = c.req.header('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{16,128})$/);
+  return m?.[1];
+}
+
 export async function requireUser(c: Context): Promise<AuthedUser> {
-  const sid = getCookie(c, 'ob_session');
+  const sid = bearerSession(c) ?? getCookie(c, 'ob_session');
   if (!sid) throw new ApiError('UNAUTHENTICATED');
 
   const sql = getSql();
@@ -124,6 +130,8 @@ export async function requireUser(c: Context): Promise<AuthedUser> {
 
 export function requireCsrf(c: Context) {
   if (c.req.method === 'GET' || c.req.method === 'HEAD') return;
+  // Browsers never attach an Authorization header by themselves, so a bearer request can't be forged cross-site.
+  if (bearerSession(c)) return;
   const cookie = getCookie(c, 'ob_csrf');
   const header = c.req.header('x-ob-csrf');
   if (!cookie || !header || cookie !== header) {

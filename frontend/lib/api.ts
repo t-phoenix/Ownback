@@ -3,7 +3,12 @@
  * Always same-origin `/api`: next.config.ts proxies it to NEXT_PUBLIC_API_URL, so the
  * Lax session cookie works in production without cross-site CORS.
  */
-const API_BASE = "/api";
+let API_BASE = "/api";
+let authHeaders: () => Record<string, string> = csrfHeader;
+/** Native app (docs/17): absolute API URL and `Authorization: Bearer` instead of cookies + CSRF. Web never calls this. */
+export function configureApi(o: { base: string; authHeaders: () => Record<string, string> }) {
+  API_BASE = o.base.replace(/\/$/, ""); authHeaders = o.authHeaders;
+}
 
 export type Usd6 = string;
 
@@ -27,7 +32,7 @@ export async function apiJson<T>(path: string, init: RequestInit & { idempotent?
   const isForm = typeof FormData !== "undefined" && init.body instanceof FormData;
   const headers: Record<string, string> = {
     ...(isForm || !init.body ? {} : { "content-type": "application/json" }),
-    ...csrfHeader(),
+    ...authHeaders(),
     ...(init.idempotent ? { "Idempotency-Key": idempotencyKey() } : {}),
     ...(!init.method && Date.now() < freshUntil ? { "cache-control": "no-cache" } : {}),
     ...((init.headers as Record<string, string>) || {}),
@@ -136,7 +141,7 @@ export type GmailState = { state: "none" | "no_access" | "scanning" | "found" | 
 /* ───────── Endpoints ───────── */
 
 export const api = {
-  authPrivy: (accessToken: string) => send<{ user: Me }>("POST", "/auth/privy", { accessToken }),
+  authPrivy: (accessToken: string, client?: "native") => send<{ user: Me; sessionToken?: string }>("POST", "/auth/privy", { accessToken, client }),
   logout: () => send<void>("POST", "/auth/logout", {}),
   me: () => get<Me>("/me"),
   home: () => get<Home>("/home"),

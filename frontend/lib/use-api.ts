@@ -68,10 +68,12 @@ export function useApi<T>(key: string | null, load: () => Promise<T>, opts: { po
     setData(cache.get(key) as T | undefined); setLoading(!cache.has(key));
     reload();
     listeners.add(reload);
-    const onFocus = () => { if (document.visibilityState === "visible") reload(); };
-    document.addEventListener("visibilitychange", onFocus);
+    // No `document` in the native app: it refreshes on AppState instead (mobile/).
+    const doc = typeof document === "undefined" ? null : document;
+    const onFocus = () => { if (doc?.visibilityState === "visible") reload(); };
+    doc?.addEventListener("visibilitychange", onFocus);
     const t = opts.pollMs ? setInterval(reload, opts.pollMs) : undefined;
-    return () => { listeners.delete(reload); document.removeEventListener("visibilitychange", onFocus); if (t) clearInterval(t); };
+    return () => { listeners.delete(reload); doc?.removeEventListener("visibilitychange", onFocus); if (t) clearInterval(t); };
   }, [key, reload, opts.pollMs]);
 
   return { data, error, loading, reload };

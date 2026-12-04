@@ -6,9 +6,9 @@ This becomes `packages/shared/api.ts`: one zod schema per request and response. 
 
 | Rule | Detail |
 |---|---|
-| Base | Same origin, `/api/*`. JSON in and out, except the image/audio upload (multipart) |
-| Auth | `ob_session` cookie holding an opaque session ID (HttpOnly, Secure, SameSite=Lax; 24 h sliding, 7 days max; revocable in the `sessions` table, A11). Every route needs it unless marked **public** |
-| CSRF | State-changing requests send header `x-ob-csrf` = value of the `ob_csrf` cookie (double submit) |
+| Base | Same origin, `/api/*`. Native apps call the web origin's `/api/*` (the Vercel proxy), so geo headers still reach the API. JSON in and out, except the image/audio upload (multipart) |
+| Auth | `ob_session` cookie holding an opaque session ID (HttpOnly, Secure, SameSite=Lax; 24 h sliding, 7 days max; revocable in the `sessions` table, A11). Every route needs it unless marked **public**. **Native apps** (docs/17) send the same session ID as `Authorization: Bearer <sessionToken>` instead; same table, same expiry. If the header is present it is the only credential read |
+| CSRF | State-changing requests send header `x-ob-csrf` = value of the `ob_csrf` cookie (double submit). Not required on bearer requests: browsers never attach that header on their own |
 | Money | `Usd6` = string of digits in micro-USDC (`"47750000"` = $47.75). Never a number |
 | Local money | `{ amount: string, currency: "INR" }` as a decimal string (`"79900.00"`), only on receipt fields |
 | Time | ISO 8601 UTC strings |
@@ -69,11 +69,13 @@ Google (Privy) and seed users both get these as one `evm_calls` / `typed_data` /
 
 | Method | Path | Request | Response | Errors |
 |---|---|---|---|---|
-| POST | `/api/auth/privy` **public** | `{ accessToken }` | `{ user: Me }` (verifies JWT with Privy; upserts `evmAddress` + `solAddress` from linked wallets) | `AUTH_INVALID`, `GEO_BLOCKED` |
+| POST | `/api/auth/privy` **public** | `{ accessToken, client?: 'native' }` | `{ user: Me, sessionToken? }` (verifies JWT with Privy; upserts `evmAddress` + `solAddress` from linked wallets) | `AUTH_INVALID`, `GEO_BLOCKED` |
 | GET | `/api/auth/seed/nonce` **public** | — | `{ nonce, message }` | — |
-| POST | `/api/auth/seed` **public** | `{ evmAddress, solAddress, evmSignature, solSignature, nonce }` | `{ user: Me }` | `AUTH_INVALID`, `NONCE_USED` |
+| POST | `/api/auth/seed` **public** | `{ evmAddress, solAddress, evmSignature, solSignature, nonce, client?: 'native' }` | `{ user: Me, sessionToken? }` | `AUTH_INVALID`, `NONCE_USED` |
 | POST | `/api/auth/logout` | `{ everywhere?: boolean }` | `204` (deletes the session row, or all of them) | — |
 | GET | `/api/me` | — | `Me` | `UNAUTHENTICATED` |
+
+With `client: 'native'` the login sets no cookies and returns `sessionToken` once. The app keeps it only in the OS keychain (iOS Keychain / Android Keystore) and drops it on logout or any `401`.
 
 ```ts
 type Me = { id; authKind: 'privy' | 'seed'; email?: string; displayName: string;

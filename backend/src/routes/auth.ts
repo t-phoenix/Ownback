@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { getSql } from '../db/client.js';
@@ -56,6 +56,17 @@ async function loadUserRow(userId: string): Promise<AuthedUser> {
   };
 }
 
+/** Web gets cookies; a native app (docs/17) gets the session ID once in the body and keeps it in the OS keychain. */
+async function startSession(c: Context, userId: string, client?: 'native') {
+  const sid = await createSession(userId, c.req.header('user-agent') ?? undefined);
+  if (client !== 'native') setSessionCookies(c, sid);
+  const u = await loadUserRow(userId);
+  u.sessionId = sid;
+  const rules = await getSql()`SELECT onboarded_at FROM rules WHERE user_id = ${userId}::uuid`;
+  const user = mePayload(u, !!rules[0]?.onboarded_at);
+  return c.json(client === 'native' ? { user, sessionToken: sid } : { user });
+}
+
 authRoutes.post('/auth/privy', async (c) => {
   try {
     const body = z
@@ -65,6 +76,7 @@ authRoutes.post('/auth/privy', async (c) => {
         evmAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
         solAddress: z.string().min(32).optional(),
         email: z.string().email().optional(),
+        client: z.literal('native').optional(),
       })
       .parse(await c.req.json());
 
@@ -118,12 +130,7 @@ authRoutes.post('/auth/privy', async (c) => {
       await sql`INSERT INTO rules (user_id, updated_at) VALUES (${userId}::uuid, now())`;
     }
 
-    const sid = await createSession(userId, c.req.header('user-agent') ?? undefined);
-    setSessionCookies(c, sid);
-    const u = await loadUserRow(userId);
-    u.sessionId = sid;
-    const rules = await sql`SELECT onboarded_at FROM rules WHERE user_id = ${userId}::uuid`;
-    return c.json({ user: mePayload(u, !!rules[0]?.onboarded_at) });
+    return await startSession(c, userId, body.client);
   } catch (e) {
     return jsonError(c, e instanceof z.ZodError ? new ApiError('VALIDATION', { issues: e.issues }) : e);
   }
@@ -147,6 +154,7 @@ authRoutes.post('/auth/seed', async (c) => {
         evmSignature: z.string().min(1),
         solSignature: z.string().min(1),
         nonce: z.string().min(1),
+        client: z.literal('native').optional(),
       })
       .parse(await c.req.json());
 
@@ -196,12 +204,7 @@ authRoutes.post('/auth/seed', async (c) => {
       await sql`INSERT INTO rules (user_id, updated_at) VALUES (${userId}::uuid, now())`;
     }
 
-    const sid = await createSession(userId, c.req.header('user-agent') ?? undefined);
-    setSessionCookies(c, sid);
-    const u = await loadUserRow(userId);
-    u.sessionId = sid;
-    const rules = await sql`SELECT onboarded_at FROM rules WHERE user_id = ${userId}::uuid`;
-    return c.json({ user: mePayload(u, !!rules[0]?.onboarded_at) });
+    return await startSession(c, userId, body.client);
   } catch (e) {
     return jsonError(c, e instanceof z.ZodError ? new ApiError('VALIDATION', { issues: e.issues }) : e);
   }

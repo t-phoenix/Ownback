@@ -61,6 +61,8 @@ NEXT_PUBLIC_PRIVY_APP_ID NEXT_PUBLIC_VAPID_PUBLIC NEXT_PUBLIC_MOCKS NEXT_PUBLIC_
 # MARKETS_ENABLED / NEXT_PUBLIC_MARKETS: Markets (D34). Default on in dev, off in production until set to 1
 # NEXT_PUBLIC_API_URL: where the PWA proxies /api/* (server rewrite). NEXT_PUBLIC_SITE_URL: canonical origin for SEO metadata, sitemap and share cards
 NEXT_PUBLIC_API_URL NEXT_PUBLIC_SITE_URL
+# mobile app (bundled into the Expo app; nothing secret). EXPO_PUBLIC_API_URL: the web origin's /api (Vercel proxy, keeps geo headers). EXPO_PUBLIC_PRIVY_CLIENT_ID: Privy dashboard → App clients → the mobile client (docs/17)
+EXPO_PUBLIC_API_URL EXPO_PUBLIC_PRIVY_APP_ID EXPO_PUBLIC_PRIVY_CLIENT_ID
 # optional / legacy
 NEXT_PUBLIC_CIRCLE_APP_ID NEXT_PUBLIC_GOOGLE_CLIENT_ID
 ```
