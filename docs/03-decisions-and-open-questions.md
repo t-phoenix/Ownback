@@ -111,7 +111,7 @@ Rules that follow:
 | O10 | **Verified token, no route (11 Nov).** QCOMx is verified but Jupiter has no pool. Show "No market right now" instead of "Token not verified yet"? | Open — copy change needs a yes |
 | O11 | **Mobile apps (4 Dec).** Plan: Expo app in `mobile/` + shared `packages/client`, bearer-token sessions for native ([17](17-mobile-apps.md)). Needs the user's yes on the stack and the bearer-auth API change. | Open |
 | O12 | **Store countries + licensing (4 Dec).** Which countries go live, and whether Ownback needs FIU-IND (India), MiCA (EU) or other registration. Needs a lawyer. | Open — blocks store submission |
-| O13 | **Privacy Policy + account deletion (4 Dec).** Neither exists; both stores require them, and `/terms` already promises deletion in Settings. | Open — blocks store submission |
+| O13 | **Privacy Policy + account deletion (4 Dec).** Pages live at `/privacy` and `/delete-account` (7 Dec): controller Abhinil International (Jaipur), contact@ownback.tech, deletion by email request within 30 days, everything deleted. Self-serve in-app deletion still needed for Apple. | Partly resolved: Google OK; Apple needs in-app delete |
 | — | Spikes S1–S20 + **S-Privy**; Circle wallet spikes (S4, S6, S7, S12, S20) use Privy/EOA fallbacks from Q9 | ([08](08-build-plan-and-checklists.md)) |
 
 ## Decisions (settled)

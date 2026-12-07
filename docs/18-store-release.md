@@ -16,9 +16,9 @@ Fixed values used below:
 1. **Company + D-U-N-S number.** Both stores need an organization account for a finance/crypto app. Ask for a free D-U-N-S at dnb.com using the company's exact legal name and address. Takes about 5–14 days.
 2. **Lawyer sign-off** on the countries to list and on licensing (India FIU-IND, EU MiCA, issuer restrictions): [17 § 6](17-mobile-apps.md#6-the-crypto-question-why-phantom-and-metamask-arent-the-whole-answer), docs/03 O12.
 3. **Web pages that must be live before you submit:**
-   - `https://app.ownback.tech/privacy`: Privacy Policy (doesn't exist yet: O13)
+   - `https://app.ownback.tech/privacy`: Privacy Policy (live)
    - `https://app.ownback.tech/terms` (exists, needs legal review) and `/risks` (exists)
-   - `https://app.ownback.tech/delete-account`: how to delete your account and data (doesn't exist yet; Google requires a web page)
+   - `https://app.ownback.tech/delete-account`: how to delete your account and data (live: email request)
    - A support URL or email
 4. **In the app:** account deletion in Settings (Apple requires it in-app), and real screens instead of the placeholder (Apple rejects apps that look unfinished).
 5. **The live API must have the bearer-session change** (commit `b545110` or later). Check `GET /api/health` → `commit`.

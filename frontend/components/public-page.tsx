@@ -24,7 +24,7 @@ export function PublicPage({ kicker, title, lede, updated, children, jsonLd }: {
     <footer className="public-foot">
       <Logo compact />
       <span>Own what you buy.</span>
-      <nav aria-label="Legal"><a href="/how-it-works">How it works</a><a href="/risks">Risks</a><a href="/terms">Terms</a></nav>
+      <nav aria-label="Legal"><a href="/how-it-works">How it works</a><a href="/risks">Risks</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/delete-account">Delete account</a></nav>
     </footer>
     {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
   </div>;
