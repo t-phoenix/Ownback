@@ -21,3 +21,6 @@ business/pitch-deck/export/
 
 # Example env files (names only) are committed
 !.env.example
+
+# Daily Discover radar briefs (pnpm trends)
+business/content/discover/

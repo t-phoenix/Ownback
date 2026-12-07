@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>Ownback guides</title>
+  <link>https://www.ownback.tech/</link>
+  <atom:link href="https://www.ownback.tech/feed.xml" rel="self" type="application/rss+xml"/>
+  <description>Own what you buy: guides on spending, stocks and the companies behind your purchases.</description>
+  <language>en</language>
+  <item>
+    <title>What if you’d bought the stock instead?</title>
+    <link>https://www.ownback.tech/what-if</link>
+    <guid>https://www.ownback.tech/what-if</guid>
+    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+    <description>What your spending on Apple, Amazon, Tesla, Netflix, Nike and more would be worth as stock today. Real year-end prices since 2014.</description>
+    <media:content url="https://www.ownback.tech/img/guides/what-if.jpg" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>What is a stock-back app?</title>
+    <link>https://www.ownback.tech/learn/what-is-a-stock-back-app</link>
+    <guid>https://www.ownback.tech/learn/what-is-a-stock-back-app</guid>
+    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+    <description>A stock-back app gives you a small slice of stock when you spend, instead of cash back or points. How it works, the three kinds, and how to pick one.</description>
+    <media:content url="https://www.ownback.tech/img/guides/what-is-a-stock-back-app.jpg" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>What is a tokenized stock?</title>
+    <link>https://www.ownback.tech/learn/tokenized-stocks</link>
+    <guid>https://www.ownback.tech/learn/tokenized-stocks</guid>
+    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+    <description>A tokenized stock is a token on a blockchain that tracks a real share, backed by shares a custodian holds. How they work, what you get, the risks, and who can’t buy them.</description>
+    <media:content url="https://www.ownback.tech/img/guides/tokenized-stocks.jpg" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>Who’s behind your iPhone?</title>
+    <link>https://www.ownback.tech/learn/whos-behind-your-iphone</link>
+    <guid>https://www.ownback.tech/learn/whos-behind-your-iphone</guid>
+    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+    <description>Apple designs it, TSMC makes the chip, Corning makes the glass, Qualcomm made the modem, and there’s gold inside. The companies behind an iPhone, and how to own a piece.</description>
+    <media:content url="https://www.ownback.tech/img/guides/whos-behind-your-iphone.jpg" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>Ownback vs Stash Stock-Back</title>
+    <link>https://www.ownback.tech/compare/ownback-vs-stash-stock-back</link>
+    <guid>https://www.ownback.tech/compare/ownback-vs-stash-stock-back</guid>
+    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+    <description>Stash Stock-Back gives US cardholders stock in the shops they pay. Ownback works from any receipt, follows the whole supply chain, and keeps shares in your own wallet. Side by side.</description>
+    <media:content url="https://www.ownback.tech/img/guides/ownback-vs-stash-stock-back.jpg" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>Ownback vs Acorns</title>
+    <link>https://www.ownback.tech/compare/ownback-vs-acorns</link>
+    <guid>https://www.ownback.tech/compare/ownback-vs-acorns</guid>
+    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+    <description>Acorns invests your spare change into a diversified portfolio for US users. Ownback turns a share of each receipt into shares of the companies behind what you bought. Side by side.</description>
+    <media:content url="https://www.ownback.tech/img/guides/ownback-vs-acorns.jpg" medium="image" width="1200"/>
+  </item>
+</channel>
+</rss>

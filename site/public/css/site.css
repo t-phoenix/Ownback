@@ -271,6 +271,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 .doc ol, .doc ul { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
 .doc .lede { font-size: clamp(19px, 2vw, 22px); color: var(--ink); }
 .doc .eyebrow { color: var(--pink); }
+.doc .cover { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; }
 .crumbs, .meta { font: 700 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .crumbs a { color: var(--muted); }
 .tablewrap { overflow-x: auto; border: 2px solid var(--ink); background: var(--white); }

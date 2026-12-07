@@ -28,7 +28,7 @@ const DISCLAIMER = 'Not financial advice. Past performance does not predict futu
 // ---------- pages ----------
 const pages = [
   {
-    path: '/what-if', file: 'what-if.html', short: 'What if you’d bought the stock instead?',
+    path: '/what-if', image: '/img/guides/what-if.jpg', alt: 'Three glass jars filling with gold coins on a wooden shelf', file: 'what-if.html', short: 'What if you’d bought the stock instead?',
     title: 'What if you’d bought the stock instead? Spending vs investing calculator',
     description: `What your spending on Apple, Amazon, Tesla, Netflix, Nike and more would be worth as stock today. Real year-end prices since 2014.`,
     kicker: 'Calculator', h1: 'What if you’d bought the stock instead?',
@@ -79,7 +79,7 @@ const pages = [
     ],
   },
   {
-    path: '/learn/what-is-a-stock-back-app', file: 'learn/what-is-a-stock-back-app.html', short: 'What is a stock-back app?',
+    path: '/learn/what-is-a-stock-back-app', image: '/img/guides/what-is-a-stock-back-app.jpg', alt: 'A gold coin rising out of an open cardboard delivery box', file: 'learn/what-is-a-stock-back-app.html', short: 'What is a stock-back app?',
     title: 'What is a stock-back app? How stock back works, and the options',
     description: 'A stock-back app gives you a small slice of stock when you spend, instead of cash back or points. How it works, the three kinds, and how to pick one.',
     kicker: 'Guide', h1: 'What is a stock-back app?',
@@ -120,7 +120,7 @@ const pages = [
     ],
   },
   {
-    path: '/learn/tokenized-stocks', file: 'learn/tokenized-stocks.html', short: 'What is a tokenized stock?',
+    path: '/learn/tokenized-stocks', image: '/img/guides/tokenized-stocks.jpg', alt: 'A hand tapping a phone on a sunlit wooden table beside a coffee mug', file: 'learn/tokenized-stocks.html', short: 'What is a tokenized stock?',
     title: 'What is a tokenized stock? xStocks, AAPLx and how they work',
     description: 'A tokenized stock is a token on a blockchain that tracks a real share, backed by shares a custodian holds. How they work, what you get, the risks, and who can’t buy them.',
     kicker: 'Guide', h1: 'What is a tokenized stock?',
@@ -160,7 +160,7 @@ const pages = [
     ],
   },
   {
-    path: '/learn/whos-behind-your-iphone', file: 'learn/whos-behind-your-iphone.html', short: 'Who’s behind your iPhone?',
+    path: '/learn/whos-behind-your-iphone', image: '/img/guides/whos-behind-your-iphone.jpg', alt: 'An iPhone and AirPods case on a desk beside a cup of coffee at night', file: 'learn/whos-behind-your-iphone.html', short: 'Who’s behind your iPhone?',
     title: 'Who makes the iPhone? The companies behind your iPhone you can own',
     description: 'Apple designs it, TSMC makes the chip, Corning makes the glass, Qualcomm made the modem, and there’s gold inside. The companies behind an iPhone, and how to own a piece.',
     kicker: 'Supply chain', h1: 'Who’s behind your iPhone?',
@@ -200,7 +200,7 @@ const pages = [
     ],
   },
   {
-    path: '/compare/ownback-vs-stash-stock-back', file: 'compare/ownback-vs-stash-stock-back.html', short: 'Ownback vs Stash Stock-Back',
+    path: '/compare/ownback-vs-stash-stock-back', image: '/img/guides/ownback-vs-stash-stock-back.jpg', alt: 'A stack of delivery boxes being carried through a doorway', file: 'compare/ownback-vs-stash-stock-back.html', short: 'Ownback vs Stash Stock-Back',
     title: 'Ownback vs Stash Stock-Back: a stock-back alternative that works outside the US',
     description: 'Stash Stock-Back gives US cardholders stock in the shops they pay. Ownback works from any receipt, follows the whole supply chain, and keeps shares in your own wallet. Side by side.',
     kicker: 'Compare', h1: 'Ownback vs Stash Stock-Back',
@@ -238,7 +238,7 @@ const pages = [
     ],
   },
   {
-    path: '/compare/ownback-vs-acorns', file: 'compare/ownback-vs-acorns.html', short: 'Ownback vs Acorns',
+    path: '/compare/ownback-vs-acorns', image: '/img/guides/ownback-vs-acorns.jpg', alt: 'Someone in bed at night reading a group chat on their phone', file: 'compare/ownback-vs-acorns.html', short: 'Ownback vs Acorns',
     title: 'Ownback vs Acorns: round-ups or owning the brands you buy',
     description: 'Acorns invests your spare change into a diversified portfolio for US users. Ownback turns a share of each receipt into shares of the companies behind what you bought. Side by side.',
     kicker: 'Compare', h1: 'Ownback vs Acorns',
@@ -280,11 +280,13 @@ const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8a24 24 0
 
 function render(p) {
   const url = SITE + p.path;
+  // Discover: each page may carry its own date and a clean 1200px+ wide image (no text baked in).
+  const date = p.date || UPDATED, img = SITE + (p.image || '/img/og.png');
   const ld = {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'Article', '@id': `${url}#article`, headline: p.h1, description: p.description, url, mainEntityOfPage: url,
-        datePublished: UPDATED, dateModified: UPDATED, image: `${SITE}/img/og.png`, inLanguage: 'en',
+        datePublished: date, dateModified: date, image: { '@type': 'ImageObject', url: img, width: 1200 }, inLanguage: 'en',
         author: { '@id': `${SITE}/#org` }, publisher: { '@id': `${SITE}/#org` } },
       { '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Ownback', item: `${SITE}/` },
@@ -301,13 +303,16 @@ function render(p) {
 <title>${esc(p.title)} · Ownback</title>
 <meta name="description" content="${esc(p.description)}">
 <meta name="theme-color" content="#eeebe3">
+<meta name="robots" content="max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="${url}">
+<link rel="alternate" type="application/rss+xml" title="Ownback guides" href="${SITE}/feed.xml">
 <meta property="og:type" content="article">
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(p.description)}">
-<meta property="og:image" content="${SITE}/img/og.png">
+<meta property="og:image" content="${img}">
+<meta property="article:published_time" content="${date}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@ownbacktech">
 <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
@@ -326,7 +331,8 @@ function render(p) {
   <span class="eyebrow">${esc(p.kicker)}</span>
   <h1>${esc(p.h1)}</h1>
   <p class="lede">${esc(p.lede)}</p>
-  <p class="meta">Updated ${UPDATED_LABEL}</p>
+  ${p.image ? `<img class="cover" src="${p.image}" alt="${esc(p.alt)}" width="1200" height="675" fetchpriority="high">` : ''}
+  <p class="meta">Updated <time datetime="${date}">${p.dateLabel || UPDATED_LABEL}</time></p>
 ${p.body}
   <h2>Questions</h2>
   <div class="faq">
@@ -365,8 +371,31 @@ writeFileSync(indexUrl, index.replace(marked, `$1\n      ${list}\n      $2`));
 writeFileSync(pub('sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${SITE}/</loc><lastmod>${UPDATED}</lastmod></url>
-${pages.map((p) => `  <url><loc>${SITE}${p.path}</loc><lastmod>${UPDATED}</lastmod></url>`).join('\n')}
+${pages.map((p) => `  <url><loc>${SITE}${p.path}</loc><lastmod>${p.date || UPDATED}</lastmod></url>`).join('\n')}
 </urlset>
 `);
 
-console.log(`wrote ${pages.length} pages, the landing guides list and sitemap.xml`);
+// RSS: Google uses a site's feed for the Follow button in Discover and Chrome. Newest first.
+const xml = (s) => esc(s).replace(/>/g, '&gt;');
+const byDate = [...pages].sort((a, b) => (b.date || UPDATED).localeCompare(a.date || UPDATED));
+writeFileSync(pub('feed.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+  <title>Ownback guides</title>
+  <link>${SITE}/</link>
+  <atom:link href="${SITE}/feed.xml" rel="self" type="application/rss+xml"/>
+  <description>Own what you buy: guides on spending, stocks and the companies behind your purchases.</description>
+  <language>en</language>
+${byDate.map((p) => `  <item>
+    <title>${xml(p.h1)}</title>
+    <link>${SITE}${p.path}</link>
+    <guid>${SITE}${p.path}</guid>
+    <pubDate>${new Date(`${p.date || UPDATED}T09:00:00Z`).toUTCString()}</pubDate>
+    <description>${xml(p.description)}</description>
+    <media:content url="${SITE}${p.image || '/img/og.png'}" medium="image" width="1200"/>
+  </item>`).join('\n')}
+</channel>
+</rss>
+`);
+
+console.log(`wrote ${pages.length} pages, the landing guides list sitemap.xml and feed.xml`);

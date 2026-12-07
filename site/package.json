@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node dev.mjs",
     "test": "node --test test/*.test.mjs",
-    "pages": "node pages/build.mjs"
+    "pages": "node pages/build.mjs",
+    "trends": "node pages/trends.mjs"
   },
   "dependencies": {
     "postgres": "3.4.9"

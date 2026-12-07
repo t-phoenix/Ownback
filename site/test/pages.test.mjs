@@ -32,6 +32,9 @@ for (const [path, file] of Object.entries(PAGES)) {
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
     const faq = ld['@graph'].find((n) => n['@type'] === 'FAQPage');
     assert.equal(faq.mainEntity.length, (html.match(/<details>/g) || []).length);
+    assert.ok(html.includes('max-image-preview:large'), 'Discover large previews');
+    if (path !== '/') assert.match(html, /<img class="cover" src="\/img\/guides\/[a-z-]+\.jpg"[^>]+width="1200" height="675"/);
+    if (path !== '/') assert.ok(pub('feed.xml').includes(`<link>${url}</link>`), 'in the RSS feed');
     assert.ok(!/fonts\.googleapis/.test(html), 'fonts are self-hosted');
     assert.ok(!/India|Mumbai|₹/.test(html), 'borderless copy');
   });
