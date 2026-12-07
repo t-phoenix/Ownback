@@ -14,9 +14,12 @@ import { arcStepWhy, errorCopy, pipelineCopy } from "../../lib/copy";
 import { isNoopAction, signAction, type StepUpdate } from "../../lib/sign-action";
 import { assetName, toneFor } from "../../lib/assets";
 import { fmtUsd6, pct } from "../../lib/money";
+import { dollarsToUsd6, usd6ToDollarsInput } from "../../lib/amounts";
 import { FlowHead } from "./home";
 import { HeaderActions } from "../header-actions";
 import { marketsOn } from "../../lib/flags";
+
+export { dollarsToUsd6, usd6ToDollarsInput };
 
 /** Safe BigInt for Usd6 fields — never throw in render (ScreenBoundary → "couldn't load this"). */
 const bi = (v: string | number | bigint | null | undefined) => {
@@ -89,20 +92,6 @@ export function Jars() {
       </>}
     </Sheet>
   </div>;
-}
-
-/** Dollars string like "0.50" → Usd6 digit string (whole cents). */
-export function dollarsToUsd6(s: string): string | null {
-  const t = s.trim().replace(/^\$/, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  const [w, f = ""] = t.split(".");
-  return ((BigInt(w) * 100n + BigInt((f + "00").slice(0, 2))) * 10_000n).toString();
-}
-
-export function usd6ToDollarsInput(usd6: string): string {
-  const n = BigInt(usd6);
-  const cents = (n % 1_000_000n) / 10_000n;
-  return `${n / 1_000_000n}.${cents.toString().padStart(2, "0")}`;
 }
 
 const MIN_BUY_USD6 = 100_000n;

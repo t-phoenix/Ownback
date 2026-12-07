@@ -5,17 +5,22 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { arc } from 'viem/chains';
 import { api, ApiError, configureApi, type Me } from '../../frontend/lib/api';
+import * as fixtures from '../../frontend/lib/shot-fixtures';
 import { setPrivyBridge } from '../../frontend/lib/sign-action';
 import { clearApiCache, setCacheOwner } from '../../frontend/lib/use-api';
+import { installMocks } from './mocks';
 
 const TOKEN_KEY = 'ob_session';
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 const PRIVY_APP_ID = process.env.EXPO_PUBLIC_PRIVY_APP_ID ?? '';
 const PRIVY_CLIENT_ID = process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID ?? '';
+/** Demo data for simulator testing. `__DEV__` keeps it out of every store build, whatever the env says. */
+export const MOCKS = __DEV__ && process.env.EXPO_PUBLIC_MOCKS === '1';
 
 // Held in memory for request headers; the only copy at rest is in the Keychain / Keystore.
 let token: string | null = null;
 configureApi({ base: API_URL, authHeaders: (): Record<string, string> => (token ? { authorization: `Bearer ${token}` } : {}) });
+if (MOCKS) installMocks();
 
 async function saveToken(t: string | null) {
   token = t;
@@ -34,7 +39,11 @@ async function userPresent() {
   if (!r.success && r.error !== 'not_enrolled' && r.error !== 'passcode_not_set') throw noWallet();
 }
 
-type Session = { me: Me | null | undefined; busy: boolean; error: string | null; signIn: () => void; signOut: () => Promise<void> };
+/** Same shape as the web's session-context, so ported screens read it the same way. */
+export type Session = {
+  me: Me | null | undefined; busy: boolean; error: string | null; configured: boolean;
+  signIn: () => void; signOut: () => Promise<void>; refresh: () => Promise<Me | null>;
+};
 const SessionCtx = createContext<Session | null>(null);
 export const useSession = () => useContext(SessionCtx)!;
 
@@ -67,10 +76,10 @@ function PrivySession({ children }: { children: ReactNode }) {
       try {
         if (token) { const m = await api.me(); setCacheOwner(m.id); setMe(m); return; }
       } catch (e) {
-        if (!(e instanceof ApiError && e.status === 401)) { setError((e as ApiError).code ?? 'UPSTREAM'); return; }
+        if (!(e instanceof ApiError && e.status === 401)) { setError((e as ApiError).code ?? 'UPSTREAM'); setMe(null); return; }
         await saveToken(null);
       }
-      if (user) await exchange().catch(e => setError((e as ApiError).code ?? 'AUTH_INVALID'));
+      if (user) await exchange().catch(e => { setError((e as ApiError).code ?? 'AUTH_INVALID'); setMe(null); });
       else setMe(null);
     })();
   }, [isReady, user, exchange]);
@@ -104,8 +113,13 @@ function PrivySession({ children }: { children: ReactNode }) {
     return () => setPrivyBridge(null);
   }, [evmWallets, solWallets, me?.solAddress]);
 
+  const refresh = useCallback(async () => {
+    try { const m = await api.me(); setMe(m); return m; }
+    catch (e) { if (e instanceof ApiError && e.status === 401) { await forget(); return null; } return me ?? null; }
+  }, [forget, me]);
+
   const value = useMemo<Session>(() => ({
-    me, busy, error,
+    me, busy, error, configured: !!PRIVY_APP_ID && !!PRIVY_CLIENT_ID && !!API_URL, refresh,
     signIn: () => {
       setError(null); setBusy(true);
       (user ? exchange() : login({ provider: 'google' }).then(exchange))
@@ -113,11 +127,24 @@ function PrivySession({ children }: { children: ReactNode }) {
         .finally(() => setBusy(false));
     },
     signOut: async () => { await api.logout().catch(() => {}); await logout().catch(() => {}); await forget(); },
-  }), [me, busy, error, user, exchange, login, logout, forget]);
+  }), [me, busy, error, user, exchange, login, logout, forget, refresh]);
+  return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
+}
+
+/** Demo session: starts signed out so the sign-in screen is testable; "Continue with Google" signs in at once. */
+function MockSession({ children }: { children: ReactNode }) {
+  const [me, setMe] = useState<Me | null | undefined>(null);
+  const value = useMemo<Session>(() => ({
+    me, busy: false, error: null, configured: true,
+    refresh: async () => me ?? null,
+    signIn: () => { setCacheOwner(null); setMe(fixtures.me); },
+    signOut: async () => { clearApiCache(); setMe(null); },
+  }), [me]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  if (MOCKS) return <MockSession>{children}</MockSession>;
   return (
     <PrivyProvider
       appId={PRIVY_APP_ID}

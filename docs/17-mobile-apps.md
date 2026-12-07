@@ -136,6 +136,8 @@ This is a checklist, not legal advice. Get a lawyer who knows crypto and securit
 
 ## 7. Release steps
 
+Step by step, with every field and file: [18 · Store release](18-store-release.md).
+
 1. Build: `eas build --platform all` (EAS manages signing keys).
 2. iOS: `eas submit` → TestFlight internal testers → external testers (a light beta review) → submit for App Review.
 3. Android: `eas submit` → Internal testing → Closed testing → Production with a staged rollout (for example 10%).

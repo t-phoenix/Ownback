@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "tech.ownback.app",
@@ -22,7 +22,24 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "tech.ownback.app"
+      "package": "tech.ownback.app",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -30,8 +47,27 @@
     "plugins": [
       "expo-secure-store",
       "expo-web-browser",
-      "react-native-quick-crypto"
+      "react-native-quick-crypto",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Ownback records a voice note of your purchase so it can read the details. The audio is deleted after reading."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pick a receipt photo so Ownback can read the purchase. The photo is deleted after reading.",
+          "cameraPermission": "Take a photo of a receipt so Ownback can read the purchase. The photo is deleted after reading."
+        }
+      ]
     ],
-    "scheme": "ownback"
+    "scheme": "ownback",
+    "owner": "ownback",
+    "extra": {
+      "eas": {
+        "projectId": "8eaec5c3-0a78-4d11-958b-ccac63ed46eb"
+      }
+    }
   }
 }

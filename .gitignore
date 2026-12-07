@@ -18,3 +18,6 @@ business/demo-video/ownback demo narration/
 # Raw voice recordings and generated deck exports stay local
 business/intro-video/*.m4a
 business/pitch-deck/export/
+
+# Example env files (names only) are committed
+!.env.example

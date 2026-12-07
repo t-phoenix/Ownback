@@ -1,0 +1,34 @@
+# What EAS Build leaves out of the upload. When this file exists EAS ignores .gitignore, so the secret rules are repeated here.
+# The app needs only mobile/ and frontend/lib/ (see mobile/metro.config.js); everything else in the repo is dropped.
+/.git/
+/.github/
+/.claude/
+/.pnpm-store/
+/arkiv/
+/backend/
+/business/
+/contracts/
+/database/
+/docs/
+/scripts/
+/site/
+/*.html
+/frontend/app/
+/frontend/components/
+/frontend/public/
+/frontend/e2e/
+/frontend/.next/
+
+node_modules/
+.expo/
+/mobile/ios/
+/mobile/android/
+.env*
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*service-account*.json
+.DS_Store

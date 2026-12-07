@@ -47,3 +47,17 @@ export function parseDollars(s: string): bigint | null {
   const [w, f = ""] = t.split(".");
   return BigInt(w || "0") * 100n + BigInt((f + "00").slice(0, 2));
 }
+
+/** Dollars string like "0.50" → Usd6 digit string (whole cents). */
+export function dollarsToUsd6(s: string): string | null {
+  const t = s.trim().replace(/^\$/, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const [w, f = ""] = t.split(".");
+  return ((BigInt(w) * 100n + BigInt((f + "00").slice(0, 2))) * 10_000n).toString();
+}
+
+export function usd6ToDollarsInput(usd6: string): string {
+  const n = BigInt(usd6);
+  const cents = (n % 1_000_000n) / 10_000n;
+  return `${n / 1_000_000n}.${cents.toString().padStart(2, "0")}`;
+}
