@@ -1,6 +1,6 @@
 // Self-check for arc-guard. Run: npx tsx lib/arc-guard.check.ts
 import assert from "node:assert/strict";
-import { isArcBuyCalls } from "./arc-guard";
+import { isArcBuyCalls, isArcSendCalls } from "./arc-guard";
 
 const pad = (h: string) => h.replace(/^0x/, "").padStart(64, "0");
 const n = (v: bigint) => pad(v.toString(16));
@@ -18,4 +18,14 @@ assert.equal(isArcBuyCalls([bridge(1n, 0n)]), false, "not Solana");
 assert.equal(isArcBuyCalls([deposit(1n), bridge(1n, 5n, "0x" + "ef".repeat(20))]), false, "two vaults");
 assert.equal(isArcBuyCalls([bridge(1n), deposit(1n)]), false, "bridge not last");
 assert.equal(isArcBuyCalls([{ to: USDC, value: "0", data: "0xa9059cbb" + pad(VAULT) + n(1n) }]), false, "transfer");
+const DEST = "0x" + "cd".repeat(20);
+const transfer = (to: string, amt: bigint) => ({ to: USDC, value: "0", data: "0xa9059cbb" + pad(to) + n(amt) });
+const withdraw = (amt: bigint) => ({ to: VAULT, value: "0", data: "0x2e1a7d4d" + n(amt) });
+assert.equal(isArcSendCalls([transfer(DEST, 5_000_000n)], DEST, 5_000_000n), true);
+assert.equal(isArcSendCalls([withdraw(1_000_000n), transfer(DEST, 5_990_000n)], DEST.toUpperCase().replace("0X", "0x")), true, "sweep");
+assert.equal(isArcSendCalls([transfer(VAULT, 5_000_000n)], DEST, 5_000_000n), false, "other recipient");
+assert.equal(isArcSendCalls([transfer(DEST, 6_000_000n)], DEST, 5_000_000n), false, "other amount");
+assert.equal(isArcSendCalls([approve(DEST, 5_000_000n)], DEST), false, "approve is not a send");
+assert.equal(isArcSendCalls([transfer(DEST, 1n), transfer(DEST, 1n)], DEST), false, "two transfers");
+assert.equal(isArcSendCalls([bridge(1n), transfer(DEST, 1n)], DEST), false, "bridge before transfer");
 console.log("arc-guard ok");

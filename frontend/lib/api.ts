@@ -89,6 +89,10 @@ export type BuyEntry = { assetId: string; name: string; icon?: string; token?: s
 export type BuyProgress = { batchId: string; status: BuyStatus; trigger?: "approval" | "user" | "market"; startedAt: string; totalUsd6: Usd6; bridgeUsd6: Usd6; error?: string; links: { arc?: string; mint?: string }; entries: BuyEntry[]; boughtUsd6: Usd6; destination: string };
 export type BuyStart = { batchId: string; action?: Extract<SignableAction, { kind: "evm_calls" }> };
 export type SolAction = Extract<SignableAction, { kind: "sol_tx" }>;
+export type EvmAction = Extract<SignableAction, { kind: "evm_calls" }>;
+/** What each wallet can send (GET /wallet/assets). Arc `maxUsd6` already leaves the gas for one transfer. */
+export type WalletAssets = { arc: { usdcUsd6: Usd6; vaultFreeUsd6: Usd6; reserveUsd6: Usd6; maxUsd6: Usd6 }; solana: { usdcUsd6: Usd6; tokens: { assetId: string; name: string; token: string; decimals: number; raw: string; qty: string; valueUsd6: Usd6 }[] }; stale: boolean };
+export type WalletClose = { arc?: { to: string; amountUsd6: Usd6; reserveUsd6: Usd6; action: EvmAction }; solana?: { to: string; sendId: string; more: boolean; action: SolAction } };
 export type SellReview = { assetId: string; name: string; icon?: string; token: string; mint: string; decimals: number; heldQty: string; qty: string; amountRaw: string; estUsdcUsd6: Usd6; minUsdcUsd6?: Usd6; priceUsd6: Usd6; execPriceUsd6?: Usd6; fees: Fees; destination: string; costBasisUsd6?: Usd6; pnlUsd6?: string; request?: { qty: string | null; usd6: string | null; pct: string | null }; network?: NetworkFees };
 /* Markets (docs/12-markets.md) */
 export type UsMarket = "open" | "closed" | "pre" | "post";
@@ -180,6 +184,11 @@ export const api = {
   candles: (id: string, range: ChartRange) => get<Candles>(`/markets/${encodeURIComponent(id)}/candles?range=${range}`),
   marketBuyReview: (assetId: string, amountUsd6: Usd6) => send<MarketBuyReview>("POST", "/markets/buy/review", { assetId, amountUsd6 }),
   sellSubmit: (sellId: string, signedTx: string) => send<{ status: "done"; venueTx: string; explorerUrl: string; receivedUsd6: Usd6 }>("POST", `/sells/${sellId}/submit`, { signedTx }),
+  walletAssets: () => get<WalletAssets>("/wallet/assets"),
+  walletSend: (b: { chain: "arc" | "solana"; asset: string; to: string; amountRaw: string }) => send<{ to: string; amountRaw: string; sendId?: string; action: SignableAction }>("POST", "/wallet/send", b),
+  walletSendSubmit: (sendId: string, signedTx: string) => send<{ status: "done"; tx: string; explorerUrl: string }>("POST", `/wallet/send/${sendId}/submit`, { signedTx }),
+  walletClose: (b: { arcTo?: string; solTo?: string }) => send<WalletClose>("POST", "/wallet/close", b),
+  deleteAccount: () => send<void>("DELETE", "/account"),
   moveToArc: (amountUsd6: Usd6) => send<{ moveId: string; action: SolAction }>("POST", "/moves/to-arc", { amountUsd6 }),
   moveSubmit: (moveId: string, signedTx: string) => send<{ status: string; solTx: string; explorerUrl: string }>("POST", `/moves/${moveId}/submit`, { signedTx }),
   moveProgress: (moveId: string) => get<MoveProgress>(`/moves/${moveId}`),

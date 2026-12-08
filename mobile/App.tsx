@@ -17,6 +17,7 @@ import { MarketAsset, Markets } from './src/screens/markets';
 import { Rules, SignIn } from './src/screens/onboarding';
 import { Receipts } from './src/screens/receipts';
 import { Funds, Settings } from './src/screens/settings';
+import { DeleteWallet, Send } from './src/screens/wallet';
 
 /** A screen that throws shows a retry card instead of a white app. */
 class ScreenBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
@@ -39,6 +40,8 @@ function route(path: string, onboarded: boolean): ReactNode {
   const seg = route.split('/').filter(Boolean);
   if (!onboarded) return route === '/funds' ? <Funds /> : <Rules />;
   if (route === '/funds') return <Funds />;
+  if (route === '/send') return <Send />;
+  if (route === '/wallet/delete') return <DeleteWallet />;
   if (route === '/activity') return <Activity />;
   if (route === '/add/reading') return <Reading />;
   if (route === '/add/error') return <ReadError />;

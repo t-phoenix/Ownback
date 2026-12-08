@@ -188,7 +188,14 @@ export const rules: Rules = {
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "delete-wallet"] as const;
+
+/** Send / Delete wallet (example balances). */
+export const walletAssets = {
+  arc: { usdcUsd6: "24350000", vaultFreeUsd6: "0", reserveUsd6: "20000", maxUsd6: "24330000" },
+  solana: { usdcUsd6: "3100000", tokens: [{ assetId: "co:apple", name: "Apple", token: "AAPLx", decimals: 8, raw: "13190000", qty: "0.1319", valueUsd6: "30500000" }] },
+  stale: false,
+};
 export type ShotScreen = (typeof SCREENS)[number];
 
 /* ───── Markets (docs/12-markets.md). Example prices only; never shown as live quotes. ───── */

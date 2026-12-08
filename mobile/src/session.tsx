@@ -2,7 +2,7 @@
 import { PrivyProvider, useEmbeddedEthereumWallet, useEmbeddedSolanaWallet, useLoginWithOAuth, usePrivy } from '@privy-io/expo';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { arc } from 'viem/chains';
 import { api, ApiError, configureApi, type Me } from '../../frontend/lib/api';
 import * as fixtures from '../../frontend/lib/shot-fixtures';
@@ -83,6 +83,15 @@ function PrivySession({ children }: { children: ReactNode }) {
       else setMe(null);
     })();
   }, [isReady, user, exchange]);
+
+  // Privy creates both embedded wallets just after a first login, so the first exchange can miss them.
+  // Re-sync every 2s (at most 10 times, ~20s) until the API knows both addresses.
+  const synced = useRef(0);
+  useEffect(() => {
+    if (!me || me.authKind !== 'privy' || !user || (me.evmAddress && me.solAddress) || busy || synced.current >= 10) return;
+    const t = setTimeout(() => { synced.current++; exchange().catch(() => {}); }, 2000);
+    return () => clearTimeout(t);
+  }, [me, user, busy, exchange, evmWallets, solWallets]);
 
   // Same WalletBridge as the web (frontend/lib/sign-action.ts); signAction + arc-guard run unchanged.
   useEffect(() => {

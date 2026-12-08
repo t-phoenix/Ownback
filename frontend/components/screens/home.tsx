@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Bell, BellRing, CheckCircle2, ChevronRight, CircleDollarSign, Gauge, Inbox, Mail, ReceiptText, Zap } from "lucide-react";
+import { ArrowUpRight, Bell, BellRing, CheckCircle2, ChevronRight, CircleDollarSign, Gauge, Inbox, Mail, Plus, ReceiptText, Send, Zap } from "lucide-react";
 import { useApp } from "../app-context";
 import { useSession } from "../session-context";
 import { Logo } from "../logo";
@@ -89,6 +89,10 @@ export function Home() {
           </span>
           <span className="vault-go"><ArrowUpRight size={18} /></span>
         </button>
+        <div className="btn-row money-actions">
+          <button className="button primary" onClick={() => navigate("/funds")}><Plus size={18} strokeWidth={2.4} /> Add funds</button>
+          <button className="button secondary" onClick={() => navigate("/send")}><Send size={17} /> Send</button>
+        </div>
 
         {firstTime ? <section className="block">
           <div className="first-run">
@@ -98,7 +102,6 @@ export function Home() {
               <p className="sub">Snap a receipt or an order screenshot. {dollars === 0n ? "Then add a few dollars so it has something to put to work." : "A small share goes into the companies behind it."}</p>
               <div className="btn-row">
                 <button className="button primary" onClick={() => navigate("/add")}>Add a purchase</button>
-                {dollars === 0n && <button className="button quiet" onClick={() => navigate("/funds")}>Add funds</button>}
               </div>
             </div>
           </div>

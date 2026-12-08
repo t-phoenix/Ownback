@@ -12,6 +12,8 @@ import { SessionCtx, useSession, type Session } from "./session-context";
 export { useSession, MockSessionProvider } from "./session-context";
 
 const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID || "";
+/** ~20s of 2s re-syncs while Privy creates a new user's wallets. */
+const WALLET_SYNC_TRIES = 10;
 
 /** Arc mainnet (✓ contracts/chain-config.md). Gas is native USDC with 18 decimals; the ERC-20 view uses 6. */
 const ARC = {
@@ -43,7 +45,7 @@ function PrivySession({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { ready, authenticated, getAccessToken, user } = usePrivy();
-  const synced = useRef(false);
+  const synced = useRef(0);
   const { logout } = useLogout();
   const { signTypedData } = useSignTypedData();
   const { sendTransaction } = useSendTransaction();
@@ -85,12 +87,13 @@ function PrivySession({ children }: { children: ReactNode }) {
   // Privy remembers the Google login; if our session cookie expired, swap a fresh token silently.
   useEffect(() => { if (ready && authenticated && me === null && !busy) exchange(); }, [ready, authenticated, me, busy, exchange]);
 
-  // Privy creates the embedded Solana wallet just after login, so the first exchange can miss it. Re-sync once it exists.
+  // Privy creates both embedded wallets just after a first login, so the first exchange can miss them.
+  // Re-sync every 2s (at most WALLET_SYNC_TRIES) until the API knows both addresses.
   useEffect(() => {
-    if (!me || me.solAddress || synced.current || busy) return;
-    const hasSol = user?.linkedAccounts.some(a => a.type === "wallet" && "chainType" in a && a.chainType === "solana");
-    if (hasSol) { synced.current = true; exchange(); }
-  }, [me, user, busy, exchange]);
+    if (!me || me.authKind !== "privy" || !authenticated || (me.evmAddress && me.solAddress) || busy || synced.current >= WALLET_SYNC_TRIES) return;
+    const t = setTimeout(() => { synced.current++; exchange(); }, 2000);
+    return () => clearTimeout(t);
+  }, [me, user, authenticated, busy, exchange]);
 
   // Wallet bridge for SignableActions: Arc txs from the embedded EVM wallet, Solana signatures from the embedded Solana wallet.
   useEffect(() => {

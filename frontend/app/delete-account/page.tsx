@@ -12,18 +12,22 @@ const CONTACT = "contact@ownback.tech";
 const subject = encodeURIComponent("Delete my Ownback account");
 
 export default function DeleteAccount() {
-  return <PublicPage kicker="Your data" title="Delete your account" lede="How to delete your Ownback account (Ownback, by Abhinil International) and everything we hold about you." updated="2026-12-07">
+  return <PublicPage kicker="Your data" title="Delete your account" lede="How to delete your Ownback account (Ownback, by Abhinil International) and everything we hold about you." updated="2026-12-08">
     <div className="prose-list">
       <section>
-        <h2>1. Move your money out first</h2>
-        <p>Deleting your account doesn&rsquo;t touch your money on the blockchain, but once your account is gone you can&rsquo;t reach your wallet through Ownback. Before you ask, withdraw the dollars in your jars and move any shares to a wallet you control. We can&rsquo;t do this for you, because we can&rsquo;t move your money.</p>
+        <h2>In the app (fastest)</h2>
+        <p>Open <strong>Settings → Delete wallet</strong>. Paste the addresses where your money should go and tap <strong>Send everything</strong>: your USDC and shares move to wallets you control, and you approve each move. Then hold <strong>Delete my account</strong>. Your account and data are deleted at once. Money left in your wallet stays yours: sign in again with the same Google account to reach it.</p>
       </section>
       <section>
-        <h2>2. Email us</h2>
+        <h2>Or by email: move your money out first</h2>
+        <p>Deleting your account doesn&rsquo;t touch your money on the blockchain. Before you ask, use <strong>Send</strong> to move your dollars and shares to a wallet you control. We can&rsquo;t do this for you, because we can&rsquo;t move your money.</p>
+      </section>
+      <section>
+        <h2>Then email us</h2>
         <p>Email <a href={`mailto:${CONTACT}?subject=${subject}`}>{CONTACT}</a> with the subject &ldquo;Delete my Ownback account&rdquo;, <strong>from the email address you sign in with</strong>. That&rsquo;s how we know the request is yours. If you signed in with a seed phrase, tell us your Ownback wallet address and we&rsquo;ll explain how to prove it&rsquo;s yours.</p>
       </section>
       <section>
-        <h2>3. What happens next</h2>
+        <h2>What happens next</h2>
         <p>We reply within 7 days to confirm, then delete your account within 30 days of your request and email you when it&rsquo;s done.</p>
       </section>
       <section>

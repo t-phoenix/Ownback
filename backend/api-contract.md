@@ -268,6 +268,11 @@ type BuyProgress = { batchId; status: BuyBatchStatus /* docs/04 §5 */; startedA
 | POST | `/api/withdraw` | `{ amountUsd6, chain }` + Idempotency-Key | `{ withdrawalId; action: SignableAction; feeUsd6; feeCovered: boolean }` | `INSUFFICIENT_FREE`, `CHAIN_UNSUPPORTED`, `NO_SOLANA_RECIPIENT` |
 | POST | `/api/withdraw/:id/submitted` | `{ txHash? , challengeIds? }` | `Withdrawal` | `TX_REVERTED` |
 | GET | `/api/withdraw/:id` | — | `Withdrawal` (`sending` → `sent`) | — |
+| GET | `/api/wallet/assets` | — | `{ arc: { usdcUsd6; vaultFreeUsd6; reserveUsd6 /* Arc gas kept back */; maxUsd6 }; solana: { usdcUsd6; tokens: { assetId; name; token; decimals; raw; qty; valueUsd6 }[] }; stale }` (D48) | — |
+| POST | `/api/wallet/send` | `{ chain: 'arc' \| 'solana'; asset: 'usdc' \| AssetId; to; amountRaw /* micro-USDC, or the token's base units */ }` (D48) | Arc: `{ to; amountRaw; action: evm_calls /* one USDC transfer */ }`, nothing to submit. Solana: `{ to; amountRaw; sendId; action: sol_tx /* relay-signed */ }` | `VALIDATION` (`bad_address`, `self_send`, `amount`), `INSUFFICIENT_FREE`, `CHAIN_UNSUPPORTED`, `FEATURE_OFF`, `RATE_LIMITED` (20 Solana sends/hour) |
+| POST | `/api/wallet/send/:sendId/submit` | `{ signedTx }` | `{ status: 'done'; tx; explorerUrl }` (only the exact message built for this user, once, within 10 min) | `NOT_FOUND`, `BAD_SIGNATURE`, `TX_REVERTED`, `TX_NOT_FOUND` |
+| POST | `/api/wallet/close` | `{ arcTo?; solTo? }` (D48 Delete wallet: everything left) | `{ arc?: { to; amountUsd6; reserveUsd6; action: evm_calls /* vault withdraw(free)? → USDC transfer */ }; solana?: { to; sendId; more /* call again */; action: sol_tx } }`; submit Solana via `/api/wallet/send/:sendId/submit` | `VALIDATION` (`busy`, `bad_address`, `self_send`), `UPSTREAM`, `FEATURE_OFF` |
+| DELETE | `/api/account` | — | `204`, session cookie cleared. Deletes the user and every row that cascades from it; on-chain money stays in the user's own wallet | `VALIDATION busy` |
 | PUT | `/api/notifications` | `{ buyDone; needsReview; nearLimit }` | same | — |
 | POST | `/api/push/subscribe` | Push subscription JSON | `204` | — |
 | GET | `/api/me/export` | — | JSON file (everything we hold) | — |

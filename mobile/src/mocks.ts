@@ -75,6 +75,9 @@ export function installMocks() {
   const moveAt = Date.now();
   api.moveProgress = async (id) => ({ moveId: id, status: Date.now() - moveAt > 6000 ? 'sent' : 'attesting', amountUsd6: '5000000', links: { sol: 'https://solscan.io' } });
   api.depositAddress = async (chain) => ({ chain, address: chain === 'solana' ? f.me.solAddress! : f.me.evmAddress!, minUsd6: '1000000', sameAddressChains: ['arc', 'base', 'ethereum', 'arbitrum'] });
+  api.walletSend = async (b) => ({ to: b.to, amountRaw: b.amountRaw, ...(b.chain === 'solana' ? { sendId: 'send-demo', action: { kind: 'sol_tx' as const, txBase64: 'AA==', feePayer: 'relay', summary: 'Send' } } : { action: { kind: 'evm_calls' as const, chain: 'arc', summary: 'Send', calls: [{ to: '0x3600000000000000000000000000000000000000', value: '0' as const, data: `0xa9059cbb${b.to.slice(2).toLowerCase().padStart(64, '0')}${BigInt(b.amountRaw).toString(16).padStart(64, '0')}` }] } }) });
+  api.walletSendSubmit = async () => { await wait(500); return { status: 'done', tx: 'demo', explorerUrl: 'https://solscan.io' }; };
+  api.deleteAccount = async () => {};
   api.depositWatch = async () => ({ checkedAt: new Date().toISOString() });
   api.activity = async () => ({ groups: [{ label: 'Today', items: [
     { id: 'a1', kind: 'jar_ready', title: 'Jar ready', body: 'Apple · $33.43', link: '/jars', at: new Date().toISOString() },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, ChartCandlestick, PiggyBank, Settings } from "lucide-react";
+import { Bell, ChartCandlestick, PiggyBank, Plus, Settings } from "lucide-react";
 import { useApp } from "./app-context";
 import { useApi } from "../lib/use-api";
 import { api } from "../lib/api";
@@ -11,7 +11,7 @@ import { marketsOn } from "../lib/flags";
  * D34 · Phone header icons. The phone tab bar holds only Home · Holdings · Add · Receipts · Jars,
  * so Markets, Activity, Jars (on Holdings) and Settings live here. Hidden from 900 px, where the sidebar has them.
  */
-export type HeaderAction = "jars" | "markets" | "activity" | "settings";
+export type HeaderAction = "funds" | "jars" | "markets" | "activity" | "settings";
 
 const SEEN = "ob:activity-seen";
 export function markActivitySeen() { try { localStorage.setItem(SEEN, new Date().toISOString()); } catch { /* blocked */ } }
@@ -37,6 +37,7 @@ export function HeaderActions({ items }: { items: HeaderAction[] }) {
   return <div className="header-actions only-mobile">
     {items.map(k => {
       if (k === "activity") return <ActivityBell key={k} />;
+      if (k === "funds") return <button key={k} className="funds-pill" onClick={() => navigate("/funds")}><Plus size={16} strokeWidth={2.4} /> Add funds</button>;
       if (k === "markets" && !marketsOn) return null;
       const [label, to, Icon] = k === "jars" ? ["Jars", "/jars", PiggyBank] as const
         : k === "markets" ? ["Markets", "/markets", ChartCandlestick] as const

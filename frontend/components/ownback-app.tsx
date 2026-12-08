@@ -21,6 +21,7 @@ import { AddPurchase, Reading, ReadError, TypeIt, Confirm, Saved, startRead } fr
 import { Jars, BuyReview, BuyDone, SellReview, SellDone } from "./screens/buy";
 import { Receipts } from "./screens/receipts";
 import { Settings, Funds } from "./screens/settings";
+import { DeleteWallet, Send } from "./screens/wallet";
 import { SignIn, Rules } from "./screens/onboarding";
 import { ScreenBoundary } from "./states";
 
@@ -165,6 +166,8 @@ function Shell({ initialPath }: { initialPath: string }) {
   else if (route === "/signin" || me === null) screen = <SignIn />;
   else if (route === "/onboarding/rules") screen = <Rules />;
   else if (route === "/funds") screen = <Funds />;
+  else if (route === "/send") screen = <Send />;
+  else if (route === "/wallet/delete") screen = <DeleteWallet />;
   else if (route === "/activity") screen = <Activity />;
   else if (route === "/add/reading") screen = <Reading />;
   else if (route === "/add/error") screen = <ReadError />;
@@ -219,6 +222,7 @@ function Sidebar({ path, navigate }: { path: string; navigate: Navigate }) {
   return <aside className="sidebar" aria-label="Main navigation">
     <button className="sidebar-logo" onClick={() => navigate("/")} aria-label="Ownback home"><Logo /></button>
     <button className="button primary full sidebar-add" onClick={() => navigate("/add")}><Plus size={18} strokeWidth={2.4} /> Add a purchase <kbd>A</kbd></button>
+    <button className="button secondary full sidebar-funds" onClick={() => navigate("/funds")}><WalletCards size={18} /> Add funds</button>
     <nav className="side-nav">
       {sideItems.map(({ path: p, label, Icon, key }) => {
         const active = p === "/" ? path === "/" : path.startsWith(p);

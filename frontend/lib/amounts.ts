@@ -61,3 +61,19 @@ export function usd6ToDollarsInput(usd6: string): string {
   const cents = (n % 1_000_000n) / 10_000n;
   return `${n / 1_000_000n}.${cents.toString().padStart(2, "0")}`;
 }
+
+/** "1.5" → 1500000n at 6 decimals; null when not a plain decimal or too precise for the token. */
+export function decimalToRaw(s: string, decimals: number): bigint | null {
+  const t = s.trim().replace(/[$,\s]/g, "");
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(t)) return null;
+  const [w, f = ""] = t.split(".");
+  if (f.length > decimals) return null;
+  return BigInt(w || "0") * 10n ** BigInt(decimals) + BigInt((f + "0".repeat(decimals)).slice(0, decimals) || "0");
+}
+
+/** 1500000n at 6 decimals → "1.5" (exact, no trailing zeros). */
+export function rawToDecimal(raw: bigint, decimals: number): string {
+  const d = 10n ** BigInt(decimals);
+  const f = (raw % d).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return `${raw / d}${f ? `.${f}` : ""}`;
+}

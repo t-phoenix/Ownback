@@ -73,6 +73,26 @@ The UI never shows the code itself.
 | 7 Slow | "{chain} is busy. Your {amount} is safe and will be added automatically." |
 | 8 Can't check | "Couldn't check · last checked {time}" |
 
+## Send and Delete wallet (D48)
+
+| State | Copy |
+|---|---|
+| Entry points | Home: "Add funds" (primary) · "Send" · header pill "Add funds" · sidebar "Add funds" · Settings: "Send", "Delete wallet" |
+| Send intro | "Send from your own wallet to any address on the same network. Sends can't be undone." |
+| Send fee line | Arc: "Arc network fee comes from your USDC (about {reserve} is kept back for it). Only send to an address that can receive USDC on Arc." · Solana: "Ownback pays the Solana network fee. Only send to a Solana address." |
+| Send done | "Sent {amount} {unit}" · "It's on its way to {0x1234…abcd}." · "View on explorer" |
+| Nothing to send | "Nothing to send yet." · "Add funds" |
+| Delete intro | "Send everything left in your wallet to addresses you choose, then delete your Ownback account and data." |
+| Delete step 1 | "1 · Send what's left" · "About {reserve} stays on Arc to pay that network fee. Ownback pays Solana fees. Sends can't be undone." · "Send everything" |
+| Delete step 2 | "Deletes your account, purchases, jars, rules and activity on Ownback. Blockchain records can't be deleted." (+ when not empty) "Anything still in your wallet stays there: sign in again with the same Google account (or seed) to reach it." · "Hold to delete my account" |
+| Wallet first sign-in | "Setting up your wallet. The first time takes a few seconds." |
+| `bad_address` | "That address isn't valid for this network. Check it and try again." |
+| `self_send` | "That's your own Ownback wallet. Paste the address you want to send to." |
+| `busy` | "A buy or sell is still running. Try again when it finishes." |
+| `INSUFFICIENT_FREE` | "Not enough for this amount. Lower it or tap Max." |
+| `TX_NOT_FOUND` | "Still confirming. Check your balance in a moment before trying again." |
+| Other | "Something went wrong. Nothing was sent; try again." |
+
 ## Gmail card
 
 | State | Title · body · button |

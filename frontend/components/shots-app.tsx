@@ -9,6 +9,7 @@ import { Holdings } from "./screens/holdings";
 import { Confirm, TypeIt } from "./screens/add";
 import { Receipts } from "./screens/receipts";
 import { Settings } from "./screens/settings";
+import { DeleteWallet, Send } from "./screens/wallet";
 import { Jars, BuyReview, BuyDone } from "./screens/buy";
 import { SignIn } from "./screens/onboarding";
 import { Markets, MarketAsset } from "./screens/markets";
@@ -40,6 +41,8 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   "market-asset-wide": { path: "/markets/co:apple" },
   "confirm-wide": { path: `/add/${SHOT_IDS.purchase}` },
   "jars-wide": { path: "/jars", tab: "/jars" },
+  send: { path: "/send" },
+  "delete-wallet": { path: "/wallet/delete" },
 };
 
 installShotApi();
@@ -66,6 +69,8 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "holdings") body = <Holdings />;
   else if (screen === "receipts") body = <Receipts />;
   else if (screen === "settings") body = <Settings />;
+  else if (screen === "send") body = <Send />;
+  else if (screen === "delete-wallet") body = <DeleteWallet />;
   else if (screen === "type-it") body = <TypeIt />;
   else if (screen === "markets" || screen === "markets-wide") body = <Markets />;
   else if (screen === "market-asset" || screen === "market-asset-wide") body = <MarketAsset id="co:apple" />;
@@ -115,5 +120,7 @@ function labelFor(s: ShotScreen) {
     "market-asset-wide": "14 · Asset on laptop — trade panel inline",
     "confirm-wide": "15 · Confirm on laptop — set your amounts",
     "jars-wide": "16 · Jars on laptop — brand jars",
+    send: "17 · Send — to any wallet",
+    "delete-wallet": "18 · Delete wallet — send everything out",
   } as const)[s];
 }

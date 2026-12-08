@@ -774,6 +774,7 @@ html, body { overflow-x: clip; }
   /* Sidebar: the F-pattern's first stroke. Logo, then the one action that matters, then the map. */
   .sidebar { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; gap: 6px; padding: 26px 18px 22px; background: var(--paper-2); border-right: 1px solid var(--line); }
   .sidebar-logo { align-self: flex-start; padding: 4px 8px 18px; }
+  .sidebar-funds { margin: -8px 0 18px; justify-content: flex-start; padding: 0 14px 0 18px; gap: 10px; }
   .sidebar-add { margin-bottom: 18px; justify-content: flex-start; padding: 0 14px 0 18px; }
   .side-nav { display: grid; gap: 2px; }
   .side-item { height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 14px; border-radius: 12px; color: var(--ink-2); font-weight: 600; font-size: 15px; transition: background var(--t), color var(--t); }
@@ -1033,9 +1034,16 @@ svg.spin { animation: spin .8s linear infinite; }
 /* ───────────── Markets (D34, docs/12-markets.md) ───────────── */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .header-actions { display: flex; gap: 6px; align-items: center; }
+.funds-pill { height: 40px; padding: 0 14px 0 11px; display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: var(--shadow-sm); }
+.funds-pill:active { transform: scale(.96); }
+.money-actions .button { gap: 8px; }
 .header-actions .icon-btn { width: 40px; height: 40px; }
 .icon-btn.tint { background: var(--soft); color: var(--on-soft); border-color: transparent; }
 .head-end { display: flex; align-items: center; gap: 12px; }
+/* With the Add funds pill a 375px header can run out of room: the actions drop under the title instead of squeezing it. */
+.page-head { flex-wrap: wrap; row-gap: 10px; }
+.page-head > div:first-child { min-width: max-content; }
+.page-head .head-end, .page-head > .header-actions { margin-left: auto; }
 .center-row { justify-content: center; margin-top: 12px; }
 .link-inline { display: inline-flex; align-items: center; gap: 3px; color: var(--primary-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; background: none; padding: 0; }
 .callout { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; line-height: 1.4; }

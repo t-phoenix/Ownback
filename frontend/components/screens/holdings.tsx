@@ -43,7 +43,7 @@ export function Holdings() {
   return <div className="page">
     <header className="page-head">
       <div><p className="kicker">Your portfolio</p><h1 className="h-page">Holdings</h1></div>
-      <div className="head-end"><button className="link" onClick={() => navigate("/settings")}>Wallet <ChevronRight size={15} /></button><HeaderActions items={["jars", "markets", "activity"]} /></div>
+      <div className="head-end"><button className="link" onClick={() => navigate("/settings")}>Wallet <ChevronRight size={15} /></button><HeaderActions items={["funds", "jars", "markets", "activity"]} /></div>
     </header>
     <ErrorState error={h.error} onRetry={h.reload} />
 

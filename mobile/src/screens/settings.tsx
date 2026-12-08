@@ -1,6 +1,6 @@
 /** Port of frontend/components/screens/settings.tsx: Settings and Add funds. */
 import * as Clipboard from 'expo-clipboard';
-import { BookOpen, Coins, Copy, Download, FileText, LifeBuoy, Percent, PiggyBank, Plus, ShieldAlert, Trash2, UserRound, WalletCards } from 'lucide-react-native';
+import { BookOpen, Coins, Copy, Download, FileText, LifeBuoy, Percent, PiggyBank, Plus, Send, ShieldAlert, Trash2, UserRound, WalletCards } from 'lucide-react-native';
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Share, View } from 'react-native';
@@ -73,6 +73,7 @@ export function Settings() {
         <Row lead={icon(WalletCards)} title="Solana wallet" sub={me?.solAddress ? `${me.solAddress.slice(0, 4)}…${me.solAddress.slice(-4)}` : undefined}
           onPress={me?.solAddress ? () => { Clipboard.setStringAsync(me.solAddress!).then(() => notify('Address copied')); } : undefined} end={me?.solAddress ? <Copy size={15} color={c.muted} /> : undefined} />
         <Row lead={icon(Plus)} title="Add funds" onPress={() => navigate('/funds')} chevron />
+        <Row lead={icon(Send)} title="Send" onPress={() => navigate('/send')} chevron />
       </Card>
     </Section>
     <Section title="Privacy & help">
@@ -81,7 +82,7 @@ export function Settings() {
         <Row lead={icon(ShieldAlert)} title="Risks" onPress={() => openUrl(`${SITE}/risks`)} chevron />
         <Row lead={icon(FileText)} title="Terms and privacy" onPress={() => openUrl(`${SITE}/terms`)} chevron />
         <Row lead={icon(Download)} title="Download my data" onPress={download} chevron />
-        <Row lead={icon(Trash2)} title="Delete my account" onPress={() => openUrl(`${SITE}/delete-account`)} chevron />
+        <Row lead={icon(Trash2)} title="Delete wallet and account" onPress={() => navigate('/wallet/delete')} chevron />
       </Card>
     </Section>
     <Btn kind="quiet" label="Sign out" onPress={async () => { await signOut(); navigate('/'); }} />
@@ -124,9 +125,12 @@ export function Funds() {
   const { navigate, notify } = useApp();
   const { c } = useTheme();
   const [chain, setChain] = useState<(typeof chains)[number][0]>('arc');
-  const addr = useApi(`deposit:${chain}`, () => api.depositAddress(chain));
+  const { me } = useSession();
+  // A brand-new Google user's wallets appear a few seconds after sign-in; fetch once the session has the address.
+  const has = chain === 'solana' ? me?.solAddress : me?.evmAddress;
+  const addr = useApi(has ? `deposit:${chain}` : null, () => api.depositAddress(chain));
   const [since] = useState(() => new Date(Date.now() - 120_000).toISOString());
-  const watch = useApi(`watch:${chain}:${since}`, () => api.depositWatch(chain, since), { pollMs: 5000 });
+  const watch = useApi(has ? `watch:${chain}:${since}` : null, () => api.depositWatch(chain, since), { pollMs: 5000 });
   const [ago, setAgo] = useState(0);
   const announced = useRef<string | null>(null);
   useEffect(() => { const t = setInterval(() => setAgo(watch.data ? Math.max(0, Math.round((Date.now() - new Date(watch.data.checkedAt).getTime()) / 1000)) : 0), 1000); return () => clearInterval(t); }, [watch.data]);
@@ -144,7 +148,8 @@ export function Funds() {
     <T v="sub">Send USDC to your wallet. Arc is the default — money lands where your jars live.</T>
     {tabs}
     <ErrorState error={addr.error} onRetry={addr.reload} />
-    {addr.loading && <Skeleton h={260} />}
+    {(addr.loading || !has) && <Skeleton h={260} />}
+    {!has && <T v="sub" center>Setting up your wallet. The first time takes a few seconds.</T>}
     {addr.data && <Card style={{ alignItems: 'stretch' }}>
       <Qr value={addr.data.address} />
       <T v="mono" center>{addr.data.address}</T>

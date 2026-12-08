@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronRight, Coins, Copy, Download, LifeBuoy, Monitor, Moon, Percent, PiggyBank, Plus, ShieldAlert, Sun, UserRound, WalletCards } from "lucide-react";
+import { BookOpen, ChevronRight, Coins, Copy, Download, LifeBuoy, Monitor, Moon, Percent, PiggyBank, Plus, Send, ShieldAlert, Sun, Trash2, UserRound, WalletCards } from "lucide-react";
 import QRCode from "qrcode";
 import { useApp } from "../app-context";
 import { useSession } from "../session-context";
@@ -102,6 +102,8 @@ export function Settings() {
           <div className="card list">
             <Row title="Wallets and sign-in" value={me?.evmAddress ? `${me.evmAddress.slice(0, 6)}…${me.evmAddress.slice(-4)}` : undefined} icon={<WalletCards size={17} />} />
             <Row title="Add funds" icon={<Plus size={17} />} onClick={() => navigate("/funds")} />
+            <Row title="Send" icon={<Send size={17} />} onClick={() => navigate("/send")} />
+            <Row title="Delete wallet" icon={<Trash2 size={17} />} onClick={() => navigate("/wallet/delete")} />
           </div>
         </section>
         <section className="block"><p className="micro">Privacy & help</p>
@@ -160,10 +162,13 @@ function Qr({ value }: { value: string }) {
 export function Funds() {
   const { navigate, notify } = useApp();
   const [chain, setChain] = useState<(typeof chains)[number][0]>("arc");
-  const addr = useApi(`deposit:${chain}`, () => api.depositAddress(chain));
+  const { me } = useSession();
+  // A brand-new Google user's wallets appear a few seconds after sign-in; fetch once the session has the address.
+  const has = chain === "solana" ? me?.solAddress : me?.evmAddress;
+  const addr = useApi(has ? `deposit:${chain}` : null, () => api.depositAddress(chain));
   // Only deposits that land while this screen is open (2 min grace for a send made just before opening it).
   const [since] = useState(() => new Date(Date.now() - 120_000).toISOString());
-  const watch = useApi(`watch:${chain}:${since}`, () => api.depositWatch(chain, since), { pollMs: 5000 });
+  const watch = useApi(has ? `watch:${chain}:${since}` : null, () => api.depositWatch(chain, since), { pollMs: 5000 });
   const [ago, setAgo] = useState(0);
   const announced = useRef<string | null>(null);
   useEffect(() => { const t = setInterval(() => setAgo(watch.data ? Math.max(0, Math.round((Date.now() - new Date(watch.data.checkedAt).getTime()) / 1000)) : 0), 1000); return () => clearInterval(t); }, [watch.data]);
@@ -183,7 +188,8 @@ export function Funds() {
       {chains.map(([k, name]) => <button key={k} role="tab" aria-selected={chain === k} className={chain === k ? "on" : ""} onClick={() => setChain(k)}>{name}</button>)}
     </div>
     <ErrorState error={addr.error} onRetry={addr.reload} />
-    {addr.loading && <Skeleton h={220} mt={16} />}
+    {(addr.loading || !has) && <Skeleton h={220} mt={16} />}
+    {!has && <p className="sub center">Setting up your wallet. The first time takes a few seconds.</p>}
     {addr.data && <section className="card deposit">
       <Qr value={addr.data.address} />
       <p className="mono center break">{addr.data.address}</p>

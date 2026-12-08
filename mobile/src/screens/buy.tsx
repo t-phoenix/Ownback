@@ -47,7 +47,7 @@ export function Jars() {
   const grid = (xs: Jar[]) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>{xs.map(card)}</View>;
 
   return <Screen dock={ready.length ? <Btn lg label={`Review and buy ${ready.length} jar${ready.length > 1 ? 's' : ''}`} icon={<ArrowRight size={18} color={c.onPrimary} />} onPress={() => navigate('/buy/review')} /> : undefined}>
-    <PageHead kicker="Set aside for each company" title="Jars" right={<HeaderActions items={['activity']} />} />
+    <PageHead kicker="Set aside for each company" title="Jars" right={<HeaderActions items={['funds', 'activity']} />} />
     <T v="sub">Each purchase fills a jar per company. A jar at your capacity is ready to buy, and you can buy any jar sooner. Nothing buys without your OK.</T>
     <LinkText label={`Capacity ${fmtUsd6(jars[0]?.readyMinUsd6 ?? '5000000')}`} onPress={() => navigate('/settings')} />
     <ErrorState error={j.error} onRetry={j.reload} />

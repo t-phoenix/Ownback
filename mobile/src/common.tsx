@@ -1,6 +1,6 @@
 /** Pieces several mobile screens share: header icons, the Arc approval sheet, small parsers. */
-import { ArrowRight, Bell, ChartCandlestick, PiggyBank, Settings as SettingsIcon, ShieldCheck } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ArrowRight, Bell, ChartCandlestick, PiggyBank, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api, ApiError } from '../../frontend/lib/api';
 import { arcStepWhy } from '../../frontend/lib/copy';
 import { fmtUsd6 } from '../../frontend/lib/money';
@@ -23,7 +23,7 @@ export const MIN_BUY_USD6 = 100_000n;
 let activitySeen = '';
 export const markActivitySeen = () => { activitySeen = new Date().toISOString(); };
 
-export type HeaderAction = 'jars' | 'markets' | 'activity' | 'settings';
+export type HeaderAction = 'funds' | 'jars' | 'markets' | 'activity' | 'settings';
 export function HeaderActions({ items }: { items: HeaderAction[] }) {
   const { navigate } = useApp();
   const { c } = useTheme();
@@ -36,7 +36,11 @@ export function HeaderActions({ items }: { items: HeaderAction[] }) {
       {dot && <View style={{ position: 'absolute', top: 8, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: c.bad }} />}
     </Pressable>;
   return <HStack>
-    {items.map(k => k === 'activity' ? btn(k, unseen ? `Activity, ${unseen} new` : 'Activity', '/activity', Bell, unseen > 0)
+    {items.map(k => k === 'funds' ? <Pressable key={k} onPress={() => navigate('/funds')} accessibilityRole="button" accessibilityLabel="Add funds" hitSlop={6}
+        style={{ height: 40, paddingLeft: 10, paddingRight: 13, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.primary }}>
+        <Plus size={16} color={c.onPrimary} strokeWidth={2.4} /><Text style={{ color: c.onPrimary, fontWeight: '700', fontSize: 14 }}>Add funds</Text>
+      </Pressable>
+      : k === 'activity' ? btn(k, unseen ? `Activity, ${unseen} new` : 'Activity', '/activity', Bell, unseen > 0)
       : k === 'markets' ? (MARKETS ? btn(k, 'Markets', '/markets', ChartCandlestick, false, true) : null)
       : k === 'jars' ? btn(k, 'Jars', '/jars', PiggyBank) : btn(k, 'Settings', '/settings', SettingsIcon))}
   </HStack>;

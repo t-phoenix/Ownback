@@ -48,7 +48,7 @@ export function Receipts() {
   const groups = (data.data?.groups ?? []).map(g => ({ ...g, rows: g.rows.filter(r => `${r.item} ${r.shop}`.toLowerCase().includes(q.toLowerCase())) })).filter(g => g.rows.length);
 
   return <Screen>
-    <PageHead kicker="Everything you've added" title="Receipts" right={<HeaderActions items={['activity']} />} />
+    <PageHead kicker="Everything you've added" title="Receipts" right={<HeaderActions items={['funds', 'activity']} />} />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.surface, borderRadius: 999, borderWidth: 1, borderColor: c.lineStrong, paddingHorizontal: 14, minHeight: 46 }}>
       <Search size={18} color={c.muted} />
       <TextInput value={q} onChangeText={setQ} placeholder="Search shops and items" placeholderTextColor={c.muted} accessibilityLabel="Search receipts" style={{ flex: 1, fontSize: 16, color: c.ink }} />

@@ -1,5 +1,5 @@
 /** Port of frontend/components/screens/home.tsx (phone layout). */
-import { ArrowUpRight, BellRing, CheckCircle2, CircleDollarSign, Gauge, Inbox, Mail, ReceiptText, Zap, Bell } from 'lucide-react-native';
+import { ArrowUpRight, BellRing, CheckCircle2, CircleDollarSign, Gauge, Inbox, Mail, Plus, ReceiptText, Send, Zap, Bell } from 'lucide-react-native';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, type MarketItem, type ReceiptRow as RowT } from '../../../frontend/lib/api';
@@ -89,12 +89,15 @@ export function Home() {
         <T v="small" color={c.onVaultMuted}>Dollars <Text style={{ color: c.onVault, fontWeight: '700' }}>{fmtUsd6(b?.byType.stablecoins)}</Text></T>
       </HStack>
     </Pressable>
+    <HStack gap={10}>
+      <Btn label="Add funds" icon={<Plus size={18} color={c.onPrimary} strokeWidth={2.4} />} onPress={() => navigate('/funds')} style={{ flex: 1 }} />
+      <Btn kind="secondary" label="Send" icon={<Send size={17} color={c.onSoft} />} onPress={() => navigate('/send')} style={{ flex: 1 }} />
+    </HStack>
 
     {firstTime ? <Card>
       <T v="title">Add your first purchase</T>
       <T v="sub">Snap a receipt or an order screenshot. {dollars === 0n ? 'Then add a few dollars so it has something to put to work.' : 'A small share goes into the companies behind it.'}</T>
       <Btn label="Add a purchase" onPress={() => navigate('/add')} />
-      {dollars === 0n && <Btn kind="quiet" label="Add funds" onPress={() => navigate('/funds')} />}
     </Card> : <Section title="Waiting for you" right={deck.length ? <T v="small" bold>{deck.length}</T> : undefined}>
       {deck.length ? deck.map(d => <Card key={d.id} pad={false}>
         <Row lead={<View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}>{d.icon}</View>}

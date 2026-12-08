@@ -1,0 +1,187 @@
+/**
+ * Send (USDC on Arc, USDC and tokens on Solana) to another wallet, Delete wallet (sweep everything out),
+ * and delete the account. The user signs every move; the server builds, checks balances and submits Solana txs.
+ */
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { PublicKey } from '@solana/web3.js';
+import { getSql } from '../db/client.js';
+import { ApiError } from '../shared/errors.js';
+import { toUsd6 } from '../shared/money.js';
+import { EXPLORER, USDC } from '../shared/chains.js';
+import { verifiedMint } from '../shared/assets.js';
+import { mockChain } from '../lib/env.js';
+import { clearSessionCookies, jsonError, requireCsrf, requireUser } from '../lib/http.js';
+import { portfolio } from '../lib/portfolio.js';
+import { arcUsdcBalance } from '../lib/buy-pipeline.js';
+import { solRpc, submitSigned, tokenBalanceRaw } from '../lib/jupiter-swap.js';
+import { arcReserveUsd6, arcTransferCall, arcVaultFree, arcVaultWithdrawCall, buildSolSend, evmRecipient, rememberSend, solRecipient, takeSend, type ArcCall, type SolItem } from '../lib/wallet-send.js';
+
+export const walletRoutes = new Hono();
+const SOL_USDC = USDC.solana.value;
+type User = Awaited<ReturnType<typeof requireUser>>;
+const bad = (e: unknown) => (e instanceof z.ZodError ? new ApiError('VALIDATION', { issues: e.issues }) : e);
+
+// The relay pays each new recipient token account's rent (~$0.40), so cap Solana sends per user.
+const recent = new Map<string, number[]>();
+function solSendLimit(userId: string) {
+  const now = Date.now();
+  const list = (recent.get(userId) ?? []).filter(t => now - t < 3_600_000);
+  if (list.length >= 20) throw new ApiError('RATE_LIMITED', { retryAfterMs: 3_600_000 - (now - list[0]!) });
+  list.push(now); recent.set(userId, list);
+}
+
+async function busyMoving(userId: string): Promise<boolean> {
+  const sql = getSql();
+  const [r] = await sql<{ n: number }[]>`
+    SELECT (SELECT count(*) FROM buy_batches WHERE user_id = ${userId}::uuid AND status NOT IN ('done', 'done_partial', 'failed') AND updated_at > now() - interval '2 hours')
+         + (SELECT count(*) FROM sells WHERE user_id = ${userId}::uuid AND status IN ('signing', 'sent') AND created_at > now() - interval '1 hour') AS n`;
+  return Number(r?.n ?? 0) > 0;
+}
+
+const arcAction = (calls: ArcCall[], summary: string) =>
+  ({ kind: 'evm_calls' as const, chain: 'arc' as const, calls: calls.map(({ label: _l, ...c }) => c), labels: calls.map(c => c.label), summary });
+
+/** What can be sent, per wallet. */
+walletRoutes.get('/wallet/assets', async (c) => {
+  try {
+    const user = await requireUser(c);
+    const p = await portfolio(user, { fresh: true });
+    const [vaultFree, reserve] = user.evmAddress && !mockChain() ? await Promise.all([arcVaultFree(user.evmAddress), arcReserveUsd6(1)]) : [0n, 0n];
+    return c.json({
+      arc: { usdcUsd6: toUsd6(p.arcUsdc), vaultFreeUsd6: toUsd6(vaultFree), reserveUsd6: toUsd6(reserve), maxUsd6: toUsd6(p.arcUsdc > reserve ? p.arcUsdc - reserve : 0n) },
+      solana: {
+        usdcUsd6: toUsd6(p.solUsdc),
+        tokens: p.held.map(h => ({ assetId: h.assetId, name: h.name, token: h.token, decimals: h.decimals, raw: h.raw.toString(), qty: h.qty, valueUsd6: toUsd6(h.valueUsd6) })),
+      },
+      stale: p.stale,
+    });
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});
+
+/** Send one asset to another wallet. Arc returns evm_calls to sign (nothing to submit); Solana returns a relay-signed sol_tx + sendId. */
+walletRoutes.post('/wallet/send', async (c) => {
+  try {
+    requireCsrf(c);
+    const user = await requireUser(c);
+    const body = z.object({
+      chain: z.enum(['arc', 'solana']),
+      asset: z.string().min(1).max(60), // 'usdc' or an assetId
+      to: z.string().min(20).max(80),
+      amountRaw: z.string().regex(/^\d{1,30}$/), // micro-USDC for USDC; the token's base units otherwise
+    }).parse(await c.req.json());
+    if (mockChain()) throw new ApiError('FEATURE_OFF');
+    const amount = BigInt(body.amountRaw);
+    if (amount <= 0n) throw new ApiError('VALIDATION', { reason: 'amount' });
+
+    if (body.chain === 'arc') {
+      if (body.asset !== 'usdc') throw new ApiError('CHAIN_UNSUPPORTED');
+      if (!user.evmAddress) throw new ApiError('NOT_FOUND', { reason: 'no_arc_wallet' });
+      const to = evmRecipient(body.to, user.evmAddress);
+      const [wallet, reserve] = await Promise.all([arcUsdcBalance(user.evmAddress), arcReserveUsd6(1)]);
+      const max = wallet > reserve ? wallet - reserve : 0n;
+      if (amount > max) throw new ApiError('INSUFFICIENT_FREE', { availableUsd6: max.toString(), where: 'arc' });
+      return c.json({ to, amountRaw: amount.toString(), action: arcAction([arcTransferCall(to, amount)], `Send ${toUsd6(amount)} USDC to ${to}`) });
+    }
+
+    if (!user.solAddress) throw new ApiError('NO_SOLANA_RECIPIENT', { reason: 'no_solana_wallet' });
+    const to = solRecipient(body.to, user.solAddress);
+    const mint = body.asset === 'usdc' ? { mint: SOL_USDC, decimals: 6, symbol: 'USDC' } : verifiedMint(body.asset, 'solana');
+    if (!mint) throw new ApiError('FEATURE_OFF');
+    const have = await tokenBalanceRaw(user.solAddress, mint.mint);
+    if (amount > have) throw new ApiError('INSUFFICIENT_FREE', { availableRaw: have.toString(), where: 'solana' });
+    solSendLimit(user.id);
+    const built = await buildSolSend(user.solAddress, to, [{ mint: mint.mint, decimals: mint.decimals, raw: amount }]);
+    return c.json({
+      sendId: rememberSend(user.id, built.msgHash), to: to.toBase58(), amountRaw: amount.toString(),
+      action: { kind: 'sol_tx' as const, txBase64: built.txBase64, feePayer: built.feePayer, summary: `Send ${mint.symbol} to ${to.toBase58()}` },
+    });
+  } catch (e) {
+    return jsonError(c, bad(e));
+  }
+});
+
+/** The user-signed Solana send: accepted only if it's the exact message we built for this user. */
+walletRoutes.post('/wallet/send/:sendId/submit', async (c) => {
+  try {
+    requireCsrf(c);
+    const user = await requireUser(c);
+    const { signedTx } = z.object({ signedTx: z.string().min(1) }).parse(await c.req.json());
+    const sig = await submitSigned(signedTx, takeSend(c.req.param('sendId'), user.id));
+    return c.json({ status: 'done', tx: sig, explorerUrl: EXPLORER.solTx(sig) });
+  } catch (e) {
+    return jsonError(c, bad(e));
+  }
+});
+
+/**
+ * Delete wallet, step 1: move everything left to the given addresses. Arc: vault free (if any) + wallet USDC
+ * minus the gas for these calls. Solana: USDC, every verified token, and any SOL. Call again while `solana.more`.
+ */
+walletRoutes.post('/wallet/close', async (c) => {
+  try {
+    requireCsrf(c);
+    const user = await requireUser(c);
+    const body = z.object({ arcTo: z.string().max(80).optional(), solTo: z.string().max(80).optional() }).parse(await c.req.json());
+    if (mockChain()) throw new ApiError('FEATURE_OFF');
+    if (await busyMoving(user.id)) throw new ApiError('VALIDATION', { reason: 'busy' });
+    const out: { arc?: unknown; solana?: unknown } = {};
+
+    if (body.arcTo && user.evmAddress) {
+      const to = evmRecipient(body.arcTo, user.evmAddress);
+      const [free, wallet] = await Promise.all([arcVaultFree(user.evmAddress), arcUsdcBalance(user.evmAddress)]);
+      const calls: ArcCall[] = free > 0n ? [arcVaultWithdrawCall(free)] : [];
+      const reserve = await arcReserveUsd6(calls.length + 1);
+      const send = wallet + free - reserve;
+      if (send > 0n) {
+        calls.push(arcTransferCall(to, send));
+        out.arc = { to, amountUsd6: toUsd6(send), reserveUsd6: toUsd6(reserve), action: arcAction(calls, `Send ${toUsd6(send)} USDC to ${to}`) };
+      }
+    }
+
+    if (body.solTo && user.solAddress) {
+      const to = solRecipient(body.solTo, user.solAddress);
+      const p = await portfolio(user, { fresh: true });
+      if (p.stale) throw new ApiError('UPSTREAM', { reason: 'balances_unavailable' });
+      const items: SolItem[] = [
+        ...(p.solUsdc > 0n ? [{ mint: SOL_USDC, decimals: 6, raw: p.solUsdc }] : []),
+        ...p.held.map(h => ({ mint: h.mint, decimals: h.decimals, raw: h.raw })),
+      ];
+      const lamports = BigInt(await solRpc().getBalance(new PublicKey(user.solAddress)));
+      if (items.length || lamports > 0n) {
+        solSendLimit(user.id);
+        const built = await buildSolSend(user.solAddress, to, items, lamports);
+        out.solana = {
+          to: to.toBase58(), sendId: rememberSend(user.id, built.msgHash), more: built.included < items.length,
+          action: { kind: 'sol_tx' as const, txBase64: built.txBase64, feePayer: built.feePayer, summary: `Send everything in your Solana wallet to ${to.toBase58()}` },
+        };
+      }
+    }
+    return c.json(out);
+  } catch (e) {
+    return jsonError(c, bad(e));
+  }
+});
+
+/**
+ * Delete wallet, step 2: delete the Ownback account and everything we hold (cascades). Money on-chain stays in the
+ * user's own wallet: signing in again with the same Google account (or seed) reaches it.
+ */
+walletRoutes.delete('/account', async (c) => {
+  try {
+    requireCsrf(c);
+    const user: User = await requireUser(c);
+    if (await busyMoving(user.id)) throw new ApiError('VALIDATION', { reason: 'busy' });
+    const sql = getSql();
+    await sql.begin(async (tx) => {
+      await tx`UPDATE users SET referred_by = NULL WHERE referred_by = ${user.id}::uuid`;
+      await tx`DELETE FROM users WHERE id = ${user.id}::uuid`;
+    });
+    clearSessionCookies(c);
+    return c.body(null, 204);
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});

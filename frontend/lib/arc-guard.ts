@@ -40,3 +40,22 @@ export function isArcBuyCalls(calls: Call[]): boolean {
   return true;
 }
 // shortcut: setSolanaRecipient's ATA isn't re-derived here (vault timelocks changes; server derives it, D28); add an ATA check if the server is ever untrusted for first-time links.
+
+const SEND = { transfer: "0xa9059cbb", withdraw: "0x2e1a7d4d" } as const;
+
+/**
+ * Send / Delete wallet (A5): optional vault `withdraw(amount)` first, then exactly one USDC `transfer(to, amount)`
+ * to the address the user typed, for the amount they asked (when they asked one; a sweep's amount is the server's).
+ */
+export function isArcSendCalls(calls: Call[], to: string, amount?: bigint): boolean {
+  if (calls.length < 1 || calls.length > 2 || calls.some(c => c.value !== "0" || !/^0x[0-9a-f]*$/i.test(c.data))) return false;
+  if (calls.length === 2) {
+    const w = calls[0];
+    if (w.to.toLowerCase() === ARC_USDC || w.data.slice(0, 10).toLowerCase() !== SEND.withdraw || w.data.length !== 74) return false;
+  }
+  const t = calls[calls.length - 1];
+  if (t.to.toLowerCase() !== ARC_USDC || t.data.slice(0, 10).toLowerCase() !== SEND.transfer || t.data.length !== 138) return false;
+  if (`0x${t.data.slice(34, 74)}`.toLowerCase() !== to.toLowerCase()) return false;
+  return amount === undefined || word(t.data, 1) === amount;
+}
+// shortcut: the withdraw's vault address isn't pinned client-side (no NEXT_PUBLIC vault env); pin it if the server is ever untrusted.

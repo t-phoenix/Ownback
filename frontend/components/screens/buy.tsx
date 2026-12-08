@@ -63,7 +63,7 @@ export function Jars() {
 
   return <div className="page">
     <header className="page-head"><div><p className="kicker">Set aside for each company</p><h1 className="h-page">Jars</h1></div>
-      <div className="head-end"><button className="link" onClick={() => navigate("/settings")}>Capacity {fmtUsd6(jars[0]?.readyMinUsd6 ?? "5000000")} <ChevronRight size={15} /></button><HeaderActions items={["activity"]} /></div></header>
+      <div className="head-end"><button className="link" onClick={() => navigate("/settings")}>Capacity {fmtUsd6(jars[0]?.readyMinUsd6 ?? "5000000")} <ChevronRight size={15} /></button><HeaderActions items={["funds", "activity"]} /></div></header>
     <p className="lede left">Each purchase fills a jar per company. A jar at your capacity is ready to buy, and you can buy any jar sooner. Nothing buys without your OK.</p>
     <ErrorState error={j.error} onRetry={j.reload} />
     {j.loading && <div className="jar-grid block">{[0, 1, 2].map(i => <Skeleton key={i} h={200} />)}</div>}

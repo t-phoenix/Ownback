@@ -38,7 +38,7 @@ export function Holdings() {
   const sections = h.data?.sections ?? [];
   const [move, setMove] = useState<RowT | null>(null);
   return <Screen>
-    <PageHead kicker="Your portfolio" title="Holdings" right={<HeaderActions items={['jars', 'markets', 'activity']} />} />
+    <PageHead kicker="Your portfolio" title="Holdings" right={<HeaderActions items={['funds', 'jars', 'markets', 'activity']} />} />
     <ErrorState error={h.error} onRetry={h.reload} />
     {h.loading ? <Skeleton h={150} /> : <Card>
       <HStack style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
