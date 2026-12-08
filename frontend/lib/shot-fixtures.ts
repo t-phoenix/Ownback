@@ -188,7 +188,7 @@ export const rules: Rules = {
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "delete-wallet"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {

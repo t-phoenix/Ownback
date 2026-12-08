@@ -166,7 +166,7 @@ function Shell({ initialPath }: { initialPath: string }) {
   else if (route === "/signin" || me === null) screen = <SignIn />;
   else if (route === "/onboarding/rules") screen = <Rules />;
   else if (route === "/funds") screen = <Funds />;
-  else if (route === "/send") screen = <Send />;
+  else if (route === "/send") screen = <Send asset={new URLSearchParams(query ?? "").get("asset") ?? undefined} />;
   else if (route === "/wallet/delete") screen = <DeleteWallet />;
   else if (route === "/activity") screen = <Activity />;
   else if (route === "/add/reading") screen = <Reading />;

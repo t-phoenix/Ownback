@@ -40,7 +40,7 @@ function route(path: string, onboarded: boolean): ReactNode {
   const seg = route.split('/').filter(Boolean);
   if (!onboarded) return route === '/funds' ? <Funds /> : <Rules />;
   if (route === '/funds') return <Funds />;
-  if (route === '/send') return <Send />;
+  if (route === '/send') return <Send asset={q.get('asset') ?? undefined} />;
   if (route === '/wallet/delete') return <DeleteWallet />;
   if (route === '/activity') return <Activity />;
   if (route === '/add/reading') return <Reading />;

@@ -2,7 +2,7 @@
 
 import { IssuerTag } from "../venue-tags";
 import { useState } from "react";
-import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Share2 } from "lucide-react";
+import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Send as SendIcon, Share2 } from "lucide-react";
 import { useApp } from "../app-context";
 import { Logo } from "../logo";
 import { Creative, Money, Monogram, PriceTag, Sheet, Spinner, StepIcon, Tilt } from "../ui";
@@ -118,6 +118,7 @@ export function Holding({ id }: { id: string }) {
         </section>}
         {d.data?.token && <div className="dock-row holding-actions">
           {canSell && <button className="button secondary" onClick={() => navigate(marketsOn ? `/markets/${encodeURIComponent(id)}?trade=sell` : `/sell/review/${encodeURIComponent(id)}`)}>Sell</button>}
+          {!!d.data.qty && <button className="button secondary" onClick={() => navigate(`/send?asset=${encodeURIComponent(id)}`)}><SendIcon size={16} /> Send</button>}
           <button className="button primary" onClick={() => navigate(marketsOn ? `/markets/${encodeURIComponent(id)}?trade=buy` : `/buy/review?asset=${encodeURIComponent(id)}`)}>Buy more {d.data.token}</button>
         </div>}
 

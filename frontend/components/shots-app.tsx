@@ -42,6 +42,7 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   "confirm-wide": { path: `/add/${SHOT_IDS.purchase}` },
   "jars-wide": { path: "/jars", tab: "/jars" },
   send: { path: "/send" },
+  "send-asset": { path: "/send?asset=co:apple" },
   "delete-wallet": { path: "/wallet/delete" },
 };
 
@@ -70,6 +71,7 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "receipts") body = <Receipts />;
   else if (screen === "settings") body = <Settings />;
   else if (screen === "send") body = <Send />;
+  else if (screen === "send-asset") body = <Send asset="co:apple" />;
   else if (screen === "delete-wallet") body = <DeleteWallet />;
   else if (screen === "type-it") body = <TypeIt />;
   else if (screen === "markets" || screen === "markets-wide") body = <Markets />;
@@ -121,6 +123,7 @@ function labelFor(s: ShotScreen) {
     "confirm-wide": "15 · Confirm on laptop — set your amounts",
     "jars-wide": "16 · Jars on laptop — brand jars",
     send: "17 · Send — to any wallet",
+    "send-asset": "17b · Send from a holding — that asset only",
     "delete-wallet": "18 · Delete wallet — send everything out",
   } as const)[s];
 }

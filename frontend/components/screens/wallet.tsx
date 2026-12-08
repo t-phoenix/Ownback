@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, ExternalLink, Trash2 } from "lucide-react";
 import { useApp } from "../app-context";
 import { useSession } from "../session-context";
-import { ConfirmAction, Spinner, StepIcon } from "../ui";
+import { Coin3D, ConfirmAction, Spinner, StepIcon } from "../ui";
 import { ErrorState, Skeleton } from "../states";
 import { api } from "../../lib/api";
 import { useApi, refreshAll } from "../../lib/use-api";
@@ -14,12 +14,16 @@ import { EVM_ADDR, SOL_ADDR, runSend, sendErrorCopy, sendPicks } from "../../lib
 import { FlowHead } from "./home";
 
 /** Send USDC or a share token from the user's own wallet to any address on the same network. */
-export function Send() {
+export function Send({ asset }: { asset?: string } = {}) {
   const { navigate, notify } = useApp();
   const w = useApi("wallet:assets", api.walletAssets);
   const picks = useMemo(() => sendPicks(w.data), [w.data]);
-  const [key, setKey] = useState<string | null>(null);
+  const [key, setKey] = useState<string | null>(asset ?? null);
+  const [showAll, setShowAll] = useState(false);
   const pick = picks.find(p => p.key === key) ?? picks[0];
+  // From an asset page: show just that asset, with Change to pick another.
+  const shown = asset && !showAll && picks.some(p => p.key === asset) ? picks.filter(p => p.key === pick?.key) : picks;
+  const back = asset ? `/holdings/${encodeURIComponent(asset)}` : "/";
   const [to, setTo] = useState("");
   const [amt, setAmt] = useState("");
   const [phase, setPhase] = useState<"idle" | "building" | "signing" | "sending">("idle");
@@ -46,25 +50,29 @@ export function Send() {
   const busy = phase !== "idle";
   const label = phase === "building" ? "Preparing…" : phase === "signing" ? "Approve in your wallet…" : "Sending…";
   return <div className="page flow narrow">
-    <FlowHead title="Send" back="/" />
-    {done ? <section className="card center">
-      <StepIcon state="done" />
-      <h2 className="h-title">Sent {done.what}</h2>
-      <p className="sub">It's on its way to {to.trim().slice(0, 6)}…{to.trim().slice(-4)}.</p>
-      <a className="button secondary full" href={done.url} target="_blank" rel="noreferrer"><ExternalLink size={16} /> View on explorer</a>
-      <button className="button quiet full" onClick={() => navigate("/")}>Done</button>
-    </section> : <>
+    <FlowHead title="Send" back={back} />
+    {done ? <>
+      <div className="center celebrate">
+        <Coin3D size={120} />
+        <p className="kicker">On its way</p>
+        <h1 className="h-hero">Sent {done.what}</h1>
+        <p className="sub">To {to.trim().slice(0, 6)}…{to.trim().slice(-4)}</p>
+        <a className="button secondary" href={done.url} target="_blank" rel="noreferrer"><ExternalLink size={16} /> View on explorer</a>
+      </div>
+      <div className="dock"><button className="button primary full lg" onClick={() => navigate(back)}>Done</button></div>
+    </> : <>
       <p className="lede left">Send from your own wallet to any address on the same network. Sends can&apos;t be undone.</p>
       <ErrorState error={w.error} onRetry={w.reload} />
       {w.loading && <Skeleton h={180} mt={16} />}
       {w.data && !picks.length && <section className="card"><p className="sub">Nothing to send yet.</p><button className="button primary full" onClick={() => navigate("/funds")}>Add funds</button></section>}
       {pick && <>
         <div className="card list" role="radiogroup" aria-label="What to send">
-          {picks.map(p => <button key={p.key} role="radio" aria-checked={p.key === pick.key} className={`row ${p.key === pick.key ? "on" : ""}`} onClick={() => { setKey(p.key); setAmt(""); setErr(null); }} disabled={busy}>
+          {shown.map(p => <button key={p.key} role="radio" aria-checked={p.key === pick.key} className={`row ${p.key === pick.key ? "on" : ""}`} onClick={() => { setKey(p.key); setAmt(""); setErr(null); }} disabled={busy}>
             <span className="row-main"><span className="row-title">{p.label}</span><span className="row-sub">{p.chain === "arc" ? "Arc" : "Solana"}</span></span>
             <span className="row-value soft">{rawToDecimal(p.maxRaw, p.decimals)} {p.unit}</span>
             {p.key === pick.key ? <Check size={18} className="pos" aria-hidden="true" /> : <span style={{ width: 18 }} aria-hidden="true" />}
           </button>)}
+          {shown.length < picks.length && <button className="row" onClick={() => setShowAll(true)} disabled={busy}><span className="row-main"><span className="row-sub">Send something else</span></span></button>}
         </div>
         <label className="field" htmlFor="send-to" style={{ marginTop: 16 }}>To {pick.chain === "arc" ? "(Arc / EVM address)" : "(Solana address)"}
           <input id="send-to" value={to} onChange={e => setTo(e.target.value)} placeholder={pick.chain === "arc" ? "0x…" : "Solana address"} autoComplete="off" autoCapitalize="off" spellCheck={false} disabled={busy} />

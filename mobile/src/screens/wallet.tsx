@@ -12,13 +12,17 @@ import { useSession } from '../session';
 import { useTheme } from '../theme';
 import { Btn, Card, ConfirmAction, ErrorState, Field, FlowHead, HStack, Note, Row, Screen, Section, Skeleton, StepIcon, T, openUrl } from '../ui';
 
-export function Send() {
+export function Send({ asset }: { asset?: string } = {}) {
   const { navigate, notify } = useApp();
   const { c } = useTheme();
   const w = useApi('wallet:assets', api.walletAssets);
   const picks = useMemo(() => sendPicks(w.data), [w.data]);
-  const [key, setKey] = useState<string | null>(null);
+  const [key, setKey] = useState<string | null>(asset ?? null);
+  const [showAll, setShowAll] = useState(false);
   const pick = picks.find(p => p.key === key) ?? picks[0];
+  // From an asset page: show just that asset, with a row to pick another.
+  const shown = asset && !showAll && picks.some(p => p.key === asset) ? picks.filter(p => p.key === pick?.key) : picks;
+  const back = asset ? `/holdings/${encodeURIComponent(asset)}` : '/';
   const [to, setTo] = useState('');
   const [amt, setAmt] = useState('');
   const [phase, setPhase] = useState<'idle' | 'building' | 'signing' | 'sending'>('idle');
@@ -43,27 +47,29 @@ export function Send() {
     finally { setPhase('idle'); }
   };
 
-  if (done) return <Screen>
-    <FlowHead title="Send" back="/" />
-    <Card style={{ alignItems: 'center' }}>
+  // Same layout as the Sold screen: centred result, explorer link, Done in the dock.
+  if (done) return <Screen dock={<Btn lg label="Done" onPress={() => navigate(back)} />}>
+    <FlowHead title="Send" back={back} />
+    <View style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
       <StepIcon state="done" />
-      <T v="title" center>Sent {done.what}</T>
-      <T v="sub" center>It&apos;s on its way to {to.trim().slice(0, 6)}…{to.trim().slice(-4)}.</T>
-    </Card>
-    <Btn kind="secondary" label="View on explorer" icon={<ExternalLink size={16} color={c.onSoft} />} onPress={() => openUrl(done.url)} />
-    <Btn kind="quiet" label="Done" onPress={() => navigate('/')} />
+      <T v="kicker" center>On its way</T>
+      <T v="hero" center>Sent {done.what}</T>
+      <T v="sub" center>To {to.trim().slice(0, 6)}…{to.trim().slice(-4)}</T>
+      <Btn kind="secondary" label="View on explorer" icon={<ExternalLink size={16} color={c.onSoft} />} onPress={() => openUrl(done.url)} />
+    </View>
   </Screen>;
 
   return <Screen>
-    <FlowHead title="Send" back="/" />
+    <FlowHead title="Send" back={back} />
     <T v="sub">Send from your own wallet to any address on the same network. Sends can&apos;t be undone.</T>
     <ErrorState error={w.error} onRetry={w.reload} />
     {w.loading && <Skeleton h={180} />}
     {w.data && !picks.length && <Card><T v="sub">Nothing to send yet.</T><Btn label="Add funds" onPress={() => navigate('/funds')} /></Card>}
     {pick && <>
       <Card pad={false}>
-        {picks.map(p => <Row key={p.key} title={p.label} sub={p.chain === 'arc' ? 'Arc' : 'Solana'} end={`${rawToDecimal(p.maxRaw, p.decimals)} ${p.unit}`}
+        {shown.map(p => <Row key={p.key} title={p.label} sub={p.chain === 'arc' ? 'Arc' : 'Solana'} end={`${rawToDecimal(p.maxRaw, p.decimals)} ${p.unit}`}
           endSub={p.key === pick.key ? 'Selected' : undefined} onPress={() => { setKey(p.key); setAmt(''); setErr(null); }} disabled={busy} />)}
+        {shown.length < picks.length && <Row title="Send something else" onPress={() => setShowAll(true)} disabled={busy} />}
       </Card>
       <Field label="To" hint={pick.chain === 'arc' ? '(Arc / EVM address)' : '(Solana address)'} value={to} onChangeText={setTo}
         placeholder={pick.chain === 'arc' ? '0x…' : 'Solana address'} autoCapitalize="none" autoCorrect={false} editable={!busy} />

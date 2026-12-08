@@ -105,6 +105,7 @@ export function Holding({ id }: { id: string }) {
     </Card>}
     {d.data?.token && <HStack>
       {canSell && <Btn kind="secondary" label="Sell" style={{ flex: 1 }} onPress={() => navigate(MARKETS ? `/markets/${encodeURIComponent(id)}?trade=sell` : `/sell/review/${encodeURIComponent(id)}`)} />}
+      {!!d.data.qty && <Btn kind="secondary" label="Send" style={{ flex: 1 }} onPress={() => navigate(`/send?asset=${encodeURIComponent(id)}`)} />}
       <Btn label={`Buy more ${d.data.token}`} style={{ flex: 2 }} onPress={() => navigate(MARKETS ? `/markets/${encodeURIComponent(id)}?trade=buy` : `/buy/review?asset=${encodeURIComponent(id)}`)} />
     </HStack>}
 

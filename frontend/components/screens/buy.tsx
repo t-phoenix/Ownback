@@ -434,7 +434,7 @@ export function BuyDone({ batchId }: { batchId: string }) {
           : canSwap ? `Ready to sign${on}`
           : "Waits for USDC on Solana";
         return <li className="row" key={e.assetId}>
-          <Monogram name={name} icon={e.icon} tone={toneFor(e.assetId)}>{e.status === "bought" ? <Check size={18} strokeWidth={2.6} /> : busy ? <Spinner /> : e.icon ? undefined : name.slice(0, 2).toUpperCase()}</Monogram>
+          <Monogram name={name} icon={e.icon} tone={toneFor(e.assetId)} size={34}>{e.status === "bought" ? <Check size={18} strokeWidth={2.6} /> : busy ? <Spinner /> : e.icon ? undefined : name.slice(0, 2).toUpperCase()}</Monogram>
           <span className="row-main">
             <span className="row-title">Buy {e.token ?? name}</span>
             <span className="row-sub">{sub}</span>

@@ -23,7 +23,7 @@ const errors: Record<string, string> = {
   ROUTE_CHANGED: "That exchange can't fill this trade any more. Use the best price instead.",
   NOTHING_TO_BUY: "Nothing here can be bought on-chain yet.",
   VALIDATION: "Check the amount and try again. The smallest buy is $0.10.",
-  UPSTREAM: "The swap route didn't build. Try again in a moment.",
+  UPSTREAM: "We couldn't load this. Your money isn't affected.",
   DEPOSIT_NOT_READY: "That buy isn't ready to swap yet. Wait a moment and try again.",
   INTERNAL: "Something broke on our side. Your money isn't affected — try again.",
   UNAUTHENTICATED: "That didn't work. Try signing in again.",
