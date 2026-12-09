@@ -25,7 +25,7 @@ const sections: { h: string; body: ReactNode }[] = [
     <p><strong>If you connect Gmail:</strong> a read-only access token, stored encrypted, and the IDs of the order emails we read. We only open emails from known shop senders.</p>
     <p><strong>If you turn on notifications:</strong> the push address your browser or phone gives us.</p>
     <p><strong>If you join our updates list</strong> on ownback.tech: your email address.</p>
-    <p><strong>Usage data:</strong> the website counts page views with Vercel Web Analytics, which uses no cookies and doesn&rsquo;t identify you. Our server logs record your user ID only, never your email, address, shop or amounts.</p>
+    <p><strong>Usage data:</strong> the website counts page views with Vercel Web Analytics, which uses no cookies and doesn&rsquo;t identify you. When you arrive from a link in one of our videos, we also count which video and platform the link came from, and nothing about you. Our server logs record your user ID only, never your email, address, shop or amounts.</p>
     <p>We don&rsquo;t collect your contacts, location (beyond country), photo library, or anything from your phone other than what you choose to send.</p>
   </> },
   { h: "What we don't hold", body: <>

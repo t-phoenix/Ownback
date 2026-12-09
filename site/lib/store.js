@@ -3,7 +3,7 @@ import postgres from 'postgres';
 
 let sql = null;
 let ready = null;
-const mem = { rows: [], hits: [], id: 0 };
+const mem = { rows: [], hits: [], id: 0, visits: {} };
 
 function dev() {
   if (process.env.DATABASE_URL) return false;
@@ -29,6 +29,10 @@ async function db() {
     )`.then(() => sql`
     create table if not exists site_rate (key text not null, at timestamptz not null default now())`)
     .then(() => sql`create index if not exists site_rate_key_at on site_rate (key, at)`)
+    .then(() => sql`
+    create table if not exists site_visits (
+      day date not null default current_date, campaign text not null, source text not null, n int not null default 0,
+      primary key (day, campaign, source))`)
     .catch((e) => { ready = null; throw e; });
   await ready;
   return sql;
@@ -144,4 +148,24 @@ export async function remove(id) {
   const s = await db();
   const rows = await s`delete from site_waitlist where id = ${id} returning id`;
   return rows.length > 0;
+}
+
+/** One arrival from a link the content engine sent (D39): a count per day, video and platform. Nothing about the visitor. */
+export async function visit({ campaign, source }) {
+  if (dev()) {
+    const k = campaign + '|' + source;
+    mem.visits[k] = (mem.visits[k] || 0) + 1;
+    return;
+  }
+  const s = await db();
+  await s`insert into site_visits (campaign, source, n) values (${campaign}, ${source}, 1)
+    on conflict (day, campaign, source) do update set n = site_visits.n + 1`;
+}
+
+/** Totals per video and platform over the last `days` days. */
+export async function visits(days = 90) {
+  if (dev()) return Object.entries(mem.visits).map(([k, n]) => { const [campaign, source] = k.split('|'); return { campaign, source, n }; });
+  const s = await db();
+  return s`select campaign, source, sum(n)::int as n from site_visits
+    where day > current_date - ${days}::int group by campaign, source order by n desc`;
 }

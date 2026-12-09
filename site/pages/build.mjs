@@ -319,6 +319,7 @@ function render(p) {
 <link rel="preload" href="/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">${ldJson(ld)}</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <header class="nav">
