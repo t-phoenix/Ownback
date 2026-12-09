@@ -12,6 +12,11 @@
 <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css">
+<script defer src="/_vercel/insights/script.js"></script>
+<script>/* D39: count an arrival from one of our links (platform and video only), then drop the tags from the address */
+(function () { var q = new URLSearchParams(location.search), c = q.get('utm_campaign'), s = q.get('utm_source');
+  if (!c || !s) return; fetch('/api/visit', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: c, source: s }) }).catch(function () {});
+  history.replaceState(null, '', location.pathname); })();</script>
 </head>
 <body>
 <header class="nav">
