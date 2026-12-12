@@ -17,8 +17,9 @@ import { companyOf, iconField, tokenAssetsOf, verifiedMint } from '../shared/ass
 import { getCatalogCompany } from '../lib/registry/catalog.js';
 import { gapBps, refPrices, tokenStats } from '../lib/token-stats.js';
 import { dexesOfVenue, poolIndex, routeExchanges, venueFor, venueLabel } from '../lib/markets/pools.js';
-import { buySwapCostUsd6, jupiterBuyQuote, jupiterPriceUsd6, priceUsd6FromBuyQuote, rawToQty, routeFeeUsd6, valueUsd6 } from '../lib/jupiter-price.js';
+import { buySwapCostUsd6, jupiterBuyQuote, jupiterPriceUsd6, priceUsd6FromBuyQuote, rawToQty, routeFeeUsd6, scrubWhy, ultraExecute, valueUsd6 } from '../lib/jupiter-price.js';
 import { buildUserSwap, relayConfigured, submitSigned, tokenBalanceRaw, tokenDeltaInTx } from '../lib/jupiter-swap.js';
+import { buildFeeSwap, checkOwnerSigned, feeOptions, FEE_MODES, relayStatus } from '../lib/swap-fee.js';
 import {
   advanceBatch,
   arcBridgeCalls,
@@ -278,8 +279,8 @@ export async function buildBuyReview(user: User, include: 'all' | 'ready', amoun
     totalUsd6: toUsd6(total),
     fees: buildFees(feeParts.size ? [...feeParts].map(([label, usd6]) => ({ label, usd6 })) : [{ label: 'Jupiter route', usd6: 0n }], total > 0n ? total : 1n, maxFeeBps, false),
     funding: { solanaUsdc6: toUsd6(onSolana), arcUsdc6: toUsd6(onArc), bridgeUsd6: toUsd6(bridge) },
-    // Paid on top of the amount: Arc gas from the user's Arc USDC when bridging (approx.); Solana fees by the relay.
-    network: { ...(arcGas != null ? { arcUsd6: toUsd6(arcGas) } : {}), solanaPaidBy: 'ownback' as const },
+    // Paid on top of the amount: Arc gas from the user's Arc USDC when bridging (approx.). Solana gas: the buyer picks how (D50).
+    network: { ...(arcGas != null ? { arcUsd6: toUsd6(arcGas) } : {}), solanaPaidBy: 'buyer' as const }, // D50: picked at the swap step
     destination: user.solAddress ?? '',
   };
 }
@@ -469,13 +470,43 @@ jarsBuysRoutes.post('/buys/:batchId/arc-submitted', async (c) => {
   }
 });
 
-type Entry = { id: string; asset_id: string; status: string; amount_usd6: bigint; spent_usd6: bigint | null; fill_price_usd6: bigint | null; qty: string | null; venue: string | null; venue_tx: string | null; error: string | null; swap_msg_hash: string | null };
+type Entry = { id: string; asset_id: string; status: string; amount_usd6: bigint; spent_usd6: bigint | null; fill_price_usd6: bigint | null; qty: string | null; venue: string | null; venue_tx: string | null; error: string | null; swap_msg_hash: string | null; fee_mode: string | null; network_fee_usd6: bigint | null; ultra_request_id: string | null };
 
 async function loadEntry(batchId: string, assetId: string): Promise<Entry> {
   const [e] = await getSql()<Entry[]>`SELECT * FROM buy_entries WHERE batch_id = ${batchId}::uuid AND asset_id = ${assetId}`;
   if (!e) throw new ApiError('NOT_FOUND');
   return e;
 }
+
+/** D50: what each way of paying gas costs for the rest of this buy, so the buyer can pick before signing. */
+jarsBuysRoutes.get('/buys/:batchId/fee-options', async (c) => {
+  try {
+    const user = await requireUser(c);
+    const b = await loadBatch(user, c.req.param('batchId'));
+    if (b.status !== 'swap_ready' && b.status !== 'swapping' && b.status !== 'failed' && b.status !== 'done_partial') throw new ApiError('DEPOSIT_NOT_READY', { status: b.status });
+    if (!user.solAddress) throw new ApiError('NO_SOLANA_RECIPIENT', { reason: 'no_solana_wallet' });
+    const entries = await getSql()<Entry[]>`SELECT * FROM buy_entries WHERE batch_id = ${b.id}::uuid AND status <> 'bought' ORDER BY item_index`;
+    const rows = entries.flatMap((e) => {
+      const mint = verifiedMint(e.asset_id, 'solana');
+      const dexes = dexesOfVenue(e.venue);
+      return mint ? [{ assetId: e.asset_id, mint: mint.mint, amountUsd6: BigInt(e.amount_usd6), ...(dexes ? { dexes } : {}) }] : [];
+    });
+    return c.json(await feeOptions(user.solAddress, rows));
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});
+
+/** D50: the relay's public address and SOL balance. Public on purpose: anyone may top it up. */
+jarsBuysRoutes.get('/relay', async (c) => {
+  try {
+    const r = await relayStatus();
+    if (!r) throw new ApiError('KEEPER_DISABLED', { reason: 'relay_not_configured' });
+    return c.json(r);
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});
 
 /** Build the Jupiter swap for one asset: relay pays gas and has signed; the user signs next. */
 jarsBuysRoutes.post('/buys/:batchId/swaps/:assetId', async (c) => {
@@ -487,7 +518,8 @@ jarsBuysRoutes.post('/buys/:batchId/swaps/:assetId', async (c) => {
     const e = await loadEntry(b.id, c.req.param('assetId'));
     if (e.status === 'bought') throw new ApiError('VALIDATION', { reason: 'already_bought' });
     // D47: after ROUTE_CHANGED the buyer can switch this token to the best route over every exchange.
-    const body = z.object({ route: z.literal('best').optional() }).parse(await c.req.json().catch(() => ({})));
+    // D50: feeMode = who pays gas. Omitted (old app builds) = relay pays, uncharged.
+    const body = z.object({ route: z.literal('best').optional(), feeMode: z.enum(FEE_MODES).optional() }).parse(await c.req.json().catch(() => ({})));
     if (body.route === 'best' && e.venue !== 'jupiter') {
       await getSql()`UPDATE buy_entries SET venue = 'jupiter' WHERE id = ${e.id}::uuid`;
       e.venue = 'jupiter';
@@ -498,17 +530,26 @@ jarsBuysRoutes.post('/buys/:batchId/swaps/:assetId', async (c) => {
     const have = await tokenBalanceRaw(user.solAddress!, SOL_USDC);
     if (have < amount) throw new ApiError('INSUFFICIENT_FREE', { availableUsd6: have.toString(), where: 'solana' });
     const dexes = dexesOfVenue(e.venue);
-    const built = await buildUserSwap({ owner: user.solAddress!, inputMint: SOL_USDC, outputMint: mint.mint, amountRaw: amount, ownbackFee: true, ...(dexes ? { dexes } : {}) });
+    const mode = body.feeMode;
+    const built = mode
+      ? await buildFeeSwap(mode, { owner: user.solAddress!, mint: mint.mint, amountUsd6: amount, haveUsd6: have, ...(dexes ? { dexes } : {}) })
+      : { ...(await buildUserSwap({ owner: user.solAddress!, inputMint: SOL_USDC, outputMint: mint.mint, amountRaw: amount, ownbackFee: true, ...(dexes ? { dexes } : {}) })), swapUsd6: amount, feeMode: undefined, networkFeeUsd6: undefined, networkFeeLamports: undefined, jupiterFeeBps: undefined, requestId: undefined };
     // Stay `quoted` until the signed tx lands — `waiting` left entries stuck when Privy/sign failed mid-flight.
     await getSql()`UPDATE buy_entries SET status = 'quoted', swap_msg_hash = ${built.msgHash}, error = NULL,
-      quote_price_usd6 = ${priceUsd6FromBuyQuote(amount, BigInt(built.quote.outAmount), mint.decimals).toString()}::bigint
+      quote_price_usd6 = ${priceUsd6FromBuyQuote(built.swapUsd6, BigInt(built.quote.outAmount), mint.decimals).toString()}::bigint,
+      fee_mode = ${mode ?? null}, network_fee_usd6 = ${built.networkFeeUsd6 != null ? built.networkFeeUsd6.toString() : null}::bigint,
+      ultra_request_id = ${built.requestId ?? null}
       WHERE id = ${e.id}::uuid`;
     await getSql()`UPDATE buy_batches SET status = 'swapping', updated_at = now() WHERE id = ${b.id}::uuid`;
     return c.json({
-      action: { kind: 'sol_tx' as const, txBase64: built.txBase64, feePayer: built.feePayer, summary: `Buy ${toUsd6(amount)} of ${mint.symbol}` },
+      action: { kind: 'sol_tx' as const, txBase64: built.txBase64, feePayer: built.feePayer, summary: `Buy ${toUsd6(built.swapUsd6)} of ${mint.symbol}` },
       estQty: rawToQty(BigInt(built.quote.outAmount), mint.decimals),
       token: mint.symbol,
       route: routeExchanges(built.quote.routePlan),
+      ...(mode ? { feeMode: mode } : {}),
+      ...(built.networkFeeUsd6 != null ? { networkFeeUsd6: toUsd6(built.networkFeeUsd6) } : {}),
+      ...(built.networkFeeLamports != null ? { networkFeeLamports: String(built.networkFeeLamports) } : {}),
+      ...(built.jupiterFeeBps != null ? { jupiterFeeBps: built.jupiterFeeBps } : {}),
     });
   } catch (err) {
     const msg = pipelineError(err);
@@ -536,18 +577,29 @@ jarsBuysRoutes.post('/buys/:batchId/swaps/:assetId/submit', async (c) => {
     }
     entryId = e.id;
     const mint = verifiedMint(e.asset_id, 'solana')!;
-    const sig = await submitSigned(signedTx, e.swap_msg_hash);
+    let sig: string;
+    if (e.fee_mode === 'gasless') {
+      // D50: Jupiter co-signs and broadcasts; we still check it's our message with the buyer's signature.
+      checkOwnerSigned(signedTx, e.swap_msg_hash, user.solAddress!);
+      const r = await ultraExecute(signedTx, e.ultra_request_id ?? '');
+      if ('why' in r) throw new ApiError('TX_REVERTED', { reason: 'jupiter_execute', why: scrubWhy(r.why) });
+      sig = r.signature;
+    } else {
+      sig = await submitSigned(signedTx, e.swap_msg_hash);
+    }
     await sql`UPDATE buy_entries SET status = 'sent', venue_tx = ${sig} WHERE id = ${e.id}::uuid`;
     const [outRaw, usdcDelta] = await Promise.all([
       tokenDeltaInTx(sig, user.solAddress!, mint.mint),
       tokenDeltaInTx(sig, user.solAddress!, SOL_USDC),
     ]);
-    const spent = usdcDelta < 0n ? -usdcDelta : BigInt(e.amount_usd6);
+    // D50 usdc: the gas repayment left the wallet in the same tx; it isn't part of the buy.
+    const netFee = e.network_fee_usd6 != null ? BigInt(e.network_fee_usd6) : 0n;
+    const spent = usdcDelta < 0n ? -usdcDelta - netFee : BigInt(e.amount_usd6);
     const qty = rawToQty(outRaw, mint.decimals);
     await sql`UPDATE buy_entries SET status = 'bought', spent_usd6 = ${spent.toString()}::bigint, qty = ${qty}::numeric,
       qty_raw = ${outRaw.toString()}, fill_price_usd6 = ${priceUsd6FromBuyQuote(spent, outRaw, mint.decimals).toString()}::bigint, error = NULL
       WHERE id = ${e.id}::uuid`;
-    if (b.trigger !== 'market') await debitJars(user.id, e.asset_id, spent); // D35: market buys never touch jars
+    if (b.trigger !== 'market') await debitJars(user.id, e.asset_id, spent + netFee); // D35: market buys never touch jars. D50: the gas came out of this jar's USDC
     await logEvent(user.id, 'buy_done', { amountUsd6: spent.toString(), assetId: e.asset_id, qty, token: mint.symbol, tx: sig }, `/holdings/${e.asset_id}`);
     const left = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM buy_entries WHERE batch_id = ${b.id}::uuid AND status <> 'bought'`;
     if (left[0]!.n === 0) {

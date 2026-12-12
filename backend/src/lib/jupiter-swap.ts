@@ -13,7 +13,7 @@ import {
 import { ApiError } from '../shared/errors.js';
 import { DEFAULT_MAX_FEE_BPS } from '../shared/timing.js';
 import { ownbackFee } from './fees.js';
-import { jupiterBuildSwap, jupiterQuote, SOL_USDC, type JupiterQuote } from './jupiter-price.js';
+import { jupiterBuildSwap, jupiterQuote, jupiterQuoteTry, scrubWhy, SOL_USDC, type JupiterQuote } from './jupiter-price.js';
 
 export function loadRelay(): Keypair | null {
   const raw = process.env.RELAY_SOL_KEY;
@@ -94,14 +94,13 @@ export async function ensureAta(owner: string, mint: string): Promise<string> {
   return ata.toBase58();
 }
 
+/** 0.005 SOL: one Token-2022 account's rent (~0.0021) plus fees, with room to spare. D50: below it the USDC option is off. */
+export const RELAY_MIN_LAMPORTS = 5_000_000;
+
 /** D47: `picked` gives more than DEFAULT_MAX_FEE_BPS less than `best`. Pure; exported for tests. */
 export const tooCostly = (picked: bigint, best: bigint) => best > 0n && (best - picked) * 10_000n > best * BigInt(DEFAULT_MAX_FEE_BPS);
 
-/**
- * Jupiter swap where `owner` spends its own `inputMint`. Relay is fee payer and signs first;
- * the returned tx still needs the owner's signature (Privy).
- */
-export async function buildUserSwap(opts: {
+export type SwapOpts = {
   owner: string;
   inputMint: string;
   outputMint: string;
@@ -111,28 +110,55 @@ export async function buildUserSwap(opts: {
   ownbackFee?: boolean;
   /** D47: hold the swap to the exchange the user picked (Jupiter DEX labels). No route there = ROUTE_CHANGED, never a silent switch. */
   dexes?: string;
-}): Promise<BuiltSwap> {
-  const relay = requireRelay();
+};
+
+/** The quote a swap is built from (Ownback fee and the picked exchange applied), or the reason there is none. */
+export async function swapQuote(opts: SwapOpts): Promise<{ quote: JupiterQuote; fee: ReturnType<typeof ownbackFee> }> {
   const fee = opts.ownbackFee && opts.inputMint === SOL_USDC ? ownbackFee() : null;
-  const quote = await jupiterQuote({ ...opts, slippageBps: opts.slippageBps ?? 100, ...(fee ? { platformFeeBps: fee.bps } : {}) });
-  if (!quote) throw new ApiError(opts.dexes ? 'ROUTE_CHANGED' : 'UPSTREAM', { reason: 'no_route' });
+  const { q: quote, miss } = await jupiterQuoteTry({ ...opts, slippageBps: opts.slippageBps ?? 100, ...(fee ? { platformFeeBps: fee.bps } : {}) });
+  // Only a real "no route" is ROUTE_CHANGED / no_route; a rate limit or Jupiter outage is a retryable quote failure.
+  if (!quote && miss === 'no_route') throw new ApiError(opts.dexes ? 'ROUTE_CHANGED' : 'UPSTREAM', { reason: 'no_route' });
+  if (!quote) throw new ApiError('UPSTREAM', { reason: 'quote_failed', why: miss });
   // D47: a picked exchange may never cost more than 5% versus the best route right now (thin or mispriced pools).
   if (opts.dexes) {
     const { dexes: _d, ...open } = opts;
     const best = await jupiterQuote({ ...open, slippageBps: opts.slippageBps ?? 100, ...(fee ? { platformFeeBps: fee.bps } : {}) });
     if (best && tooCostly(BigInt(quote.outAmount), BigInt(best.outAmount))) throw new ApiError('ROUTE_CHANGED', { reason: 'too_costly' });
   }
+  return { quote, fee };
+}
+
+/** Stop before building when the relay can't pay (Jupiter would refuse: "may not be used to pay transaction fees"). */
+export async function assertRelayFunded(relay: PublicKey): Promise<void> {
+  if ((await solRpc().getBalance(relay)) < RELAY_MIN_LAMPORTS) {
+    console.error('relay_low: top up the Solana relay (GET /api/relay shows its address)');
+    throw new ApiError('KEEPER_DISABLED', { reason: 'relay_low' });
+  }
+}
+
+/**
+ * Jupiter swap where `owner` spends its own `inputMint`. Relay is fee payer and signs first;
+ * the returned tx still needs the owner's signature (Privy).
+ */
+export async function buildUserSwap(opts: SwapOpts): Promise<BuiltSwap> {
+  const relay = requireRelay();
+  await assertRelayFunded(relay.publicKey);
+  const { quote, fee } = await swapQuote(opts);
   // Pre-create the Token-2022 ATA; Jupiter's create-ATA ix often sims as InvalidTokenAccount (0x1789).
   const destinationTokenAccount = await ensureAta(opts.owner, opts.outputMint);
-  const b64 = await jupiterBuildSwap({
+  const built = await jupiterBuildSwap({
     quoteResponse: quote.raw,
     userPublicKey: opts.owner,
     payer: relay.publicKey.toBase58(),
     destinationTokenAccount,
     ...(fee ? { feeAccount: fee.account } : {}),
   });
-  if (!b64) throw new ApiError('UPSTREAM', { reason: 'swap_build_failed' });
-  const tx = VersionedTransaction.deserialize(Buffer.from(b64, 'base64'));
+  if ('why' in built) {
+    const why = scrubWhy(built.why);
+    console.warn('swap_build_failed', why);
+    throw new ApiError('UPSTREAM', { reason: 'swap_build_failed', why });
+  }
+  const tx = VersionedTransaction.deserialize(Buffer.from(built.b64, 'base64'));
   // Relay only signs a tx where it is fee payer and the owner is the only other signer.
   const n = tx.message.header.numRequiredSignatures;
   const signers = tx.message.staticAccountKeys.slice(0, n).map((k) => k.toBase58());

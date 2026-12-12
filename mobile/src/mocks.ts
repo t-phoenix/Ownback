@@ -53,6 +53,14 @@ export function installMocks() {
     return { status: 'swap_ready' };
   };
   api.buyProgress = async () => batch ?? f.buyDone;
+  // D50 demo: USDC and SOL open, gasless below Jupiter's minimum (example numbers).
+  api.buyFeeOptions = async () => ({
+    solPriceUsd6: '150000000',
+    usdc: { available: true, charged: true, gasLamports: 110000, rentLamports: 2074080, gasUsd6: '20000', rentUsd6: '320000', totalUsd6: '340000',
+      relay: { address: 'Demo1111111111111111111111111111111111111111', balanceLamports: '250000000', minLamports: '5000000', ok: true } },
+    sol: { available: true, address: 'Demo2222222222222222222222222222222222222222', balanceLamports: '50000000', needLamports: '3069960', gasLamports: 105000, rentLamports: 2074080, keepLamports: 890880, needUsd6: '330000' },
+    gasless: { available: false, reason: 'below_minimum', minUsd6: '5000000', rows: [{ assetId: 'demo', ok: false, reason: 'below_minimum', minUsd6: '5000000', feeBps: 1000, feeUsd6: '45000' }] },
+  });
   api.buySwap = async (_b, assetId) => ({ action: { kind: 'sol_tx', txBase64: 'AA==', feePayer: 'relay', summary: `Buy ${assetId}` }, estQty: '0.1', token: 'AAPLx' });
   api.buySwapSubmit = async (_b, assetId) => {
     await wait(600);
@@ -75,6 +83,8 @@ export function installMocks() {
   const moveAt = Date.now();
   api.moveProgress = async (id) => ({ moveId: id, status: Date.now() - moveAt > 6000 ? 'sent' : 'attesting', amountUsd6: '5000000', links: { sol: 'https://solscan.io' } });
   api.depositAddress = async (chain) => ({ chain, address: chain === 'solana' ? f.me.solAddress! : f.me.evmAddress!, minUsd6: '1000000', sameAddressChains: ['arc', 'base', 'ethereum', 'arbitrum'] });
+  // Loans (D49): every op finishes at once on the demo loan, like MOCK_CHAIN on the server.
+  api.loanOp = async () => { await wait(600); return { opId: 'op-demo', status: 'done' as const, loanId: f.loan.loanId, step: 1, steps: 1 }; };
   api.walletSend = async (b) => ({ to: b.to, amountRaw: b.amountRaw, ...(b.chain === 'solana' ? { sendId: 'send-demo', action: { kind: 'sol_tx' as const, txBase64: 'AA==', feePayer: 'relay', summary: 'Send' } } : { action: { kind: 'evm_calls' as const, chain: 'arc', summary: 'Send', calls: [{ to: '0x3600000000000000000000000000000000000000', value: '0' as const, data: `0xa9059cbb${b.to.slice(2).toLowerCase().padStart(64, '0')}${BigInt(b.amountRaw).toString(16).padStart(64, '0')}` }] } }) });
   api.walletSendSubmit = async () => { await wait(500); return { status: 'done', tx: 'demo', explorerUrl: 'https://solscan.io' }; };
   api.deleteAccount = async () => {};

@@ -40,4 +40,7 @@ export function installShotApi() {
   api.marketBuyReview = async (_id, amountUsd6) => f.marketBuyReview(amountUsd6);
   api.sellsReview = async (_id, size) => { await new Promise(r => setTimeout(r, 400)); return f.sellReview(typeof size === "object" ? size : size ? { qty: size } : undefined); };
   api.walletAssets = async () => f.walletAssets;
+  api.loans = async () => f.loans;
+  api.loan = async () => f.loanDetail;
+  api.loanMarkets = async () => f.loanMarkets;
 }

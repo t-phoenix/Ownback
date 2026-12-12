@@ -17,6 +17,7 @@ const SessionProvider = dynamic(
 );
 import { Home, Activity } from "./screens/home";
 import { Holdings, Holding } from "./screens/holdings";
+import { Borrow, LoanPage } from "./screens/loans";
 import { AddPurchase, Reading, ReadError, TypeIt, Confirm, Saved, startRead } from "./screens/add";
 import { Jars, BuyReview, BuyDone, SellReview, SellDone } from "./screens/buy";
 import { Receipts } from "./screens/receipts";
@@ -181,6 +182,8 @@ function Shell({ initialPath }: { initialPath: string }) {
   else if (seg[0] === "buy" && seg[1]) screen = <BuyDone batchId={seg[1]} />;
   else if (seg[0] === "sell" && seg[1] === "review" && seg[2]) screen = marketsOn ? <MarketAsset id={decodeURIComponent(seg[2])} trade="sell" /> : <SellReview assetId={decodeURIComponent(seg[2])} />;
   else if (seg[0] === "sell" && seg[1]) screen = <SellDone sellId={seg[1]} />;
+  else if (route === "/borrow") { const q = new URLSearchParams(query ?? ""); screen = <Borrow assetId={q.get("asset") ?? ""} loanId={q.get("loan") ?? undefined} />; }
+  else if (seg[0] === "loans" && seg[1]) screen = <LoanPage loanId={seg[1]} />;
   else if (seg[0] === "holdings" && seg[1]) screen = <Holding id={decodeURIComponent(seg[1])} />;
   else if (route === "/holdings") screen = <Holdings />;
   else if (route === "/add") screen = <AddPurchase />;

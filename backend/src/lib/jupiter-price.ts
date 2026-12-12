@@ -331,7 +331,7 @@ export async function jupiterBuildSwap(opts: {
   destinationTokenAccount?: string;
   /** USDC token account that receives the platform fee; required when the quote has platformFeeBps. */
   feeAccount?: string;
-}): Promise<string | null> {
+}): Promise<{ b64: string } | { why: string }> {
   try {
     const res = await jupFetch(JUP_SWAP, {
       method: 'POST',
@@ -348,14 +348,106 @@ export async function jupiterBuildSwap(opts: {
       }),
       timeoutMs: 15_000,
     });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { swapTransaction?: string; simulationError?: { error?: string } | string | null };
+    if (!res.ok) return { why: `http_${res.status}` };
+    // Jupiter answers 200 with { errorCode, error } and no tx when it can't build (e.g. the payer has no SOL).
+    const body = (await res.json()) as { swapTransaction?: string; errorCode?: string; error?: string; simulationError?: { error?: string; errorCode?: string } | string | null };
     // Jupiter often still returns a tx when sim fails (e.g. Token-2022 ATA). Don't ask the user to sign a dead tx.
-    if (body.simulationError) return null;
-    return body.swapTransaction ?? null;
-  } catch {
-    return null;
+    if (body.simulationError) {
+      const se = body.simulationError;
+      return { why: `sim:${typeof se === 'string' ? se : se.errorCode ?? se.error ?? 'failed'}` };
+    }
+    if (!body.swapTransaction) return { why: `${body.errorCode ?? 'no_tx'}:${body.error ?? ''}` };
+    return { b64: body.swapTransaction };
+  } catch (e) {
+    return { why: e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'fetch_failed' };
   }
 }
 
+/** Jupiter's reason, short and with no account addresses (docs/06: never log an address). */
+export const scrubWhy = (why: string) => why.replace(/[1-9A-HJ-NP-Za-km-z]{32,44}/g, '…').slice(0, 160);
+
 export { SOL_USDC };
+
+/* ───────── D50: swap instructions (we compose the tx) and Ultra (gasless) ───────── */
+
+export type JupIx = { programId: string; accounts: { pubkey: string; isSigner: boolean; isWritable: boolean }[]; data: string };
+export type JupSwapIxs = {
+  computeBudgetInstructions: JupIx[]; setupInstructions: JupIx[]; swapInstruction: JupIx;
+  cleanupInstruction?: JupIx | null; otherInstructions?: JupIx[]; addressLookupTableAddresses: string[];
+};
+/** Priority fee cap for the txs we compose: the buyer is shown this as the most gas can cost. */
+export const PRIORITY_MAX_LAMPORTS = 100_000;
+
+export async function jupiterSwapInstructions(opts: {
+  quoteResponse: Record<string, unknown>; userPublicKey: string; payer?: string; destinationTokenAccount: string; feeAccount?: string;
+}): Promise<JupSwapIxs | { why: string }> {
+  try {
+    const res = await jupFetch(`${JUP_BASE}/swap/v1/swap-instructions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quoteResponse: opts.quoteResponse,
+        userPublicKey: opts.userPublicKey,
+        ...(opts.payer ? { payer: opts.payer } : {}),
+        destinationTokenAccount: opts.destinationTokenAccount,
+        ...(opts.feeAccount ? { feeAccount: opts.feeAccount } : {}),
+        wrapAndUnwrapSol: false,
+        dynamicComputeUnitLimit: true,
+        prioritizationFeeLamports: { priorityLevelWithMaxLamports: { priorityLevel: 'medium', maxLamports: PRIORITY_MAX_LAMPORTS } },
+      }),
+      timeoutMs: 15_000,
+    });
+    const body = (await res.json().catch(() => ({}))) as Partial<JupSwapIxs> & { error?: string; errorCode?: string };
+    if (!res.ok || !body.swapInstruction) return { why: `${body.errorCode ?? `http_${res.status}`}:${body.error ?? ''}` };
+    return body as JupSwapIxs;
+  } catch (e) {
+    return { why: e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'fetch_failed' };
+  }
+}
+
+const ULTRA = `${JUP_BASE}/ultra/v1`;
+export type UltraOrder = {
+  transaction: string | null; requestId: string; gasless: boolean; router: string;
+  inAmount: string; outAmount: string; feeBps: number;
+  signatureFeeLamports: number; signatureFeePayer: string | null;
+  prioritizationFeeLamports: number; prioritizationFeePayer: string | null;
+  rentFeeLamports: number; rentFeePayer: string | null;
+  errorCode?: number | null; errorMessage?: string | null; routePlan?: unknown;
+};
+
+/** Ultra quote + unsigned tx for `taker`. No referral or manual params: those switch gasless off. */
+export async function ultraOrder(inputMint: string, outputMint: string, amountRaw: bigint, taker: string): Promise<UltraOrder | { why: string }> {
+  try {
+    const res = await jupFetch(`${ULTRA}/order?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amountRaw}&taker=${taker}`, { timeoutMs: 12_000 });
+    const body = (await res.json().catch(() => ({}))) as Partial<UltraOrder> & { error?: string };
+    if (!res.ok || !body.requestId) return { why: `http_${res.status}:${body.error ?? ''}` };
+    return { ...body, transaction: body.transaction || null } as UltraOrder;
+  } catch (e) {
+    return { why: e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'fetch_failed' };
+  }
+}
+
+/** Jupiter's gasless minimum, read from its message (e.g. "Minimum $5 for gasless"). It has no field for it. */
+export function ultraMinUsd6(msg?: string | null): bigint | null {
+  const m = /minimum\s+\$\s?([\d.]+)/i.exec(msg ?? '');
+  if (!m) return null;
+  const [w, f = ''] = m[1]!.split('.');
+  return BigInt(w || '0') * 1_000_000n + BigInt((f + '000000').slice(0, 6));
+}
+
+/** Jupiter broadcasts and waits; returns the signature. */
+export async function ultraExecute(signedTransaction: string, requestId: string): Promise<{ signature: string } | { why: string }> {
+  try {
+    const res = await jupFetch(`${ULTRA}/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ signedTransaction, requestId }),
+      timeoutMs: 60_000,
+    });
+    const body = (await res.json().catch(() => ({}))) as { status?: string; signature?: string; error?: string; code?: number };
+    if (body.status === 'Success' && body.signature) return { signature: body.signature };
+    return { why: `${body.code ?? res.status}:${body.error ?? body.status ?? ''}` };
+  } catch (e) {
+    return { why: e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'fetch_failed' };
+  }
+}

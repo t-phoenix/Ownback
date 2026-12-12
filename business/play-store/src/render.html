@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- Every Play Store asset, one mode per #hash. Rendered by render.mjs. Colours and fonts: frontend/design-tokens.md. -->
+<html><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Source+Sans+3:wght@500;600;700&display=block">
+<style>
+  :root { --ink:#0E2A1F; --ink2:#29443A; --muted:#56665D; --primary:#0F7B4F; --primary-text:#0F7B4F; --mint:#4CC38A; --gold:#E9B949;
+    --paper:#F6F8F5; --soft:#DDF0E5; --vault:#0F2A1E; --on-vault:#F6F8F5; --on-vault-muted:#A7C2B4; --frame:#14241C; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:100%; height:100%; overflow:hidden; background:transparent; }
+  body { font-family:"Source Sans 3", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  .canvas { position:absolute; inset:0; overflow:hidden; }
+  .light { background: radial-gradient(70% 45% at 12% 0%, #DDF0E5 0%, transparent 60%), radial-gradient(60% 40% at 100% 100%, #FBF2D6 0%, transparent 60%), #EEF3EF; color:var(--ink); }
+  .dark { background: radial-gradient(70% 45% at 90% 0%, #1D4536 0%, transparent 60%), radial-gradient(60% 40% at 0% 100%, #173A2C 0%, transparent 60%), var(--vault); color:var(--on-vault); }
+  .eyebrow { font:700 30px/1 "Source Sans 3"; letter-spacing:.14em; text-transform:uppercase; color:var(--primary-text); display:flex; align-items:center; gap:14px; }
+  .dark .eyebrow { color:#6FD6A2; }
+  h1 { font:800 92px/1.02 "Bricolage Grotesque"; letter-spacing:-.035em; margin-top:26px; }
+  .sub { font:500 38px/1.3 "Source Sans 3"; color:var(--muted); margin-top:24px; max-width:900px; }
+  .dark .sub { color:var(--on-vault-muted); }
+  .head { position:absolute; left:84px; right:84px; top:110px; }
+  .phone { position:absolute; left:50%; transform:translateX(-50%); width:760px; border-radius:92px; background:var(--frame); padding:20px;
+    box-shadow: 0 2px 0 rgba(255,255,255,.18) inset, 0 60px 120px -30px rgba(6,26,18,.55); }
+  .dark .phone { background:#050F0B; box-shadow: 0 0 0 2px #2F5C4A, 0 60px 120px -30px rgba(0,0,0,.7); }
+  .phone .scr { border-radius:74px; overflow:hidden; background:var(--paper); }
+  .phone img, .tablet img { display:block; width:100%; }
+  .sbar { height:84px; display:flex; align-items:center; justify-content:space-between; padding:6px 58px 0; font:700 26px/1 "Source Sans 3"; color:var(--ink); background:var(--paper); }
+  .sbar i { display:inline-block; background:var(--ink); border-radius:3px; margin-left:8px; vertical-align:middle; }
+  .phone .notch { position:absolute; top:38px; left:50%; transform:translateX(-50%); width:200px; height:52px; border-radius:30px; background:var(--frame); }
+  .dark .phone .notch { background:#050F0B; }
+  .tablet { position:absolute; left:50%; transform:translateX(-50%); width:880px; border-radius:64px; background:var(--frame); padding:26px;
+    box-shadow: 0 2px 0 rgba(255,255,255,.18) inset, 0 60px 120px -30px rgba(6,26,18,.55); }
+  .dark .tablet { background:#050F0B; box-shadow: 0 0 0 2px #2F5C4A, 0 60px 120px -30px rgba(0,0,0,.7); }
+  .tablet .scr { border-radius:40px; overflow:hidden; background:var(--paper); } .tablet .sbar { height:56px; padding:0 40px; font-size:22px; }
+  .deco { position:absolute; pointer-events:none; }
+  .mark-svg { display:block; }
+  /* feature graphic */
+  .fg-copy { position:absolute; left:60px; top:0; bottom:0; width:470px; display:flex; flex-direction:column; justify-content:center; }
+  .fg-lock { display:flex; align-items:center; gap:14px; font:800 40px/1 "Bricolage Grotesque"; letter-spacing:-.03em; color:var(--on-vault); }
+  .fg-copy h1 { font-size:58px; margin-top:34px; color:var(--on-vault); }
+  .fg-copy .sub { font-size:23px; margin-top:18px; color:var(--on-vault-muted); max-width:420px; }
+</style></head>
+<body><div id="root" class="canvas"></div>
+<script>
+const MARK = (pie, slice, size) => `<svg class="mark-svg" width="${size}" height="${size}" viewBox="0 0 64 64"><path d="M32 8a24 24 0 1 0 24 24H32z" fill="${pie}"/><path d="M37 3a24 24 0 0 1 24 24H37z" fill="${slice}"/></svg>`;
+// The mark's drawn box in the 64 grid is x 8..61, y 3..56; this centres it in a square of `box` px at `frac` of its width.
+const centredMark = (pie, slice, box, frac, bg) => {
+  const s = box * frac / 53 * 64, off = (box - box * frac) / 2 - 8 * s / 64, offY = (box - box * frac) / 2 - 3 * s / 64;
+  return `<div class="canvas" style="background:${bg}"><div style="position:absolute;left:${off}px;top:${offY}px">${MARK(pie, slice, s)}</div></div>`;
+};
+const SHOTS = {
+  home:        ['light', 'Own what you buy', 'Own a piece of<br>what you buy', 'A small share of every purchase goes into the companies behind it.'],
+  confirm:     ['dark',  'Every purchase', 'See who’s behind<br>what you buy', 'The maker, the companies inside it and the raw materials.'],
+  jars:        ['light', 'Jars', 'A jar fills for<br>each company', 'You choose the share. 5% by default, in US dollars (USDC).'],
+  'buy-review':['dark',  'Your approval', 'Nothing buys<br>without your OK', 'Live prices and fees, shown before you approve each buy.'],
+  'buy-done':  ['light', 'Your wallet', 'Tokenized shares,<br>in your own wallet', 'Every step happens on-chain, so you can check it.'],
+  holdings:    ['dark',  'Holdings', 'Everything you<br>own, in one place', 'The makers, the companies behind them and the materials.'],
+};
+const SBAR = `<div class="sbar"><span>9:41</span><span><i style="width:30px;height:18px"></i><i style="width:22px;height:18px"></i><i style="width:40px;height:20px;border-radius:6px"></i></span></div>`;
+const ORDER = ['home', 'confirm', 'jars', 'buy-review', 'buy-done', 'holdings'];
+const [mode, arg] = location.hash.slice(1).split(':');
+const root = document.getElementById('root');
+
+function shot(kind, name) {
+  const [theme, eyebrow, title, sub] = SHOTS[name];
+  const dark = theme === 'dark';
+  const deco = `<div class="deco" style="right:-150px;top:${kind === 'phone' ? 820 : 900}px;opacity:${dark ? .10 : .07};transform:rotate(-12deg)">${MARK(dark ? '#4CC38A' : '#0F7B4F', '#E9B949', 620)}</div>`;
+  const device = kind === 'phone'
+    ? `<div class="phone" style="top:560px"><div class="scr">${SBAR}<img src="screens/phone-${name}.png"></div><div class="notch"></div></div>`
+    : `<div class="tablet" style="top:540px"><div class="scr">${SBAR}<img src="screens/tablet-${name}.png"></div></div>`;
+  root.className = `canvas ${theme}`;
+  root.innerHTML = `${deco}<div class="head"><div class="eyebrow">${MARK(dark ? '#4CC38A' : '#0F7B4F', '#E9B949', 34)}${eyebrow}</div><h1>${title}</h1><p class="sub">${sub}</p></div>${device}`;
+}
+
+function feature() {
+  root.className = 'canvas dark';
+  root.innerHTML = `
+    <div class="deco" style="right:250px;top:-120px;opacity:.10;transform:rotate(-12deg)">${MARK('#4CC38A', '#E9B949', 520)}</div>
+    <div class="fg-copy"><div class="fg-lock">${MARK('#4CC38A', '#E9B949', 50)}Ownback</div>
+      <h1>Own a piece of<br>what you buy.</h1><p class="sub">A small share of every purchase goes into the companies behind it. You approve every buy.</p></div>
+    <div class="phone" style="left:auto;right:95px;transform:rotate(6deg) scale(.48);transform-origin:top right;top:78px"><div class="scr">${SBAR}<img src="screens/phone-confirm.png"></div><div class="notch"></div></div>
+    <div class="phone" style="left:auto;right:-80px;transform:rotate(-4deg) scale(.48);transform-origin:top right;top:34px"><div class="scr">${SBAR}<img src="screens/phone-home.png"></div><div class="notch"></div></div>`;
+}
+
+const modes = {
+  'play-icon': () => root.innerHTML = centredMark('#F6F8F5', '#E9B949', 512, .46, '#0F7B4F'),
+  'app-icon':  () => root.innerHTML = centredMark('#F6F8F5', '#E9B949', 1024, .46, '#0F7B4F'),
+  'adaptive-fg': () => root.innerHTML = centredMark('#F6F8F5', '#E9B949', 512, .40, 'transparent'),
+  'adaptive-bg': () => root.innerHTML = `<div class="canvas" style="background:#0F7B4F"></div>`,
+  'adaptive-mono': () => root.innerHTML = centredMark('#000', '#000', 432, .40, 'transparent'),
+  'splash':    () => root.innerHTML = centredMark('#0F7B4F', '#E9B949', 1024, .62, 'transparent'),
+  'favicon':   () => root.innerHTML = centredMark('#0F7B4F', '#E9B949', 48, .86, 'transparent'),
+  'feature':   feature,
+  'phone':     () => shot('phone', ORDER[+arg]),
+  'tablet':    () => shot('tablet', ORDER[+arg]),
+};
+modes[mode]();
+Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]).then(() => { window.DONE = true; });
+</script></body></html>

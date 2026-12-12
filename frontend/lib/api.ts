@@ -61,14 +61,14 @@ const send = <T,>(method: string, p: string, body?: unknown, idempotent = false)
 /* ───────── Types (subset of api-contract.md the UI reads) ───────── */
 
 export type Me = { id: string; authKind: "privy" | "seed"; email?: string; displayName: string; evmAddress?: string; solAddress?: string; referralCode: string; onboarded: boolean };
-export type Balance = { totalUsd6: Usd6; byType: { stocksCommodities: Usd6; stablecoins: Usd6; crypto: Usd6 }; stale: boolean; pricesAt: string; usdc: { freeUsd6: Usd6; inJarsUsd6: Usd6; arrivingUsd6: Usd6 } };
+export type Balance = { totalUsd6: Usd6; byType: { stocksCommodities: Usd6; stablecoins: Usd6; crypto: Usd6 }; stale: boolean; pricesAt: string; usdc: { freeUsd6: Usd6; inJarsUsd6: Usd6; arrivingUsd6: Usd6 }; loansOwedUsd6?: Usd6 };
 export type ReceiptStatus = "bought" | "in_jar" | "needs_review" | "fallback";
 export type ReceiptRow = { id: string; shop: string; item: string; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6 };
 export type Price = { usd6PerUnit: Usd6; at: string; source: string };
-export type HoldingRow = { assetId: string; name: string; icon?: string; subtitle: string; qty?: string; token?: string; chain?: string; issuer?: string; valueUsd6: Usd6; price?: Price };
+export type HoldingRow = { assetId: string; name: string; icon?: string; subtitle: string; qty?: string; token?: string; chain?: string; issuer?: string; valueUsd6: Usd6; price?: Price; lockedQty?: string };
 export type Home = { balance: Balance; stats: { receipts: number; spendingUsd6: Usd6; inJarsUsd6: Usd6 }; topHoldings: HoldingRow[]; recentReceipts: ReceiptRow[]; nextBuy: { at: string; readyJars: number } };
 export type Holdings = { balance: Balance; sections: { key: string; totalUsd6: Usd6; rows: HoldingRow[] }[] };
-export type HoldingDetail = HoldingRow & { spentThisYearUsd6: Usd6; avgPriceUsd6: Usd6; paidTotalUsd6: Usd6; buys: { batchId: string; at: string; qty: string; priceUsd6: Usd6; amountUsd6: Usd6 }[]; proof: { batchId?: string; source?: "jar" | "market"; startedAt?: string; finishedAt?: string; qty?: string; spentUsd6?: Usd6; fillPriceUsd6?: Usd6; receipts?: { count: number; lastAt?: string; lastId?: string }; arkiv?: { key: string; url: string }; arcTx?: string; venueTx?: string; links: Record<string, string> }; issuerNote: string };
+export type HoldingDetail = HoldingRow & { freeQty?: string; spentThisYearUsd6: Usd6; avgPriceUsd6: Usd6; paidTotalUsd6: Usd6; buys: { batchId: string; at: string; qty: string; priceUsd6: Usd6; amountUsd6: Usd6 }[]; proof: { batchId?: string; source?: "jar" | "market"; startedAt?: string; finishedAt?: string; qty?: string; spentUsd6?: Usd6; fillPriceUsd6?: Usd6; receipts?: { count: number; lastAt?: string; lastId?: string }; arkiv?: { key: string; url: string }; arcTx?: string; venueTx?: string; links: Record<string, string> }; issuerNote: string };
 export type JarState = "filling" | "ready" | "approved" | "buying" | "returning" | "paused" | "fees_high" | "no_venue";
 export type Jar = { assetId: string; name: string; icon?: string; role: string; amountUsd6: Usd6; readyMinUsd6: Usd6; state: JarState; token?: string; price?: Price; note?: string };
 export type Jars = { jars: Jar[]; nextReminderAt: string; estFeesUsd6: Usd6 };
@@ -83,7 +83,19 @@ export type BuyOption = { assetId: string; token?: string; mint?: string; decima
 export type BuyRow = Omit<BuyOption, "recommended"> & { name: string; amountUsd6: Usd6; jarAmountUsd6: Usd6; suggestedUsd6: Usd6; tokenAssetId?: string; recommended?: string; options?: BuyOption[] };
 export type BuyReview = { quoteId: string; expiresAt: string; rows: BuyRow[]; totalUsd6: Usd6; fees: Fees; funding: { solanaUsdc6: Usd6; arcUsdc6: Usd6; bridgeUsd6: Usd6 }; network?: NetworkFees; destination: string };
 /** Paid on top of the amount: Arc gas from the user's Arc USDC when bridging (approx.); Solana fees by Ownback's relay. */
-export type NetworkFees = { arcUsd6?: Usd6; solanaPaidBy: "ownback" };
+export type NetworkFees = { arcUsd6?: Usd6; solanaPaidBy: "ownback" | "buyer" /* D50: buyer picks at the swap step */ };
+/** D50: who pays Solana gas on a buy swap. */
+export type FeeMode = "usdc" | "sol" | "gasless";
+export type Relay = { address: string; balanceLamports: string; minLamports: string; ok: boolean };
+type FeeOpt = { available: boolean; reason?: string };
+export type GaslessRow = { assetId: string; ok: boolean; reason?: string; router?: string; minUsd6?: Usd6; feeBps?: number; feeUsd6?: Usd6;
+  gas?: { signatureLamports: number; signaturePaidBy: "you" | "jupiter" | "none"; priorityLamports: number; priorityPaidBy: "you" | "jupiter" | "none"; rentLamports: number; rentPaidBy: "you" | "jupiter" | "none" } };
+export type FeeOptions = {
+  solPriceUsd6: Usd6;
+  usdc: FeeOpt & { relay?: Relay; charged: boolean; gasLamports: number; rentLamports: number; gasUsd6: Usd6; rentUsd6: Usd6; totalUsd6: Usd6 };
+  sol: FeeOpt & { address: string; balanceLamports: string; needLamports: string; gasLamports: number; rentLamports: number; keepLamports: number; needUsd6: Usd6 };
+  gasless: FeeOpt & { minUsd6?: Usd6; rows: GaslessRow[] };
+};
 export type BuyStatus = "bridging" | "attesting" | "minting" | "swap_ready" | "swapping" | "done" | "done_partial" | "failed";
 export type BuyEntry = { assetId: string; name: string; icon?: string; token?: string; status: "quoted" | "waiting" | "sent" | "bought" | "paused"; amountUsd6: Usd6; spentUsd6?: Usd6; fillPriceUsd6?: Usd6; qty?: string; error?: string; venueTx?: string; explorerUrl?: string; exchange?: string };
 export type BuyProgress = { batchId: string; status: BuyStatus; trigger?: "approval" | "user" | "market"; startedAt: string; totalUsd6: Usd6; bridgeUsd6: Usd6; error?: string; links: { arc?: string; mint?: string }; entries: BuyEntry[]; boughtUsd6: Usd6; destination: string };
@@ -142,6 +154,21 @@ export type DepositAddress = { chain: string; address: string; minUsd6: Usd6; sa
 export type DepositWatch = { checkedAt: string; deposit?: { id: string; chain: string; amountUsd6: Usd6; status: string } };
 export type GmailState = { state: "none" | "no_access" | "scanning" | "found" | "caught_up" | "revoked"; email?: string; newCount?: number; firstShops?: string[] };
 
+/* D49 loans: Usd6 strings, LTVs and rates in basis points. */
+export type LoanHealth = "safe" | "watch" | "at_risk";
+export type LoanVenue = "jupiter" | "kamino";
+export type LoanCollateral = { assetId: string; name: string; icon?: string; token: string; qty: string; raw: string; decimals: number; valueUsd6: Usd6; priceUsd6: Usd6; withdrawableRaw: string };
+export type Loan = { loanId: string; venue: LoanVenue; venueLabel: string; account?: string; explorerUrl?: string; collateral: LoanCollateral[]; collateralUsd6: Usd6; owedUsd6: Usd6; principalUsd6: Usd6; interestUsd6: Usd6; rateBps: number; ltvBps: number; maxLtvBps: number; liqLtvBps: number; health: LoanHealth; dropToLiqBps: number; borrowRoomUsd6: Usd6; liqPriceUsd6?: Usd6; openedAt?: string };
+export type Loans = { enabled: boolean; loans: Loan[]; owedUsd6: Usd6 };
+export type LoanHistory = { id: string; kind: LoanOpKind; at: string; token?: string; qty?: string; debtUsd6: string; feeUsd6: Usd6; explorerUrl?: string };
+export type LoanDetail = (Loan & { closed?: undefined } | { loanId: string; closed: true }) & { usdcFreeUsd6: Usd6 | null; history: LoanHistory[] };
+export type LoanLender = { venue: LoanVenue; label: string; maxLtvBps: number; liqLtvBps: number; rateBps: number; minBorrowUsd6: Usd6; availableUsd6: Usd6; paused: boolean; recommended: boolean; setupFeeUsd6: Usd6; loanId?: string };
+export type LoanMarkets = { assetId: string; name: string; icon?: string; token: string; decimals: number; freeRaw: string; freeQty: string; priceUsd6: Usd6; lenders: LoanLender[] };
+export type LoanOpKind = "open" | "borrow" | "repay" | "add" | "withdraw" | "close";
+export type LoanOpBody = { kind: LoanOpKind; venue?: LoanVenue; assetId?: string; loanId?: string; colQty?: string; usd6?: Usd6; all?: boolean; maxFeeUsd6?: Usd6 };
+export type LoanOpStart = { opId: string; status?: "done"; loanId?: string; step: number; steps: number; feeUsd6?: Usd6; action?: SolAction };
+export type LoanOpSubmit = { status: "done"; loanId: string; explorerUrl: string; usdcDeltaUsd6: string } | { status: "next"; step: number; steps: number; explorerUrl: string; action: SolAction };
+
 /* ───────── Endpoints ───────── */
 
 export const api = {
@@ -166,7 +193,9 @@ export const api = {
     get<ExchangeQuotes>(`/quotes/exchanges?assetId=${encodeURIComponent(assetId)}&side=${side}&${side === "buy" ? "amountUsd6" : "amountRaw"}=${amount}${retry ? "&retry=1" : ""}`),
   buyArcSubmitted: (batchId: string, txHash: string) => send<{ status: BuyStatus }>("POST", `/buys/${batchId}/arc-submitted`, { txHash }),
   /** `best` after ROUTE_CHANGED: continue on the best route over every exchange. */
-  buySwap: (batchId: string, assetId: string, best = false) => send<{ action: SolAction; estQty: string; token: string; route?: string[] }>("POST", `/buys/${batchId}/swaps/${encodeURIComponent(assetId)}`, best ? { route: "best" } : {}),
+  buySwap: (batchId: string, assetId: string, best = false, feeMode?: FeeMode) => send<{ action: SolAction; estQty: string; token: string; route?: string[]; feeMode?: FeeMode; networkFeeUsd6?: Usd6; networkFeeLamports?: string; jupiterFeeBps?: number }>("POST", `/buys/${batchId}/swaps/${encodeURIComponent(assetId)}`, { ...(best ? { route: "best" } : {}), ...(feeMode ? { feeMode } : {}) }),
+  buyFeeOptions: (batchId: string) => get<FeeOptions>(`/buys/${batchId}/fee-options`),
+  relay: () => get<Relay>("/relay"),
   buySwapSubmit: (batchId: string, assetId: string, signedTx: string) => send<{ status: "bought"; venueTx: string; explorerUrl: string; qty: string; spentUsd6: Usd6 }>("POST", `/buys/${batchId}/swaps/${encodeURIComponent(assetId)}/submit`, { signedTx }),
   buyRetry: (batchId: string) => send<{ status: BuyStatus }>("POST", `/buys/${batchId}/retry`, {}),
   arcTx: (hash: string) => get<{ status: "pending" | "success" | "reverted"; explorerUrl: string }>(`/chain/arc/tx/${hash}`),
@@ -212,4 +241,9 @@ export const api = {
     send<{ action: SignableAction }>("POST", `/purchases/${id}/confirm`, amounts ? { amounts } : {}, true),
   confirmSubmitted: (id: string, txHash?: string) => send<Purchase>("POST", `/purchases/${id}/confirm/submitted`, txHash ? { txHash } : {}),
   exportData: () => get<unknown>("/me/export"),
+  loans: () => get<Loans>("/loans"),
+  loanMarkets: (assetId: string) => get<LoanMarkets>(`/loans/markets?assetId=${encodeURIComponent(assetId)}`),
+  loan: (loanId: string) => get<LoanDetail>(`/loans/${encodeURIComponent(loanId)}`),
+  loanOp: (b: LoanOpBody) => send<LoanOpStart>("POST", "/loans/ops", b, true),
+  loanOpSubmit: (opId: string, signedTx: string) => send<LoanOpSubmit>("POST", `/loans/ops/${opId}/submit`, { signedTx }),
 };

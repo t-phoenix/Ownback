@@ -34,13 +34,17 @@ const errors: Record<string, string> = {
 export function pipelineCopy(raw?: string | null): string {
   if (!raw) return "";
   const s = raw.trim();
-  if (/^INSUFFICIENT_FREE/i.test(s)) return "Not enough USDC on Solana for this amount. Add funds or buy a smaller amount.";
   if (/^ROUTE_CHANGED/i.test(s)) return "The exchange you picked can't fill this any more. Tap Retry on that row to buy at the best price.";
   if (/^UPSTREAM:no_route|^UPSTREAM:swap_build/i.test(s)) return "The swap route didn't build. Tap Retry.";
   if (/tx_too_large|overruns Uint8Array/i.test(s)) return "Solana delivery hit a size limit. Tap Retry.";
   if (/^TX_REVERTED|^CHALLENGE_FAILED/i.test(s)) return "Nothing was moved. Tap Retry.";
   if (/^BAD_SIGNATURE/i.test(s)) return "That approval didn't go through. Tap Retry.";
   if (/^TX_NOT_FOUND/i.test(s)) return "Still confirming. Tap Retry in a moment.";
+  if (/^KEEPER_DISABLED:relay_low/i.test(s)) return "Ownback's gas wallet is low on SOL. Pay gas with your SOL or Jupiter gasless, then tap Retry.";
+  if (/^INSUFFICIENT_FREE:not_enough_sol/i.test(s)) return "Not enough SOL for gas. Add SOL or pick another way to pay gas, then tap Retry.";
+  if (/^INSUFFICIENT_FREE:network_fee/i.test(s)) return "Not enough USDC left to cover the gas. Pay gas with SOL, then tap Retry.";
+  if (/^VALIDATION:gasless_unavailable/i.test(s)) return "Jupiter gasless isn't available for this buy. Pick another way to pay gas, then tap Retry.";
+  if (/^INSUFFICIENT_FREE/i.test(s)) return "Not enough USDC on Solana for this amount. Add funds or buy a smaller amount.";
   if (/^KEEPER_DISABLED/i.test(s)) return "Buys are paused while we check something. Your money is safe.";
   if (/^UPSTREAM/i.test(s)) return "A network step failed. Your money is safe — tap Retry.";
   if (/superseded/i.test(s)) return "This buy was replaced by a later one.";
@@ -69,6 +73,8 @@ export const activityTitle: Record<string, string> = {
   fees_high: "Fees are high right now", approval_expired: "Buy approval expired", gmail_revoked: "Gmail disconnected",
   rules_changed: "Your rules changed", buy_reminder: "Jars ready", deposit_added: "Funds added", withdraw_sent: "Withdrawal sent",
   gmail_found: "New invoices in Gmail", buy_returned: "Back in its jar", buy_paused: "Buy paused", buy_partial: "Partly bought",
+  loan_opened: "Loan opened", loan_borrowed: "Borrowed more", loan_repaid: "Loan repaid", loan_collateral_added: "Collateral added",
+  loan_collateral_withdrawn: "Collateral taken back", loan_closed: "Loan closed",
 };
 
 export const readErrorCopy = "We couldn't find a total or a product name. Nothing was saved.";

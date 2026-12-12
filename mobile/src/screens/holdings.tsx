@@ -15,6 +15,7 @@ import { useApp } from '../nav';
 import { useTheme } from '../theme';
 import { Btn, Card, Chip, Empty, ErrorState, Field, FlowHead, HStack, LinkText, Money, Monogram, Note, PageHead, PriceTag, Row, Screen, Section, Sheet, Skeleton, SkeletonList, StepIcon, T, haptic } from '../ui';
 import { Logo } from './home';
+import { BorrowCard, LoansSection } from './loans';
 
 const sectionTitle: Record<string, string> = { stocksCommodities: 'What you own', stablecoins: 'Your dollars', makers: 'Makers', behind: 'Behind the product', commodities: 'Materials', index: 'Index', crypto: 'Crypto' };
 
@@ -24,9 +25,10 @@ function HoldingRow({ h, onSolUsdc }: { h: RowT; onSolUsdc: (h: RowT) => void })
   const name = isUsd ? h.name : assetName(h.assetId, h.name);
   return <Row
     lead={<Monogram name={isUsd ? undefined : name} icon={h.icon} tone={isUsd ? 'green' : toneFor(h.assetId)}>{isUsd ? <T v="h">$</T> : undefined}</Monogram>}
-    title={name} sub={h.qty && h.token ? `${h.qty} ${h.token}${h.issuer ? ` · ${h.issuer}` : ''}` : h.subtitle}
+    title={name} sub={h.qty && h.token ? `${h.qty} ${h.token}${h.lockedQty ? ` · ${h.lockedQty} locked in a loan` : h.issuer ? ` · ${h.issuer}` : ''}` : h.subtitle}
     end={fmtUsd6(h.valueUsd6)} endSub={<PriceTag token={h.token} usd6={h.price?.usd6PerUnit} />}
-    onPress={() => (h.assetId === 'usdc-sol' ? onSolUsdc(h) : navigate(isUsd ? '/funds' : `/holdings/${encodeURIComponent(h.assetId)}`))} chevron />;
+    // D50: SOL (for paying gas yourself) has no stock page; Settings shows the Solana address to add more.
+    onPress={() => (h.assetId === 'usdc-sol' ? onSolUsdc(h) : navigate(isUsd ? '/funds' : h.assetId === 'sol' ? '/settings' : `/holdings/${encodeURIComponent(h.assetId)}`))} chevron />;
 }
 
 export function Holdings() {
@@ -49,12 +51,14 @@ export function Holdings() {
         <View style={{ flex: Number(owned) || 0, backgroundColor: c.accent }} /><View style={{ flex: Number(total - owned) || 1, backgroundColor: c.primary }} />
       </View>
       {b?.stale && <T v="small">Prices may be out of date.</T>}
+      {BigInt(b?.loansOwedUsd6 ?? '0') > 0n && <T v="small">Owed on loans {fmtUsd6(b?.loansOwedUsd6)} · your total is after it</T>}
       <Row title={`In jars ${fmtUsd6(b?.usdc.inJarsUsd6)}`} sub="Saved for your next buys" onPress={() => navigate('/jars')} chevron style={{ paddingHorizontal: 0, borderBottomWidth: 0 }} />
     </Card>}
     {h.data && !sections.some(s => s.rows.length) && <Empty title="You don't own anything yet" body="Add a purchase to fill a jar, or buy directly. Shares land in your own wallet and show up here.">
       {MARKETS && <Btn label="Browse Markets" onPress={() => navigate('/markets')} />}
       <Btn kind={MARKETS ? 'secondary' : 'primary'} label="Go to Jars" onPress={() => navigate('/jars')} />
     </Empty>}
+    <LoansSection />
     {sections.filter(s => s.rows.length).map(s => <Section key={s.key} title={sectionTitle[s.key] ?? s.key} right={<T v="small">{fmtUsd6(s.totalUsd6)}</T>}>
       <Card pad={false}>{s.rows.map(r => <HoldingRow key={r.assetId} h={r} onSolUsdc={setMove} />)}</Card>
     </Section>)}
@@ -88,7 +92,9 @@ export function Holding({ id }: { id: string }) {
     { key: 'arkiv', label: proof.arkiv ? `${token || name} verified on Arkiv` : 'Token record on Arkiv', sub: proof.arkiv ? `Entity ${short(proof.arkiv.key)}` : 'Not found right now', href: proof.arkiv?.url, linkLabel: 'Arkiv', done: !!proof.arkiv },
   ];
   const shareText = `I bought something I love. Now I own a piece of ${name}.`;
-  const canSell = !!d.data?.qty && BigInt(d.data.valueUsd6 || '0') > 0n;
+  const free = d.data?.freeQty ?? d.data?.qty;
+  const hasFree = !!free && !/^0*\.?0*$/.test(free);
+  const canSell = hasFree && BigInt(d.data?.valueUsd6 || '0') > 0n;
   return <Screen>
     <FlowHead title={name} kicker={d.data?.token} back="/holdings" />
     <ErrorState error={d.error} onRetry={d.reload} />
@@ -98,16 +104,17 @@ export function Holding({ id }: { id: string }) {
         <View style={{ flex: 1, gap: 2 }}>
           <T v="micro">{name}{d.data?.token ? ` · ${d.data.token}` : ''}</T>
           <Money cents={centsOf(d.data?.valueUsd6)} size={30} />
-          <T v="small">{d.data?.qty ? `${d.data.qty} ${d.data.token ?? ''} in your wallet` : 'Nothing bought yet'}</T>
+          <T v="small">{!d.data?.qty ? 'Nothing bought yet' : d.data.lockedQty ? `${free} ${d.data.token ?? ''} in your wallet · ${d.data.lockedQty} in a loan` : `${d.data.qty} ${d.data.token ?? ''} in your wallet`}</T>
         </View>
       </HStack>
       <HStack><PriceTag token={d.data?.token} usd6={d.data?.price?.usd6PerUnit} />{d.data && BigInt(d.data.avgPriceUsd6 || '0') > 0n && <T v="small">You paid {fmtUsd6(d.data.avgPriceUsd6)} avg</T>}</HStack>
     </Card>}
     {d.data?.token && <HStack>
       {canSell && <Btn kind="secondary" label="Sell" style={{ flex: 1 }} onPress={() => navigate(MARKETS ? `/markets/${encodeURIComponent(id)}?trade=sell` : `/sell/review/${encodeURIComponent(id)}`)} />}
-      {!!d.data.qty && <Btn kind="secondary" label="Send" style={{ flex: 1 }} onPress={() => navigate(`/send?asset=${encodeURIComponent(id)}`)} />}
+      {hasFree && <Btn kind="secondary" label="Send" style={{ flex: 1 }} onPress={() => navigate(`/send?asset=${encodeURIComponent(id)}`)} />}
       <Btn label={`Buy more ${d.data.token}`} style={{ flex: 2 }} onPress={() => navigate(MARKETS ? `/markets/${encodeURIComponent(id)}?trade=buy` : `/buy/review?asset=${encodeURIComponent(id)}`)} />
     </HStack>}
+    {d.data?.token && d.data.qty && <BorrowCard assetId={id} token={d.data.token} />}
 
     {d.data && BigInt(d.data.spentThisYearUsd6 || '0') > 0n && <Card>
       <T v="body">You spent <Text style={{ fontWeight: '700' }}>{fmtUsd6(d.data.spentThisYearUsd6)}</Text> on {name} this year. You now own <Text style={{ fontWeight: '700', color: c.good }}>{fmtUsd6(d.data.valueUsd6)}</Text> of {name}.</T>

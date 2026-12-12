@@ -227,7 +227,9 @@ type PurchaseDetails = {
 | GET/POST | `/api/buys/review` | GET `?include=ready\|all&amounts={json}` or POST `{ include?, amounts?: { [assetId]: Usd6 } }` (whole cents, min $0.10; an amount for a verified asset without a jar is allowed) | `{ quoteId; expiresAt /* +30 s */; rows: { assetId; name; amountUsd6; jarAmountUsd6; suggestedUsd6; token?; mint?; decimals?; issuer?; chain; venue; price: Price; refPriceUsd6 /* Jupiter market price */; estQty; minQty /* least after slippage protection */; fees: Fees /* measured round-trip cost, docs/05 D42 */; selectable; reason?: 'fees_high' \| 'no_venue'; arkiv?; tokenAssetId? /* D46: the default token for this row */; recommended? /* cheapest buyable token */; options?: BuyOption[] /* D46: every token a company jar can buy, each quoted exactly at this amount */ }[]; totalUsd6; fees; funding: { solanaUsdc6; arcUsdc6; bridgeUsd6 }; network: { arcUsd6? /* approx. Arc gas when bridging */; solanaPaidBy: 'ownback' }; destination }` | `NO_READY_JARS`, `VALIDATION` |
 | POST | `/api/buys` | `{ quoteId; tokens?: { [jarId]: tokenAssetId }; exchanges?: { [jarId]: exchangeKey \| 'best' } }` + Idempotency-Key. D46: `tokens` picks another of the jar's buyable `options` than the default; anything else is `VALIDATION token_not_offered`. D47: `exchanges` holds that token's swap to one exchange the pool index can quote; anything else is `VALIDATION exchange_not_offered` | `{ batchId; batchIds; action?: SignableAction /* evm_calls on Arc with labels[], only when bridgeUsd6 > 0 */ }` | `QUOTE_EXPIRED`, `NOTHING_TO_BUY`, `NO_SOLANA_RECIPIENT`, `INSUFFICIENT_FREE`, `KEEPER_DISABLED` |
 | POST | `/api/buys/:batchId/arc-submitted` | `{ txHash }` | `{ status }` (server reads the receipt for `Withdrawn(user, bridge, 5)`) | `TX_NOT_FOUND`, `TX_REVERTED` |
-| POST | `/api/buys/:batchId/swaps/:assetId` | `{ route?: 'best' }` (D47: after `ROUTE_CHANGED`, continue on the best route) | `{ action: sol_tx /* relay-signed, user signs */; estQty; token; route: string[] /* exchanges used */ }` | `DEPOSIT_NOT_READY` (USDC not on Solana yet), `INSUFFICIENT_FREE`, `UPSTREAM`, `ROUTE_CHANGED` |
+| GET | `/api/buys/:batchId/fee-options` | — | D50: `{ usdc: FeeOpt & { relay: Relay; gasUsd6; rentUsd6; totalUsd6; charged: boolean }; sol: FeeOpt & { address; balanceLamports; needLamports; gasLamports; rentLamports; needUsd6 }; gasless: FeeOpt & { minUsd6?; rows: { assetId; ok; minUsd6?; feeBps?; feeUsd6?; reason? }[] }; solPriceUsd6 }` where `FeeOpt = { available: boolean; reason?: string }`, `Relay = { address; balanceLamports; minLamports; ok }`. Sums over the batch's unbought entries | `DEPOSIT_NOT_READY`, `UPSTREAM` |
+| GET | `/api/relay` | — (public) | D50: `Relay` (the relay's public address, SOL balance, the 0.005 SOL floor, `ok`) | `KEEPER_DISABLED` (relay not configured) |
+| POST | `/api/buys/:batchId/swaps/:assetId` | `{ route?: 'best'; feeMode?: 'usdc' \| 'sol' \| 'gasless' }` (D47: after `ROUTE_CHANGED`, continue on the best route. D50: who pays gas; omitted = relay pays, uncharged, for old app builds) | `{ action: sol_tx /* usdc: relay-signed; sol and gasless: user signs first */; estQty; token; route: string[] /* exchanges used */; feeMode; networkFeeUsd6? /* usdc */; networkFeeLamports? /* sol */; jupiterFeeBps? /* gasless */ }` | `DEPOSIT_NOT_READY` (USDC not on Solana yet), `INSUFFICIENT_FREE` (`where: 'sol_gas'` = not enough SOL), `KEEPER_DISABLED` (`relay_low`), `VALIDATION` (`gasless_unavailable` with `minUsd6?`), `UPSTREAM`, `ROUTE_CHANGED` |
 | POST | `/api/buys/:batchId/swaps/:assetId/submit` | `{ signedTx }` (base64) | `{ status: 'bought'; venueTx; explorerUrl; qty; spentUsd6 }` | `BAD_SIGNATURE` (message changed), `TX_REVERTED` |
 | POST | `/api/buys/:batchId/retry` | — | `{ status }` (kick CCTP delivery, or reopen paused swaps → `swap_ready`) | `VALIDATION` (`needs_new_buy` if Arc never signed; `already_done`), `DEPOSIT_NOT_READY` |
 | GET | `/api/chain/arc/tx/:hash` | — | `{ status: 'pending' \| 'success' \| 'reverted'; explorerUrl }` | — |
@@ -247,6 +249,23 @@ type BuyProgress = { batchId; status: BuyBatchStatus /* docs/04 §5 */; startedA
   entries: { assetId; name; token?; status: BuyEntryStatus; amountUsd6; spentUsd6?; fillPriceUsd6?; qty?; error?; venueTx?; explorerUrl? }[];
   boughtUsd6; destination: string };
 ```
+
+### Loans (D49)
+
+Off unless `LOANS_ENABLED` (then `GET /api/loans` answers `{ enabled: false }`; the PWA hides every entry point). Amounts are Usd6 strings; LTVs and rates are basis points.
+
+| Method | Path | Body | Response | Errors |
+|---|---|---|---|---|
+| GET | `/api/loans` | — | `{ enabled; loans: Loan[]; owedUsd6 }`, worst health first | — |
+| GET | `/api/loans/markets?assetId` | — | `{ assetId; name; token; decimals; freeRaw; freeQty; priceUsd6; lenders: { venue; label; maxLtvBps; liqLtvBps; rateBps; minBorrowUsd6; availableUsd6; paused; recommended; setupFeeUsd6; loanId? }[] }` | `FEATURE_OFF` |
+| GET | `/api/loans/:loanId` | — | `Loan & { usdcFreeUsd6 \| null; history: { id; kind; at; token?; qty?; debtUsd6; feeUsd6; explorerUrl? }[] }`, or `{ loanId; closed: true; history }` | `NOT_FOUND` |
+| POST | `/api/loans/ops` | `{ kind: open\|borrow\|repay\|add\|withdraw\|close; venue?; assetId?; loanId?; colQty?; usd6?; all?; maxFeeUsd6? }` | `{ opId; step; steps; feeUsd6; action: sol_tx }` (MOCK_CHAIN: `{ opId; status: 'done'; loanId }`) | `OVER_BORROW_LIMIT`, `LENDING_PAUSED`, `INSUFFICIENT_FREE`, `PRICE_MOVED setup_fee_rose`, `VALIDATION below_min_borrow\|whole_cents\|busy\|more_than_owed\|one_stock_per_jupiter_loan`, `NOT_FOUND nothing_held`, `KEEPER_DISABLED relay_low`, `UPSTREAM loan_sim_failed` |
+| POST | `/api/loans/ops/:opId/submit` | `{ signedTx }` | `{ status: 'done'; loanId; explorerUrl; usdcDeltaUsd6 }` or `{ status: 'next'; step; steps; explorerUrl; action: sol_tx }` (sign that too) | `BAD_SIGNATURE`, `TX_REVERTED`, `TX_NOT_FOUND` |
+| GET | `/api/loans/ops/:opId` | — | `{ opId; status; kind; loanId?; debtUsd6; feeUsd6; explorerUrl?; error? }` | `NOT_FOUND` |
+
+`Loan` = `{ loanId; venue: jupiter|kamino; venueLabel; account?; explorerUrl?; collateral: { assetId; name; icon?; token; qty; raw; decimals; valueUsd6; priceUsd6; withdrawableRaw }[]; collateralUsd6; owedUsd6; principalUsd6; interestUsd6; rateBps; ltvBps; maxLtvBps; liqLtvBps; health: safe|watch|at_risk; dropToLiqBps; borrowRoomUsd6; liqPriceUsd6? /* one stock */; openedAt? }`.
+
+Holdings (D49): rows add `lockedQty` when part is in a loan; `GET /api/holdings/:assetId` adds `freeQty` (sell/send use this) and `lockedQty`; `balance.totalUsd6` is net of loans and `balance.loansOwedUsd6` appears when something is owed. `GET /api/wallet/assets` lists only free tokens. `POST /api/wallet/close` and `DELETE /api/account` answer `VALIDATION open_loans` while a loan is open.
 
 ### Receipts and activity
 
@@ -354,6 +373,8 @@ Sells (D31, extended): `GET /api/sells/review` also takes `usd6=` (sized from wh
 | `QUOTE_EXPIRED` | 409 | yes | Re-fetch the review |
 | `PRICE_MOVED` | 409 | no | BuyStates 3 (a new price needs a new signature) |
 | `ROUTE_CHANGED` | 409 | no | D47: the exchange the user picked can't fill it (`no_route`) or is now over 5% worse than the best route (`too_costly`). Ask; continue with `{ route: 'best' }` (buys) or `exchange: 'best'` (sells) |
+| `OVER_BORROW_LIMIT` | 409 | no | D49: the borrow (or withdraw) would take the loan over the lender's max LTV (less 0.5 points), or past what the lender has to lend. `details.maxUsd6` is the most allowed now |
+| `LENDING_PAUSED` | 503 | yes | D49: the lender has paused this market (xStock oracle suspended around market open/close or a corporate action). Repay still works |
 | `FEES_TOO_HIGH` | 409 | no | Fees over the user's cap (details `{ feesUsd6, pctBps, capBps }`) |
 | `BAD_SIGNATURE` | 400 | no | BuyApproval signature invalid |
 | `APPROVAL_EXPIRED` | 409 | no | Deadline passed; review again |

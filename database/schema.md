@@ -146,6 +146,9 @@ No input or output stored.
 | venue_tx | text NULL | |
 | attempts | int default 0 | |
 | arkiv_key | text NULL | Proof entity |
+| fee_mode | text NULL | D50: `usdc` / `sol` / `gasless`; NULL = relay paid, uncharged (old app builds) |
+| network_fee_usd6 | bigint NULL | D50 `usdc`: gas + new account rent charged in USDC; taken off `spent_usd6` |
+| ultra_request_id | text NULL | D50 `gasless`: Jupiter Ultra `requestId` for `/execute` |
 
 UNIQUE `(batch_id, user_id, asset_id)`. Index `(user_id, asset_id)` for Holding.
 
@@ -181,6 +184,9 @@ Index `(user_id, created_at desc)`.
 | price_ticks | (asset_id, at) PK, usd6 bigint. Markets hot set every 5 min, kept 8 days (D37) |
 | candle_cache | (mint, range) PK, source, payload jsonb, fetched_at. Display only |
 | market_pools | mint PK, pool_address, dex, liquidity_usd6, volume24h_usd6, checked_at (GeckoTerminal top pool, daily) |
+
+| loans | id uuid PK, user_id FK cascade, venue (`jupiter` \| `kamino`), venue_ref (Jupiter `vaultId:positionId`, Kamino `xstocks`), created_at, closed_at; UNIQUE (user_id, venue, venue_ref). D49 |
+| loan_ops | id uuid PK, user_id FK cascade, loan_id FK, venue, kind (`open` \| `borrow` \| `repay` \| `add` \| `withdraw` \| `close`), asset_id, col_raw text (signed raw), debt_usd6 bigint (signed), fee_usd6, steps jsonb, step int, status (`signing` \| `sent` \| `done` \| `failed`), msg_hash, tx_sig, error, created_at, finished_at. Book only: live amounts come from the lender (D49) |
 
 Migration `0007_markets.sql` also allows `buy_batches.trigger = 'market'` (D35) and adds `sells.source` (`holding` \| `market`) and `sells.cost_basis_usd6`.
 

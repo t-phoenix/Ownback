@@ -87,6 +87,18 @@ Arc facts from docs.arc.io:
 | Base relay (also the BNB route) | — | Before deploy |
 | Arkiv writer (registry) / keeper writer (proofs) | — / — | Accounts checklist |
 
+## Lending (D49)
+
+Read on-chain and from each lender's own API on 9 Dec 2026 (`backend/scripts/loan-sim.ts` simulates every step against these).
+
+| Name | Value | ✓ |
+|---|---|---|
+| Jupiter Lend vaults program | `jupr81YtYssSyPt8jbnGuiWon5f6x9TcDEFxYe3Bdzi` | ✓ program of every `operate-instructions` ix + mainnet simulation |
+| Jupiter Lend xStock → USDC vaults | 77 TSLAx `5f561RUPHDqRh98W62FdaYjHCqEvwzV7ePHXszdfQC5Z` · 78 SPYx `9ewVy9vTQ1R5Kgp5VDaygXU59z1k6H3AZhoaNyeKMYEr` · 79 QQQx `Fsn7PpTfBbdKi9MCjNWzq49uzJ2jSPsKRquMhHALjW6o` · 80 NVDAx `Dnrc3CxMiDbcLPNaDVFZKf8SapkbQE6Az2obcKfWwBke` | ✓ `GET /lend/v1/borrow/vaults` (supply mint = our verified mint, borrow = USDC) |
+| Kamino Lend program | `KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD` | ✓ owner of the market account |
+| Kamino xStocks market | `5wJeMrUYECGq41fxRESKALVcHnNX26TAWy4W98yULsua` | ✓ `GET /v2/kamino-market/…` name "xStocks Market" + on-chain owner = Kamino program |
+| Kamino reserve layout | `config.loanToValuePct` at byte 4872, `liquidationThresholdPct` at 4873 (8624-byte reserve) | ✓ the only offset matching the API's max LTV on all 13 reserves; checked again on every read, a reserve that disagrees is dropped |
+
 ## Assets (`packages/shared/assets.ts`, the second source for the A1 two-source rule)
 
 Mints come **only** from the issuer's official list, then are checked on-chain (decimals, mint authority = issuer) and imported to Arkiv. Each needs all three sources before ✓.

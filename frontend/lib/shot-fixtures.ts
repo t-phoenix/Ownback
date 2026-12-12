@@ -4,10 +4,12 @@
  */
 import type {
   SellSize,
-  Balance, BuyProgress, BuyReview, Candles, ChartRange, GmailState, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
+  Balance, Loan, LoanDetail, LoanMarkets, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailState, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
 } from "./api";
 
 const u = (dollars: number) => String(Math.round(dollars * 1_000_000));
+
+const NVDA_ICON = "https://xstocks-metadata.backed.fi/logos/tokens/NVDAx.png";
 
 export const SHOT_IDS = {
   purchase: "croma-iphone",
@@ -20,6 +22,7 @@ export const balance: Balance = {
   stale: false,
   pricesAt: "2026-11-07T03:30:00.000Z",
   usdc: { freeUsd6: u(131.5), inJarsUsd6: u(43.6), arrivingUsd6: u(0) },
+  loansOwedUsd6: u(40.12),
 };
 
 export const me: Me = {
@@ -152,8 +155,8 @@ export const holdings: Holdings = {
   balance,
   sections: [
     {
-      key: "makers", totalUsd6: u(42.5),
-      rows: [{ assetId: "co:apple", name: "Apple", icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png", subtitle: "AAPLx · Solana", qty: "0.18", token: "AAPLx", chain: "solana", valueUsd6: u(42.5), price: { usd6PerUnit: u(236.41), at: "2026-11-09T10:00:00Z", source: "jupiter" } }],
+      key: "makers", totalUsd6: u(133.7),
+      rows: [{ assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, subtitle: "NVDAx · Solana", qty: "0.5", token: "NVDAx", chain: "solana", valueUsd6: u(91.2), lockedQty: "0.5", price: { usd6PerUnit: u(182.4), at: "2026-11-09T10:00:00Z", source: "jupiter" } }, { assetId: "co:apple", name: "Apple", icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png", subtitle: "AAPLx · Solana", qty: "0.18", token: "AAPLx", chain: "solana", valueUsd6: u(42.5), price: { usd6PerUnit: u(236.41), at: "2026-11-09T10:00:00Z", source: "jupiter" } }],
     },
     {
       key: "behind", totalUsd6: u(11.5),
@@ -188,7 +191,7 @@ export const rules: Rules = {
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "loan", "loan-wide"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {
@@ -271,4 +274,27 @@ export const sellReview = (size: SellSize = { pct: 50 }): SellReview => {
   return { assetId: "co:apple", name: "Apple", icon: logo("AAPLx"), token: "AAPLx", mint: marketDetail.mint, decimals: 8, heldQty: "0.2638", qty, amountRaw: "0",
     estUsdcUsd6: u(out), minUsdcUsd6: u(out * 0.99), priceUsd6: u(231.4), execPriceUsd6: u(231.4 * 0.9978), fees: { totalUsd6: u(out * 0.00011), pctBps: 1 }, destination: "", costBasisUsd6: u(Number(qty) * 219.8), pnlUsd6: u(out - Number(qty) * 219.8),
     request: { qty: size.qty ?? null, usd6: size.usd6 ?? null, pct: size.pct ? String(size.pct) : null }, network: { solanaPaidBy: "ownback" } };
+};
+
+/* D49 loans demo: 0.5 NVDAx locked on Jupiter Lend, $40.12 owed. */
+export const loan: Loan = {
+  loanId: "loan-nvda", venue: "jupiter", venueLabel: "Jupiter Lend", account: "Dnrc3CxMiDbcLPNaDVFZKf8SapkbQE6Az2obcKfWwBke", explorerUrl: "https://solscan.io",
+  collateral: [{ assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, token: "NVDAx", qty: "0.5", raw: "50000000", decimals: 8, valueUsd6: u(91.2), priceUsd6: u(182.4), withdrawableRaw: "18580000" }],
+  collateralUsd6: u(91.2), owedUsd6: u(40.12), principalUsd6: u(40), interestUsd6: u(0.12), rateBps: 445,
+  ltvBps: 4400, maxLtvBps: 7000, liqLtvBps: 8000, health: "safe", dropToLiqBps: 4500, borrowRoomUsd6: u(23.36), liqPriceUsd6: u(100.3), openedAt: "2026-11-20T10:00:00Z",
+};
+export const loans: Loans = { enabled: true, loans: [loan], owedUsd6: u(40.12) };
+export const loanDetail: LoanDetail = {
+  ...loan, usdcFreeUsd6: u(52.4),
+  history: [
+    { id: "op2", kind: "repay", at: "2026-12-02T09:00:00Z", debtUsd6: u(-10), feeUsd6: "0", explorerUrl: "https://solscan.io" },
+    { id: "op1", kind: "open", at: "2026-11-20T10:00:00Z", token: "NVDAx", qty: "0.5", debtUsd6: u(50), feeUsd6: u(3.12), explorerUrl: "https://solscan.io" },
+  ],
+};
+export const loanMarkets: LoanMarkets = {
+  assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, token: "NVDAx", decimals: 8, freeRaw: "30000000", freeQty: "0.3", priceUsd6: u(182.4),
+  lenders: [
+    { venue: "jupiter", label: "Jupiter Lend", maxLtvBps: 7000, liqLtvBps: 8000, rateBps: 445, minBorrowUsd6: u(1.03), availableUsd6: u(412_000), paused: false, recommended: true, setupFeeUsd6: u(3.12) },
+    { venue: "kamino", label: "Kamino Lend", maxLtvBps: 5500, liqLtvBps: 6500, rateBps: 612, minBorrowUsd6: u(1), availableUsd6: u(96_000), paused: false, recommended: false, setupFeeUsd6: u(4.41) },
+  ],
 };

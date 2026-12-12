@@ -1245,3 +1245,43 @@ svg.spin { animation: spin .8s linear infinite; }
 .tok-opt-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .tok-rec { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
 .exch-spin { display: inline-flex; width: 16px; height: 16px; flex: none; } /* reserved so the status text never shifts */
+
+/* D49 loans */
+.neg { color: var(--bad); }
+.state-chip.health-safe { background: var(--soft); color: var(--on-soft); }
+.state-chip.health-watch { background: var(--warn-soft); color: var(--warn); }
+.state-chip.health-at_risk { background: var(--bad-soft); color: var(--bad); }
+.row-title .state-chip { margin-left: 6px; vertical-align: 1px; font-size: 11px; padding: 2px 7px; }
+.ltv { margin: 14px 0 4px; }
+.ltv-bar { position: relative; height: 10px; border-radius: 99px; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--line); }
+.ltv-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--good); transition: width var(--t), background var(--t); }
+.ltv-bar.health-watch i { background: var(--accent); }
+.ltv-bar.health-at_risk i { background: var(--bad); }
+.ltv-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); opacity: .55; }
+.ltv-tick.liq { background: var(--bad); opacity: 1; }
+.ltv-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.band-line { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.band-line > .state-chip { margin-right: 6px; }
+.band-line b { color: var(--ink); }
+.mono-stack { display: inline-flex; flex: none; }
+.mono-stack > * + * { margin-left: -12px; box-shadow: 0 0 0 2px var(--surface); }
+.borrow-card { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 14px 16px; text-align: left; }
+.borrow-card .row-title { white-space: normal; }
+.borrow-icon { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--usdc-soft); color: var(--usdc); }
+.lender-pick .row.on { background: var(--paper-2); }
+.lender-pick .row-title { white-space: normal; }
+.radio { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2px solid var(--line-strong); }
+.radio.on { border: 6px solid var(--primary); }
+.risk-ack { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: var(--r-md); background: var(--bad-soft); font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.borrow-done { width: 84px; height: 84px; margin: 8px auto 14px; display: grid; place-items: center; border-radius: 50%; background: var(--usdc-soft); color: var(--usdc); }
+.loan-hero { padding: 18px; }
+.loan-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.loan-actions { margin-top: 12px; }
+.loan-actions .button.quiet { font-size: 13.5px; }
+.lock-tag { white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); font-size: 11.5px; font-weight: 700; vertical-align: 1px; }
+.risk-banner { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; text-align: left; background: var(--bad-soft); color: var(--bad); font-weight: 600; }
+.risk-banner span { flex: 1; }
+.loans-peek { margin-top: 16px; padding: 18px; }
+.loans-peek .holding-num { margin: 4px 0 2px; }
+.loans-peek .button { margin-top: 12px; }
+.loans-peek.hint .borrow-icon { margin-bottom: 10px; }

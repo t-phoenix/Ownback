@@ -7,13 +7,13 @@ import type { Tone } from '../../frontend/lib/assets';
 const light = {
   ink: '#0E2A1F', ink2: '#29443A', muted: '#56665D', primary: '#0F7B4F', primaryText: '#0F7B4F', onPrimary: '#FFFFFF',
   accent: '#E9B949', accentSoft: '#FBF2D6', accentInk: '#7A5300', paper: '#F6F8F5', paper2: '#EDF2EE', surface: '#FFFFFF',
-  soft: '#DDF0E5', onSoft: '#0A5A39', line: '#E1E8E3', lineStrong: '#C9D5CD', good: '#0F7B4F', warn: '#8A5F00', bad: '#B4342B',
+  soft: '#DDF0E5', onSoft: '#0A5A39', line: '#E1E8E3', lineStrong: '#C9D5CD', good: '#0F7B4F', warn: '#8A5F00', bad: '#B4342B', warnSoft: '#FBF0D5', badSoft: '#FBE7E4',
   vault: '#0F2A1E', onVault: '#F6F8F5', onVaultMuted: '#A7C2B4',
 };
 const dark: typeof light = {
   ink: '#F2F6F3', ink2: '#D3E0D8', muted: '#A3B8AC', primary: '#4CC38A', primaryText: '#6FD6A2', onPrimary: '#0B2219',
   accent: '#E9B949', accentSoft: '#3A3218', accentInk: '#F2D27A', paper: '#0B2219', paper2: '#0E281E', surface: '#13332A',
-  soft: '#1D4536', onSoft: '#A6E8C6', line: '#234A3B', lineStrong: '#2F5C4A', good: '#6FD6A2', warn: '#F2C55C', bad: '#FF8A7E',
+  soft: '#1D4536', onSoft: '#A6E8C6', line: '#234A3B', lineStrong: '#2F5C4A', good: '#6FD6A2', warn: '#F2C55C', bad: '#FF8A7E', warnSoft: '#3A3218', badSoft: '#3D1F1C',
   vault: '#071A12', onVault: '#F6F8F5', onVaultMuted: '#A7C2B4',
 };
 export type Colors = typeof light;

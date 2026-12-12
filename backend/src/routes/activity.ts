@@ -19,10 +19,27 @@ import { newId, shareId } from '../lib/ids.js';
 import { EXPLORER, isDepositChain } from '../shared/chains.js';
 import { portfolio, type Held } from '../lib/portfolio.js';
 import { qtyToRaw } from '../lib/qty.js';
+import { rawToQty } from '../lib/jupiter-price.js';
 import { readAssetFromArkiv } from '../lib/arkiv/read-asset.js';
 import { iconField, verifiedMint } from '../shared/assets.js';
 
 export const activityRoutes = new Hono();
+
+/** copy-and-errors.md § Activity titles (D49). `usd6` is signed: + borrowed, − repaid. */
+function loanTitle(kind: string, p: Record<string, unknown> | null): string {
+  const u = typeof p?.usd6 === 'string' && /^-?\d+$/.test(p.usd6) ? BigInt(p.usd6) : 0n;
+  const amt = formatUsd(String(u < 0n ? -u : u));
+  const asset = typeof p?.assetId === 'string' ? assetDisplayName(p.assetId) : 'your stock';
+  switch (kind) {
+    case 'loan_opened': return u > 0n ? `Borrowed ${amt} against ${asset}` : 'Loan opened';
+    case 'loan_borrowed': return `Borrowed ${amt} more`;
+    case 'loan_repaid': return `Repaid ${amt}`;
+    case 'loan_collateral_added': return `Added ${asset} to your loan`;
+    case 'loan_collateral_withdrawn': return `Took ${asset} back from your loan`;
+    case 'loan_closed': return 'Loan closed';
+    default: return kind;
+  }
+}
 
 activityRoutes.get('/activity', async (c) => {
   try {
@@ -47,9 +64,10 @@ activityRoutes.get('/activity', async (c) => {
         title: r.kind === 'deposit_added' && amt ? `${amt} added`
           : r.kind === 'buy_done' && amt ? `Bought ${amt} of ${assetDisplayName(String(r.payload.assetId))}`
           : r.kind === 'sell_done' && amt ? `Sold ${assetDisplayName(String(r.payload.assetId))} for ${amt}`
+          : r.kind.startsWith('loan_') ? loanTitle(r.kind, r.payload)
           : r.kind,
         body: r.kind === 'deposit_added' && chainName ? `From ${chainName}`
-          : (r.kind === 'buy_done' || r.kind === 'sell_done') && typeof r.payload?.tx === 'string' ? EXPLORER.solTx(r.payload.tx) : '',
+          : (r.kind === 'buy_done' || r.kind === 'sell_done' || r.kind.startsWith('loan_')) && typeof r.payload?.tx === 'string' ? EXPLORER.solTx(r.payload.tx) : '',
         link: r.link ?? '/',
         at: r.created_at.toISOString(),
       };
@@ -204,8 +222,10 @@ activityRoutes.delete('/receipts', async (c) => {
 
 export function balanceJson(p: Awaited<ReturnType<typeof portfolio>>, inJars: bigint) {
   return {
-    totalUsd6: toUsd6(p.dollars + p.owned),
-    byType: { stocksCommodities: toUsd6(p.owned), stablecoins: toUsd6(p.dollars), crypto: '0' },
+    // D49: net worth — loans owed come off the total (the locked stock is still counted as owned).
+    totalUsd6: toUsd6(p.dollars + p.owned + p.sol.valueUsd6 - p.owedUsd6 > 0n ? p.dollars + p.owned + p.sol.valueUsd6 - p.owedUsd6 : 0n),
+    ...(p.owedUsd6 > 0n ? { loansOwedUsd6: toUsd6(p.owedUsd6) } : {}),
+    byType: { stocksCommodities: toUsd6(p.owned), stablecoins: toUsd6(p.dollars), crypto: toUsd6(p.sol.valueUsd6) },
     byChain: { arc: toUsd6(p.arcUsdc), solana: toUsd6(p.solUsdc), base: '0', ethereum: '0', arbitrum: '0', bnb: '0' },
     pricesAt: new Date().toISOString(),
     stale: p.stale,
@@ -217,7 +237,8 @@ export function balanceJson(p: Awaited<ReturnType<typeof portfolio>>, inJars: bi
 const issuerField = (assetId: string) => { const i = verifiedMint(assetId, 'solana')?.issuer; return i ? { issuer: i } : {}; };
 
 export function heldRow(h: Held) {
-  return { assetId: h.assetId, name: h.name, ...iconField(h.assetId), subtitle: `${h.qty} ${h.token} · Solana`, qty: h.qty, token: h.token, chain: 'solana', ...issuerField(h.assetId), valueUsd6: toUsd6(h.valueUsd6), ...(h.priceUsd6 > 0n ? { price: { usd6PerUnit: toUsd6(h.priceUsd6), at: new Date().toISOString(), source: 'jupiter' as const } } : {}) };
+  const lockedQty = h.lockedRaw > 0n ? rawToQty(h.lockedRaw, h.decimals) : null;
+  return { assetId: h.assetId, name: h.name, ...iconField(h.assetId), subtitle: `${h.qty} ${h.token} · ${lockedQty ? `${lockedQty} in a loan` : 'Solana'}`, qty: h.qty, ...(lockedQty ? { lockedQty } : {}), token: h.token, chain: 'solana', ...issuerField(h.assetId), valueUsd6: toUsd6(h.valueUsd6), ...(h.priceUsd6 > 0n ? { price: { usd6PerUnit: toUsd6(h.priceUsd6), at: new Date().toISOString(), source: 'jupiter' as const } } : {}) };
 }
 
 export async function jarsTotal(userId: string): Promise<bigint> {
@@ -241,6 +262,12 @@ activityRoutes.get('/holdings', async (c) => {
       sections: [
         ...(p.held.length ? [{ key: 'stocksCommodities' as const, totalUsd6: toUsd6(p.owned), rows: p.held.map(heldRow) }] : []),
         { key: 'stablecoins' as const, totalUsd6: toUsd6(p.dollars), rows: usdcRows },
+        // D50: SOL for paying gas yourself.
+        ...(p.sol.lamports > 0n ? [{ key: 'crypto' as const, totalUsd6: toUsd6(p.sol.valueUsd6), rows: [{
+          assetId: 'sol', name: 'SOL', subtitle: 'For Solana network fees', chain: 'solana', token: 'SOL',
+          qty: rawToQty(p.sol.lamports, 9), valueUsd6: toUsd6(p.sol.valueUsd6),
+          ...(p.sol.priceUsd6 > 0n ? { price: { usd6PerUnit: toUsd6(p.sol.priceUsd6), at: new Date().toISOString(), source: 'jupiter' as const } } : {}),
+        }] }] : []),
       ],
     });
   } catch (e) {
@@ -285,8 +312,8 @@ activityRoutes.get('/holdings/:assetId', async (c) => {
       assetId,
       name: assetDisplayName(assetId),
       ...iconField(assetId),
-      subtitle: h ? `${h.qty} ${h.token} in your wallet` : '',
-      ...(h ? { qty: h.qty } : {}),
+      subtitle: h ? (h.lockedRaw > 0n ? `${h.freeQty} ${h.token} in your wallet · ${rawToQty(h.lockedRaw, h.decimals)} in a loan` : `${h.qty} ${h.token} in your wallet`) : '',
+      ...(h ? { qty: h.qty, freeQty: h.freeQty, ...(h.lockedRaw > 0n ? { lockedQty: rawToQty(h.lockedRaw, h.decimals) } : {}) } : {}),
       ...(mint ? { token: mint.symbol, chain: 'solana' } : {}),
       valueUsd6: toUsd6(h?.valueUsd6 ?? 0n),
       spentThisYearUsd6: toUsd6(paidYear),

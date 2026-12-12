@@ -11,10 +11,17 @@ import { assetDisplayName } from './asset-name.js';
 import { mockChain } from './env.js';
 import { jupiterPricesUsd6, rawToQty, valueUsd6 } from './jupiter-price.js';
 import { solRpc } from './jupiter-swap.js';
+
+const WSOL = 'So11111111111111111111111111111111111111112';
 import { freeByChain } from './wallet-sync.js';
 import { qtyToRaw } from './qty.js';
+import { lockedByAsset, positionsOf } from './lend/loans.js';
 
-export type Held = { assetId: string; name: string; token: string; chain: 'solana'; mint: string; decimals: number; raw: bigint; qty: string; priceUsd6: bigint; valueUsd6: bigint };
+/**
+ * `raw` is what sits in the wallet (free to sell or send). `lockedRaw` is locked as loan collateral (D49);
+ * `qty` and `valueUsd6` count both, because the user still owns it.
+ */
+export type Held = { assetId: string; name: string; token: string; chain: 'solana'; mint: string; decimals: number; raw: bigint; lockedRaw: bigint; qty: string; freeQty: string; priceUsd6: bigint; valueUsd6: bigint };
 type User = { id: string; evmAddress?: string | null; solAddress?: string | null };
 
 /** Raw balances of every token account the owner has, keyed by mint (both token programs). */
@@ -68,28 +75,41 @@ export function portfolio(user: User, opts: { fresh?: boolean } = {}): Promise<P
 
 async function readPortfolio(user: User) {
   const live = !mockChain() && !!user.solAddress;
-  const [balances, arc] = await Promise.all([
+  const [balances, arc, loans, solLamports] = await Promise.all([
     live ? solBalances(user.solAddress!).catch(() => null) : bookBalances(user.id),
     freeByChain(user as Parameters<typeof freeByChain>[0]),
+    positionsOf(user).catch(() => null),
+    // D50: SOL the buyer holds to pay gas themselves (Holdings → Crypto).
+    live ? solRpc().getBalance(new PublicKey(user.solAddress!)).then(BigInt).catch(() => 0n) : Promise.resolve(0n),
   ]);
-  const stale = balances === null;
+  const stale = balances === null || loans === null;
   const bal = balances ?? new Map<string, bigint>();
+  const locked = lockedByAsset(loans ?? []);
   const owns = listBuyableAssets().flatMap((a) => {
     const m = a.mints.find((x) => x.chain === 'solana' && x.verified);
-    const raw = m ? bal.get(m.mint) ?? 0n : 0n;
-    return m && raw > 0n ? [{ a, m, raw }] : [];
+    if (!m) return [];
+    const inBook = bal.get(m.mint) ?? 0n;
+    const lock = locked.get(a.assetId) ?? 0n;
+    // Live: the wallet no longer holds locked stock. Mock: the book still counts it, so take it out of the free part.
+    const raw = live ? inBook : inBook > lock ? inBook - lock : 0n;
+    const lockedRaw = live ? lock : inBook < lock ? inBook : lock;
+    return raw + lockedRaw > 0n ? [{ a, m, raw, lockedRaw }] : [];
   });
-  const prices = await jupiterPricesUsd6(owns.map((o) => o.m.mint), { display: true });
+  const prices = await jupiterPricesUsd6([...owns.map((o) => o.m.mint), ...(solLamports > 0n ? [WSOL] : [])], { display: true });
+  const solPriceUsd6 = prices.get(WSOL) ?? 0n;
+  const sol = { lamports: solLamports, priceUsd6: solPriceUsd6, valueUsd6: valueUsd6(solLamports, 9, solPriceUsd6) };
   const held: Held[] = [];
-  for (const { a, m, raw } of owns) {
+  for (const { a, m, raw, lockedRaw } of owns) {
     const price = prices.get(m.mint) ?? 0n;
     held.push({
       assetId: a.assetId, name: assetDisplayName(a.assetId), token: m.symbol, chain: 'solana', mint: m.mint,
-      decimals: m.decimals, raw, qty: rawToQty(raw, m.decimals), priceUsd6: price, valueUsd6: valueUsd6(raw, m.decimals, price),
+      decimals: m.decimals, raw, lockedRaw, qty: rawToQty(raw + lockedRaw, m.decimals), freeQty: rawToQty(raw, m.decimals),
+      priceUsd6: price, valueUsd6: valueUsd6(raw + lockedRaw, m.decimals, price),
     });
   }
   held.sort((x, y) => (y.valueUsd6 > x.valueUsd6 ? 1 : -1));
   const solUsdc = live ? bal.get(USDC.solana.value) ?? 0n : 0n;
   const owned = held.reduce((s, h) => s + h.valueUsd6, 0n);
-  return { held, owned, arcUsdc: arc.total, solUsdc, dollars: arc.total + solUsdc, arriving: arc.arriving, byChain: arc.byChain, stale };
+  const owedUsd6 = (loans ?? []).reduce((t, l) => t + l.debtUsd6, 0n);
+  return { sol, held, owned, arcUsdc: arc.total, solUsdc, dollars: arc.total + solUsdc, arriving: arc.arriving, byChain: arc.byChain, stale, loans: loans ?? [], owedUsd6 };
 }

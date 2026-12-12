@@ -12,6 +12,7 @@ import { Btn, T, haptic } from './src/ui';
 import { AddPurchase, Confirm, ReadError, Reading, Saved, TypeIt } from './src/screens/add';
 import { BuyDone, BuyReview, Jars, SellDone, SellReview } from './src/screens/buy';
 import { Holding, Holdings } from './src/screens/holdings';
+import { Borrow, LoanPage } from './src/screens/loans';
 import { Activity, Home } from './src/screens/home';
 import { MarketAsset, Markets } from './src/screens/markets';
 import { Rules, SignIn } from './src/screens/onboarding';
@@ -55,6 +56,8 @@ function route(path: string, onboarded: boolean): ReactNode {
   if (seg[0] === 'buy' && seg[1]) return <BuyDone batchId={seg[1]} />;
   if (seg[0] === 'sell' && seg[1] === 'review' && seg[2]) return MARKETS ? <MarketAsset id={decodeURIComponent(seg[2])} trade="sell" /> : <SellReview assetId={decodeURIComponent(seg[2])} />;
   if (seg[0] === 'sell' && seg[1]) return <SellDone sellId={seg[1]} />;
+  if (route === '/borrow') return <Borrow assetId={q.get('asset') ?? ''} loanId={q.get('loan') ?? undefined} />;
+  if (seg[0] === 'loans' && seg[1]) return <LoanPage loanId={seg[1]} />;
   if (seg[0] === 'holdings' && seg[1]) return <Holding id={decodeURIComponent(seg[1])} />;
   if (route === '/holdings') return <Holdings />;
   if (route === '/add') return <AddPurchase />;

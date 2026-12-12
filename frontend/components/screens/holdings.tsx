@@ -2,7 +2,7 @@
 
 import { IssuerTag } from "../venue-tags";
 import { useState } from "react";
-import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Send as SendIcon, Share2 } from "lucide-react";
+import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Lock, Send as SendIcon, Share2 } from "lucide-react";
 import { useApp } from "../app-context";
 import { Logo } from "../logo";
 import { Creative, Money, Monogram, PriceTag, Sheet, Spinner, StepIcon, Tilt } from "../ui";
@@ -17,6 +17,7 @@ import { centsOf, fmtUsd6, pct } from "../../lib/money";
 import { FlowHead } from "./home";
 import { HeaderActions } from "../header-actions";
 import { marketsOn } from "../../lib/flags";
+import { BorrowCard, LoansSection } from "./loans";
 
 const sectionTitle: Record<string, string> = { stocksCommodities: "What you own", stablecoins: "Your dollars", makers: "Makers", behind: "Behind the product", commodities: "Materials", index: "Index", crypto: "Crypto" };
 
@@ -24,10 +25,11 @@ export function HoldingRow({ h, onSolUsdc }: { h: Row; onSolUsdc?: (h: Row) => v
   const { navigate } = useApp();
   const isUsd = h.assetId === "usdc" || h.assetId === "usdc-sol";
   const name = isUsd ? h.name : assetName(h.assetId, h.name);
-  const open = () => h.assetId === "usdc-sol" ? onSolUsdc?.(h) : navigate(isUsd ? "/funds" : `/holdings/${encodeURIComponent(h.assetId)}`);
+  // D50: SOL (for paying gas yourself) has no stock page; Settings shows the Solana address to add more.
+  const open = () => h.assetId === "usdc-sol" ? onSolUsdc?.(h) : navigate(isUsd ? "/funds" : h.assetId === "sol" ? "/settings" : `/holdings/${encodeURIComponent(h.assetId)}`);
   return <button className="row" onClick={open}>
     <Monogram name={isUsd ? undefined : name} icon={h.icon} tone={isUsd ? "green" : toneFor(h.assetId)}>{isUsd ? "$" : undefined}</Monogram>
-    <span className="row-main"><span className="row-title">{name} <IssuerTag issuer={h.issuer} /></span><span className="row-sub">{h.qty && h.token ? `${h.qty} ${h.token}` : h.subtitle}</span></span>
+    <span className="row-main"><span className="row-title">{name} <IssuerTag issuer={h.issuer} />{h.lockedQty && <span className="lock-tag" title={`${h.lockedQty} ${h.token ?? ""} in a loan`}><Lock size={11} /> {h.lockedQty} locked</span>}</span><span className="row-sub">{h.qty && h.token ? `${h.qty} ${h.token}` : h.subtitle}</span></span>
     <span className="row-end"><span className="row-value">{fmtUsd6(h.valueUsd6)}</span><PriceTag token={h.token} usd6={h.price?.usd6PerUnit} /></span>
     <ChevronRight size={16} className="row-chev" />
   </button>;
@@ -57,6 +59,7 @@ export function Holdings() {
         <span className="tone-bg-green" style={{ flexGrow: Number(total - owned) || 1 }} />
       </div>
       {b?.stale && <p className="sub">Prices may be out of date.</p>}
+      {BigInt(b?.loansOwedUsd6 ?? "0") > 0n && <p className="sub">Owed on loans {fmtUsd6(b?.loansOwedUsd6)} · your total is after it</p>}
       <button className="row jars-link" onClick={() => navigate("/jars")}>
         <span className="row-main"><span className="row-title">In jars {fmtUsd6(b?.usdc.inJarsUsd6)}</span><span className="row-sub">Saved for your next buys</span></span>
         <span className="link">Go to Jars <ChevronRight size={15} /></span>
@@ -69,6 +72,8 @@ export function Holdings() {
         <button className={`button ${marketsOn ? "secondary" : "primary"}`} onClick={() => navigate("/jars")}>Go to Jars</button>
       </div>
     </Empty>}
+
+    <LoansSection />
 
     <div className="two-col">
       {sections.filter(s => s.rows.length).map(s => <section key={s.key} className="block">
@@ -105,7 +110,9 @@ export function Holding({ id }: { id: string }) {
       href: proof.arkiv?.url, linkLabel: "Arkiv", done: !!proof.arkiv },
   ];
   const shareText = `I bought something I love. Now I own a piece of ${name}.`;
-  const canSell = !!d.data?.qty && BigInt(d.data.valueUsd6 || "0") > 0n;
+  const free = d.data?.freeQty ?? d.data?.qty;
+  const hasFree = !!free && !/^0*\.?0*$/.test(free);
+  const canSell = hasFree && BigInt(d.data?.valueUsd6 || "0") > 0n;
   return <div className="page flow wide">
     <FlowHead title={name} kicker={d.data?.token} back="/holdings" />
     <ErrorState error={d.error} onRetry={d.reload} />
@@ -113,14 +120,15 @@ export function Holding({ id }: { id: string }) {
       <div>
         {d.loading ? <Skeleton h={100} /> : <section className="card holding-hero">
           <Monogram name={name} icon={d.data?.icon} tone={toneFor(id)} size={60} />
-          <div><p className="micro">{name}{d.data?.token ? ` · ${d.data.token}` : ""}</p><Money cents={centsOf(d.data?.valueUsd6)} className="holding-num" /><p className="sub">{d.data?.qty ? `${d.data.qty} ${d.data.token ?? ""} in your wallet` : "Nothing bought yet"}</p>
+          <div><p className="micro">{name}{d.data?.token ? ` · ${d.data.token}` : ""}</p><Money cents={centsOf(d.data?.valueUsd6)} className="holding-num" /><p className="sub">{!d.data?.qty ? "Nothing bought yet" : d.data.lockedQty ? `${free} ${d.data.token ?? ""} in your wallet · ${d.data.lockedQty} in a loan` : `${d.data.qty} ${d.data.token ?? ""} in your wallet`}</p>
             <div className="hero-tags"><PriceTag token={d.data?.token} usd6={d.data?.price?.usd6PerUnit} />{d.data && BigInt(d.data.avgPriceUsd6 || "0") > 0n && <span className="sub">You paid {fmtUsd6(d.data.avgPriceUsd6)} avg</span>}</div></div>
         </section>}
         {d.data?.token && <div className="dock-row holding-actions">
           {canSell && <button className="button secondary" onClick={() => navigate(marketsOn ? `/markets/${encodeURIComponent(id)}?trade=sell` : `/sell/review/${encodeURIComponent(id)}`)}>Sell</button>}
-          {!!d.data.qty && <button className="button secondary" onClick={() => navigate(`/send?asset=${encodeURIComponent(id)}`)}><SendIcon size={16} /> Send</button>}
+          {hasFree && <button className="button secondary" onClick={() => navigate(`/send?asset=${encodeURIComponent(id)}`)}><SendIcon size={16} /> Send</button>}
           <button className="button primary" onClick={() => navigate(marketsOn ? `/markets/${encodeURIComponent(id)}?trade=buy` : `/buy/review?asset=${encodeURIComponent(id)}`)}>Buy more {d.data.token}</button>
         </div>}
+        {d.data?.token && d.data.qty && <BorrowCard assetId={id} token={d.data.token} />}
 
         {d.data && BigInt(d.data.spentThisYearUsd6 || "0") > 0n && <section className="card versus" aria-label="Spent versus owned">
           <p className="versus-copy">You spent <b>{fmtUsd6(d.data.spentThisYearUsd6)}</b> on {name} this year. You now own <b className="pos">{fmtUsd6(d.data.valueUsd6)}</b> of {name}.</p>

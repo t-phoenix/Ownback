@@ -71,3 +71,8 @@ export function ownbackFeeUsd6(spendUsd6: bigint): bigint {
   const f = ownbackFee();
   return f ? (spendUsd6 * BigInt(f.bps)) / 10_000n : 0n;
 }
+
+/** D50: where the USDC gas repayment goes (same Ownback USDC token account as the D44 fee). Null = Ownback absorbs gas. */
+export function ownbackFeeAccount(): string | null {
+  return process.env.OWNBACK_FEE_ACCOUNT?.trim() || null;
+}

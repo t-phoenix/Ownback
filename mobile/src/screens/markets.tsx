@@ -209,7 +209,7 @@ const when = (iso: string) => new Date(iso).toLocaleString([], { day: 'numeric',
 function CostLines({ fee, amountUsd6, network }: { fee: string; amountUsd6: string; network?: NetworkFees }): [string, string][] {
   return [['Swap fee', fmtFee(fee, amountUsd6)],
     ...(network?.arcUsd6 && BigInt(network.arcUsd6) > 0n ? [['Arc network', `${BigInt(network.arcUsd6) < 10_000n ? 'Under $0.01' : `≈ ${fmtUsd6(network.arcUsd6)}`} from your Arc USDC`] as [string, string]] : []),
-    ['Solana network', 'Paid by Ownback']];
+    ['Solana network', network?.solanaPaidBy === 'buyer' ? 'You pick at signing: USDC, SOL or gasless' : 'Paid by Ownback']];
 }
 
 const QUOTE_EVERY_S = 15;
@@ -286,7 +286,7 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
     {!local && row && fresh && review && <Card><Lines rows={[
       ['Price', `${fmtPrice(row.price.usd6PerUnit)} per ${row.token ?? d.token}`],
       ...(row.minQty && row.minQty !== '0' ? [['Least you get', `${row.minQty} ${row.token ?? d.token}`] as [string, string]] : []),
-      ...CostLines({ fee: row.fees.totalUsd6, amountUsd6: row.amountUsd6, network: bi(review.funding.bridgeUsd6) > 0n ? review.network : { solanaPaidBy: 'ownback' } }),
+      ...CostLines({ fee: row.fees.totalUsd6, amountUsd6: row.amountUsd6, network: bi(review.funding.bridgeUsd6) > 0n ? review.network : { solanaPaidBy: review.network?.solanaPaidBy ?? 'buyer' } }),
       ['Pays from', bi(review.funding.bridgeUsd6) > 0n ? `${fmtUsd6((bi(review.totalUsd6) - bi(review.funding.bridgeUsd6)).toString())} Solana + ${fmtUsd6(review.funding.bridgeUsd6)} from Arc` : 'Your Solana USDC'],
       ['Lands in', 'Your Solana wallet'],
     ]} /></Card>}

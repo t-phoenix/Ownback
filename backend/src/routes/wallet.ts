@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { PublicKey } from '@solana/web3.js';
 import { getSql } from '../db/client.js';
+import { positionsOf } from '../lib/lend/loans.js';
 import { ApiError } from '../shared/errors.js';
 import { toUsd6 } from '../shared/money.js';
 import { EXPLORER, USDC } from '../shared/chains.js';
@@ -35,7 +36,8 @@ async function busyMoving(userId: string): Promise<boolean> {
   const sql = getSql();
   const [r] = await sql<{ n: number }[]>`
     SELECT (SELECT count(*) FROM buy_batches WHERE user_id = ${userId}::uuid AND status NOT IN ('done', 'done_partial', 'failed') AND updated_at > now() - interval '2 hours')
-         + (SELECT count(*) FROM sells WHERE user_id = ${userId}::uuid AND status IN ('signing', 'sent') AND created_at > now() - interval '1 hour') AS n`;
+         + (SELECT count(*) FROM sells WHERE user_id = ${userId}::uuid AND status IN ('signing', 'sent') AND created_at > now() - interval '1 hour')
+         + (SELECT count(*) FROM loan_ops WHERE user_id = ${userId}::uuid AND status IN ('signing', 'sent') AND created_at > now() - interval '1 hour') AS n`;
   return Number(r?.n ?? 0) > 0;
 }
 
@@ -52,7 +54,8 @@ walletRoutes.get('/wallet/assets', async (c) => {
       arc: { usdcUsd6: toUsd6(p.arcUsdc), vaultFreeUsd6: toUsd6(vaultFree), reserveUsd6: toUsd6(reserve), maxUsd6: toUsd6(p.arcUsdc > reserve ? p.arcUsdc - reserve : 0n) },
       solana: {
         usdcUsd6: toUsd6(p.solUsdc),
-        tokens: p.held.map(h => ({ assetId: h.assetId, name: h.name, token: h.token, decimals: h.decimals, raw: h.raw.toString(), qty: h.qty, valueUsd6: toUsd6(h.valueUsd6) })),
+        // D49: only what is in the wallet can be sent; loan collateral stays put.
+        tokens: p.held.filter(h => h.raw > 0n).map(h => ({ assetId: h.assetId, name: h.name, token: h.token, decimals: h.decimals, raw: h.raw.toString(), qty: h.freeQty, valueUsd6: toUsd6((h.valueUsd6 * h.raw) / (h.raw + h.lockedRaw)) })),
       },
       stale: p.stale,
     });
@@ -127,6 +130,9 @@ walletRoutes.post('/wallet/close', async (c) => {
     const body = z.object({ arcTo: z.string().max(80).optional(), solTo: z.string().max(80).optional() }).parse(await c.req.json());
     if (mockChain()) throw new ApiError('FEATURE_OFF');
     if (await busyMoving(user.id)) throw new ApiError('VALIDATION', { reason: 'busy' });
+    // D49: collateral can't be swept while it backs a loan. Repay (Close loan) first.
+    // A lender read failure throws here: never sweep on a guess.
+    if ((await positionsOf(user)).length) throw new ApiError('VALIDATION', { reason: 'open_loans' });
     const out: { arc?: unknown; solana?: unknown } = {};
 
     if (body.arcTo && user.evmAddress) {
@@ -147,7 +153,7 @@ walletRoutes.post('/wallet/close', async (c) => {
       if (p.stale) throw new ApiError('UPSTREAM', { reason: 'balances_unavailable' });
       const items: SolItem[] = [
         ...(p.solUsdc > 0n ? [{ mint: SOL_USDC, decimals: 6, raw: p.solUsdc }] : []),
-        ...p.held.map(h => ({ mint: h.mint, decimals: h.decimals, raw: h.raw })),
+        ...p.held.filter(h => h.raw > 0n).map(h => ({ mint: h.mint, decimals: h.decimals, raw: h.raw })),
       ];
       const lamports = BigInt(await solRpc().getBalance(new PublicKey(user.solAddress)));
       if (items.length || lamports > 0n) {
@@ -174,6 +180,9 @@ walletRoutes.delete('/account', async (c) => {
     requireCsrf(c);
     const user: User = await requireUser(c);
     if (await busyMoving(user.id)) throw new ApiError('VALIDATION', { reason: 'busy' });
+    // D49: collateral can't be swept while it backs a loan. Repay (Close loan) first.
+    // A lender read failure throws here: never sweep on a guess.
+    if ((await positionsOf(user)).length) throw new ApiError('VALIDATION', { reason: 'open_loans' });
     const sql = getSql();
     await sql.begin(async (tx) => {
       await tx`UPDATE users SET referred_by = NULL WHERE referred_by = ${user.id}::uuid`;

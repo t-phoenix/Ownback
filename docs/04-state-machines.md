@@ -153,6 +153,15 @@ Move to Arc (D31, `chain = 'arc'`): **signing** (Solana burn built, relay-signed
 **signing/sent** --error--> **failed** (`error` stored; tokens untouched unless the tx landed)
 ```
 
+## 8c · Loan op (`loan_ops.status`, D49)
+
+```
+**signing** (lender step built, relay-signed) --user signs, sent--> **sent** --confirmed--> next step? **signing** (Kamino's first loan: deposit, then borrow) : **done** (col_raw / debt_usd6 from the tx deltas)
+**signing/sent** --error--> **failed** (`error` stored; nothing moved unless the tx landed)
+```
+
+`kind` = `open` · `borrow` · `repay` · `add` · `withdraw` · `close`. The loan itself has no status: it is open while the lender reports collateral or debt (`loans.closed_at` is set by `close`).
+
 ## 9 · Session
 
 ```
@@ -174,6 +183,6 @@ Move to Arc (D31, `chain = 'arc'`): **signing** (Solana burn built, relay-signed
 
 ## Activity event kinds (`events.kind`)
 
-`deposit_added`, `rules_changed` (A22), `fees_high`, `buy_reminder`, `approval_expired`, `solana_recipient_changing` (A6), `receipt_matched`, `needs_review`, `jar_ready`, `fallback_used`, `limit_warning` (80%), `limit_reached`, `buy_done`, `sell_done` (D31), `buy_partial`, `buy_returned`, `buy_paused`, `withdraw_sent`, `gmail_found`, `gmail_revoked`, `rest_ready` (Q7).
+`deposit_added`, `rules_changed` (A22), `fees_high`, `buy_reminder`, `approval_expired`, `solana_recipient_changing` (A6), `receipt_matched`, `needs_review`, `jar_ready`, `fallback_used`, `limit_warning` (80%), `limit_reached`, `buy_done`, `sell_done` (D31), `loan_opened`, `loan_borrowed`, `loan_repaid`, `loan_collateral_added`, `loan_collateral_withdrawn`, `loan_closed` (D49), `buy_partial`, `buy_returned`, `buy_paused`, `withdraw_sent`, `gmail_found`, `gmail_revoked`, `rest_ready` (Q7).
 
 Each kind has a copy template in [frontend/copy-and-errors.md](../frontend/copy-and-errors.md) and a push on/off flag that follows the three Settings toggles (buy done · receipt needs review · near monthly limit).

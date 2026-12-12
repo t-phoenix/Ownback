@@ -40,8 +40,14 @@ The UI never shows the code itself.
 | `PRICE_MOVED` | Buy review | "{asset} is now {price}, more than 1% above your quote. Buy at the new price or wait?" | Buy at {price} (signs again) · Wait |
 | `ROUTE_CHANGED` | Buy progress, Sell (D47) | Sheet *Route changed*: "{exchange} can't fill your {token} at a fair price any more. Nothing was bought, and your USDC is still in your Solana wallet." (sell: "…Nothing was sold.") | Buy (Sell) at the best price · Not now |
 | `FEES_TOO_HIGH` | Review, Withdraw, deposits | "Fees would be {fees} ({pct}% of {amount}). Your limit is {cap}%." | Wait · Change fee limit |
+| `OVER_BORROW_LIMIT` | Borrow, Loan sheets | "That's more than this loan allows right now. The most you can borrow is {max}." | Use {max} · Change amount |
+| `LENDING_PAUSED` | Borrow, Loan sheets | "The lender has paused borrowing for this stock while the market opens or closes. Try again in a few minutes. Repaying still works." | OK |
 | `BAD_SIGNATURE` / `APPROVAL_EXPIRED` | Buy review | "That approval didn't go through. Review the prices again." | Review again |
 | `KEEPER_DISABLED` | Jars, Buy | "Buys are paused while we check something. Your money is safe and you can withdraw any time." | — |
+| `KEEPER_DISABLED` `relay_low` | Buy progress (D50) | "Ownback's gas wallet is low on SOL. Pay gas with your SOL or Jupiter gasless, or top it up." | Pick another way to pay gas |
+| `INSUFFICIENT_FREE` `where: sol_gas` | Buy progress (D50) | "Not enough SOL for gas. You need {sol}." | Pick another way to pay gas |
+| `INSUFFICIENT_FREE` `network_fee` | Buy progress (D50) | "Not enough USDC left to cover the gas. Pay gas with SOL, or add USDC." | — |
+| `VALIDATION` `gasless_unavailable` | Buy progress (D50) | "Jupiter needs at least {min} for gasless. Pick another way to pay gas." (no minimum: "Jupiter has no gasless route right now. Pick another way to pay gas."; picked exchange: "Gasless can't keep a swap on the exchange you picked.") | — |
 | `NONCE_USED` | Sign in | "That sign-in link was already used. Try again." | Try again |
 | `CHAIN_UNSUPPORTED` | Add funds, Withdraw | "We don't support that chain. Use Arc, Solana, Base, Ethereum or Arbitrum." | — |
 | `DEPOSIT_NOT_READY` | Add funds | (no message) keep showing the deposit steps and poll again | — |
@@ -92,6 +98,30 @@ The UI never shows the code itself.
 | `INSUFFICIENT_FREE` | "Not enough for this amount. Lower it or tap Max." |
 | `TX_NOT_FOUND` | "Still confirming. Check your balance in a moment before trying again." |
 | Other | "Something went wrong. Nothing was sent; try again." |
+
+## Loans (D49)
+
+Shared by the PWA and the native app (`frontend/lib/loans.ts` `loanErrorCopy`).
+
+| Case | Copy |
+|---|---|
+| `OVER_BORROW_LIMIT` | "That's more than this loan allows right now. The most you can borrow is {max}." |
+| `OVER_BORROW_LIMIT` `lender_short` | "The lender only has {max} to lend right now." |
+| `OVER_BORROW_LIMIT` `withdraw_breaks_limit` | "Taking that much back would push the loan past its limit. Repay some first." |
+| `LENDING_PAUSED` | "The lender has paused borrowing for this stock while the market opens or closes. Try again in a few minutes. Repaying still works." |
+| `below_min_borrow` | "Borrow at least {min}." |
+| `busy` | "Another loan step is still running. Try again when it finishes." |
+| `more_than_owed` | "That's more than you owe. Tap Pay all instead." |
+| `one_stock_per_jupiter_loan` | "A Jupiter loan holds one stock. Open a new loan for this one." |
+| `open_loans` (Delete wallet) | "Repay your loans first." |
+| `INSUFFICIENT_FREE` (repay) | "You need {need} USDC on Solana for this. Add funds first." |
+| `PRICE_MOVED` `setup_fee_rose` | "The account setup cost went up. Check the new amount and try again." |
+| `KEEPER_DISABLED` `relay_low` | "Borrowing is paused on our side for a moment. Try again later." |
+| `UPSTREAM` | "The lender didn't answer. Nothing changed; try again." |
+| `TX_REVERTED` · `BAD_SIGNATURE` | "Nothing changed. Try again." |
+| `TX_NOT_FOUND` | "Still confirming. Check your loan in a moment before trying again." |
+
+Health: **Safe** (under 60% of the sell-off point) · **Watch** (60–85%) · **At risk** (above 85%; Borrow needs the tick "I understand my {token} is sold if it falls {drop}."). Hints: Holding page "Borrow up to {max} against your {token}"; Home "Need cash? Borrow up to {max} against your {token} without selling." (shown with ≥ $20 of a lendable stock and no loan).
 
 ## Gmail card
 
@@ -179,6 +209,12 @@ Strings live in `frontend/lib/copy.ts` → `marketCopy`. Up/down always carries 
 
 | Kind | Title · body |
 |---|---|
+| loan_opened | "Borrowed {amount} against {asset}" · explorer link |
+| loan_borrowed | "Borrowed {amount} more" · explorer link |
+| loan_repaid | "Repaid {amount}" · explorer link |
+| loan_collateral_added | "Added {asset} to your loan" · explorer link |
+| loan_collateral_withdrawn | "Took {asset} back from your loan" · explorer link |
+| loan_closed | "Loan closed" · explorer link |
 | buy_done | "Buy done" · "{asset1} at {price1}, {asset2}, {asset3} · {total} · fees {fee}" |
 | receipt_matched | "Receipt matched" · "{shop} {item} → {invest} across {n}" |
 | needs_review | "Needs your review" · "{shop} receipt · {n} brands we're not sure about" |
@@ -214,3 +250,15 @@ Strings live in `frontend/lib/copy.ts` → `marketCopy`. Up/down always carries 
 | Markets | issuer bar "Tokenized by" · "All" · "xStocks · {n}" · "Ondo · {n}" · "Robinhood · Soon" · "Hyperliquid · Soon"; count line "{n} with a live price · Show all {total}" / "Showing all {n} · Only priced" |
 | Tag legend | "Tokenizer" (violet) · "Trading venue" (teal) · "Chain" (blue) |
 | Errors | `VALIDATION token_not_offered` (stale pick): the existing VALIDATION copy; the screen reloads quotes |
+
+## Gas choice on the buy progress screen (D50)
+
+Card title "Pay the Solana gas with", three options, nothing signed until one is picked ("Nothing is signed until you pick one."). Wording lives in `frontend/lib/fee-modes.ts` (web and app share it).
+
+| Option | Line under the title | When it's off |
+|---|---|---|
+| Pay gas in USDC | "Up to {usd}, from this buy's USDC" (or "Free: Ownback covers it" when no fee account is set) | "Ownback's gas wallet is low on SOL right now." + "Anyone can top up Ownback's gas wallet (needs at least {sol}). Send SOL only." + copyable relay address |
+| Pay gas with your SOL | "You have {sol}" | "Not enough SOL. You need {sol}." + "Send SOL to your Solana wallet {addr} to use this." |
+| Jupiter gasless | "Jupiter fee {usd}, gas paid by Jupiter" | "Jupiter needs at least {min} per buy for gasless; this one is {amount}." |
+
+Breakdown lines: gas (most it can cost), new token account (once per stock), how it works / what stays in your wallet / Jupiter fee, signature, priority and rent fees with who pays each, and "Ownback fee: Not charged with gasless".

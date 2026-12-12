@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Check, ChevronRight, ExternalLink, RefreshCw, Share2, ShieldCheck, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, ChevronRight, Copy, ExternalLink, RefreshCw, Share2, ShieldCheck, Zap } from "lucide-react";
 import { useApp } from "../app-context";
 import { Coin3D, ConfirmAction, GlassJar, Monogram, PriceTag, Ring, RouteStrip, Sheet, Spinner, StepIcon, haptic } from "../ui";
 import { Empty, ErrorState, Skeleton, SkeletonList } from "../states";
-import { api, ApiError, type BuyEntry, type BuyOption, type BuyProgress, type BuyRow, type Jar, type SignableAction } from "../../lib/api";
+import { api, ApiError, type BuyEntry, type BuyOption, type BuyProgress, type BuyRow, type FeeMode, type Jar, type SignableAction } from "../../lib/api";
+import { FEE_MODE_KEY, feeErrorCopy, feeModeViews, type FeeModeView } from "../../lib/fee-modes";
 import { fmtBps, fmtCompact } from "../../lib/markets";
 import { RouteTags, TagLegend } from "../venue-tags";
 import { BEST, CompareExchanges, ExchangeLine, type ExchangePick } from "../compare-exchanges";
@@ -261,7 +262,7 @@ export function BuyReview({ all = false, assetId, amountUsd6 }: { all?: boolean;
           {bi(d.funding?.bridgeUsd6) > 0n && <div className="summary-line"><span>Moved from Arc (CCTP)</span><strong>{fmtUsd6(d.funding.bridgeUsd6)}</strong></div>}
           <p className="sub">Arc balance {fmtUsd6(d.funding.arcUsdc6)} · Solana USDC {fmtUsd6(d.funding.solanaUsdc6)}. Price protection 1%.</p>
         </section>
-        {d.destination && <p className="fineprint">Shares go straight to your Solana wallet <span className="mono">{d.destination.slice(0, 4)}…{d.destination.slice(-4)}</span>. Ownback pays the Solana gas.</p>}
+        {d.destination && <p className="fineprint">Shares go straight to your Solana wallet <span className="mono">{d.destination.slice(0, 4)}…{d.destination.slice(-4)}</span>. You pick how to pay the Solana gas when you sign.</p>}
         {err && <p className="error" role="alert">{err}</p>}
         <div className="dock">
           {phaseLabel ? <button className="button primary full lg" disabled><Spinner /> {phaseLabel}</button>
@@ -324,6 +325,43 @@ const STAGES: { key: string; label: string; doneAfter: BuyProgress["status"][] }
 
 function elapsed(from: string) { const s = Math.max(0, Math.round((Date.now() - new Date(from).getTime()) / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; }
 
+/** D50: three ways to pay Solana gas, each with its exact costs; unavailable ones say why and how to turn them on. */
+function FeePicker({ views, loading, error, onReload, value, suggested, disabled, onPick }: {
+  views: FeeModeView[] | null; loading: boolean; error: boolean; onReload: () => void;
+  value: FeeMode | "legacy" | null; suggested: FeeMode | null; disabled: boolean; onPick: (m: FeeMode | "legacy") => void;
+}) {
+  const { notify } = useApp();
+  const copy = async (a: string) => { try { await navigator.clipboard.writeText(a); haptic(8); notify("Address copied"); } catch { notify("Couldn't copy"); } };
+  return <section className="card" style={{ marginTop: 20, padding: 14 }} aria-label="How to pay Solana gas">
+    <p className="kicker" style={{ margin: 0 }}>Pay the Solana gas with</p>
+    {!views && loading && <Skeleton h={120} mt={10} />}
+    {!views && error && <p className="sub">Couldn&apos;t load the gas options. <button className="button quiet sm" onClick={onReload}>Try again</button>
+      {value === "legacy" ? <strong> Ownback&apos;s gas wallet pays.</strong> : <button className="button quiet sm" disabled={disabled} onClick={() => onPick("legacy")}>Let Ownback pay the gas</button>}</p>}
+    {views && <div className="tok-opts" role="radiogroup" aria-label="Who pays the Solana gas">
+      {views.map(v => {
+        const on = value === v.mode;
+        return <div key={v.mode}>
+          <button type="button" role="radio" aria-checked={on} className={`tok-opt${on ? " on" : ""}`} disabled={disabled || !v.available} onClick={() => onPick(v.mode)} style={{ width: "100%" }}>
+            <span className="tok-opt-top">
+              {on && <Check size={16} aria-hidden="true" />}
+              <b>{v.title}</b>
+              {!on && v.available && suggested === v.mode && <span className="tok-rec">Last used</span>}
+            </span>
+            <span className="tok-opt-stats"><span>{v.available ? v.sub : v.off}</span></span>
+          </button>
+          {(on || !v.available) && <dl className="summary" style={{ margin: "6px 4px 2px", fontSize: 12.5 }}>
+            {v.lines.map(([k, val]) => <div className="summary-line" key={k}><span>{k}</span><strong style={{ textAlign: "right" }}>{val}</strong></div>)}
+          </dl>}
+          {v.fund && <p className="fineprint" style={{ margin: "4px 4px 0" }}>{v.fund.label}{" "}
+            <button className="mono mk-copy" onClick={() => copy(v.fund!.address)} aria-label="Copy address">{v.fund.address.slice(0, 4)}…{v.fund.address.slice(-4)} <Copy size={13} /></button>
+          </p>}
+        </div>;
+      })}
+    </div>}
+    {views && !value && <p className="fineprint" style={{ marginBottom: 0 }}>Nothing is signed until you pick one.</p>}
+  </section>;
+}
+
 export function BuyDone({ batchId }: { batchId: string }) {
   const { navigate } = useApp();
   const [signing, setSigning] = useState<string | null>(null);
@@ -336,34 +374,45 @@ export function BuyDone({ batchId }: { batchId: string }) {
   useEffect(() => { if (finished) { refreshAll(); haptic([12, 60, 12, 60, 24]); } }, [finished]);
   useEffect(() => { if (finished) return; const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, [finished]);
 
+  // D50: the buyer picks who pays Solana gas before any swap is signed. The last pick is preselected, never auto-used.
+  // "legacy": options couldn't load (e.g. an older server); the relay pays as before D50.
+  const [feeMode, setFeeMode] = useState<FeeMode | "legacy" | null>(null);
+  const [lastMode, setLastMode] = useState<FeeMode | null>(null);
+  useEffect(() => { try { const m = localStorage.getItem(FEE_MODE_KEY); if (m === "usdc" || m === "sol" || m === "gasless") setLastMode(m); } catch { /* memory only */ } }, []);
+  const swappable = !!d && (d.status === "swap_ready" || d.status === "swapping" || d.status === "failed" || d.status === "done_partial") && d.entries.some(e => e.status !== "bought");
+  const fo = useApi(swappable ? `fee:${batchId}` : null, () => api.buyFeeOptions(batchId));
+  const pickMode = (m: FeeMode | "legacy") => { setFeeMode(m); auto.current = false; if (m === "legacy") return; setLastMode(m); try { localStorage.setItem(FEE_MODE_KEY, m); } catch { /* memory only */ } };
+
   // D47: the exchange this token was held to can't fill it any more; the buyer decides, never a silent switch.
   const [routeChanged, setRouteChanged] = useState<BuyEntry | null>(null);
   const swapOne = useCallback(async (e: BuyEntry, best = false) => {
+    if (!feeMode) { setErr("Pick how to pay the Solana gas first."); return; }
     setSigning(e.assetId); setErr(null);
     try {
-      const { action } = await api.buySwap(batchId, e.assetId, best);
+      const { action } = await api.buySwap(batchId, e.assetId, best, feeMode === "legacy" ? undefined : feeMode);
       const signed = await signAction(action);
       if (!signed.signedTx) throw Object.assign(new Error("CHALLENGE_FAILED"), { code: "CHALLENGE_FAILED" });
       await api.buySwapSubmit(batchId, e.assetId, signed.signedTx);
     } catch (x) {
       if (codeOf(x) === "ROUTE_CHANGED") { setRouteChanged(e); return; }
       const details = detailsOf(x);
-      const msg = codeOf(x) === "INSUFFICIENT_FREE" && details?.availableUsd6
+      const feeMsg = feeErrorCopy(codeOf(x), details as Record<string, unknown> | undefined);
+      const msg = feeMsg ? feeMsg : codeOf(x) === "INSUFFICIENT_FREE" && details?.availableUsd6
         ? `You have ${fmtUsd6(details.availableUsd6)} on Solana. Add funds or buy a smaller amount.`
         : errorCopy(codeOf(x));
       setErr(`${assetName(e.assetId, e.name)}: ${msg}`);
-    } finally { setSigning(null); b.reload(); }
-  }, [batchId, b]);
+    } finally { setSigning(null); b.reload(); fo.reload(); }
+  }, [batchId, b, fo, feeMode]);
 
   // Auto-sign only fresh quoted rows — paused ones wait for an explicit Retry so we don't loop failures.
   const auto = useRef(false);
   useEffect(() => {
-    if (!d || auto.current || signing || retrying || (d.status !== "swap_ready" && d.status !== "swapping")) return;
+    if (!d || !feeMode || auto.current || signing || retrying || (d.status !== "swap_ready" && d.status !== "swapping")) return;
     const pending = d.entries.filter(e => e.status === "quoted" && !e.error);
     if (!pending.length) return;
     auto.current = true;
     (async () => { for (const e of pending) await swapOne(e); })();
-  }, [d, signing, retrying, swapOne]);
+  }, [d, feeMode, signing, retrying, swapOne]);
 
   const retryPipeline = async () => {
     setRetrying(true); setErr(null); auto.current = false;
@@ -409,6 +458,7 @@ export function BuyDone({ batchId }: { batchId: string }) {
     </div>
     {batchErr && <p className="error" role="alert"><AlertTriangle size={14} /> {d?.status === "attesting" || d?.status === "minting" ? "Still working: " : ""}{batchErr}</p>}
     {err && <p className="error" role="alert">{err}</p>}
+    {swappable && <FeePicker views={fo.data ? feeModeViews(fo.data, Object.fromEntries(d!.entries.map(e => [e.assetId, e.amountUsd6]))) : null} loading={fo.loading} error={!!fo.error} onReload={fo.reload} value={feeMode} suggested={lastMode} disabled={!!signing} onPick={pickMode} />}
     {d && <ol className="card list track" style={{ marginTop: 20 }} aria-live="polite">
       {stages.map(st => {
         const done = st.doneAfter.includes(d.status);
@@ -431,7 +481,7 @@ export function BuyDone({ batchId }: { batchId: string }) {
         const sub = e.status === "bought" ? `${e.qty} ${e.token ?? ""} at ${fmtUsd6(e.fillPriceUsd6 ?? "0")}${on}`
           : busy ? "Approve in wallet, then confirming on Solana…"
           : e.status === "paused" ? (entryErr || "Didn't go through")
-          : canSwap ? `Ready to sign${on}`
+          : canSwap ? (feeMode ? `Ready to sign${on}` : "Pick how to pay gas above")
           : "Waits for USDC on Solana";
         return <li className="row" key={e.assetId}>
           <Monogram name={name} icon={e.icon} tone={toneFor(e.assetId)} size={34}>{e.status === "bought" ? <Check size={18} strokeWidth={2.6} /> : busy ? <Spinner /> : e.icon ? undefined : name.slice(0, 2).toUpperCase()}</Monogram>
@@ -443,7 +493,7 @@ export function BuyDone({ batchId }: { batchId: string }) {
             <span className="row-value">{fmtUsd6(e.spentUsd6 ?? e.amountUsd6)}</span>
             {e.explorerUrl && <a className="fineprint" href={e.explorerUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Solscan</a>}
             {canSwap && !busy && e.status !== "bought" && (
-              <button className="button secondary sm" disabled={!!signing || retrying} onClick={() => (e.error?.startsWith("ROUTE_CHANGED") ? setRouteChanged(e) : swapOne(e))}>
+              <button className="button secondary sm" disabled={!!signing || retrying || !feeMode} title={feeMode ? undefined : "Pick how to pay gas first"} onClick={() => (e.error?.startsWith("ROUTE_CHANGED") ? setRouteChanged(e) : swapOne(e))}>
                 {e.status === "quoted" && !e.error ? "Sign and buy" : "Retry"}
               </button>
             )}

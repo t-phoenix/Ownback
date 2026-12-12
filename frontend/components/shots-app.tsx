@@ -13,6 +13,7 @@ import { DeleteWallet, Send } from "./screens/wallet";
 import { Jars, BuyReview, BuyDone } from "./screens/buy";
 import { SignIn } from "./screens/onboarding";
 import { Markets, MarketAsset } from "./screens/markets";
+import { Borrow, LoanPage } from "./screens/loans";
 import { installShotApi } from "../lib/install-shot-api";
 import { me, SHOT_IDS, type ShotScreen } from "../lib/shot-fixtures";
 
@@ -44,6 +45,9 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   send: { path: "/send" },
   "send-asset": { path: "/send?asset=co:apple" },
   "delete-wallet": { path: "/wallet/delete" },
+  borrow: { path: "/borrow?asset=co:nvidia" },
+  loan: { path: "/loans/loan-nvda" },
+  "loan-wide": { path: "/loans/loan-nvda" },
 };
 
 installShotApi();
@@ -73,6 +77,8 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "send") body = <Send />;
   else if (screen === "send-asset") body = <Send asset="co:apple" />;
   else if (screen === "delete-wallet") body = <DeleteWallet />;
+  else if (screen === "borrow") body = <Borrow assetId="co:nvidia" />;
+  else if (screen === "loan" || screen === "loan-wide") body = <LoanPage loanId="loan-nvda" />;
   else if (screen === "type-it") body = <TypeIt />;
   else if (screen === "markets" || screen === "markets-wide") body = <Markets />;
   else if (screen === "market-asset" || screen === "market-asset-wide") body = <MarketAsset id="co:apple" />;
@@ -125,5 +131,8 @@ function labelFor(s: ShotScreen) {
     send: "17 · Send — to any wallet",
     "send-asset": "17b · Send from a holding — that asset only",
     "delete-wallet": "18 · Delete wallet — send everything out",
+    borrow: "19 · Borrow — USDC against your stock",
+    loan: "20 · Loan — owed, health, repay",
+    "loan-wide": "20b · Loan on laptop",
   } as const)[s];
 }

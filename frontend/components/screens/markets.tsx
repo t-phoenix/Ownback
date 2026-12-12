@@ -406,7 +406,7 @@ function CostLines({ fee, amountUsd6, network }: { fee: string; amountUsd6: stri
   return <>
     <div><dt>Swap fee</dt><dd className="num" title="Pool fee and price impact, measured from a live round-trip quote">{fmtFee(fee, amountUsd6)}</dd></div>
     {network?.arcUsd6 && BigInt(network.arcUsd6) > 0n && <div><dt>Arc network</dt><dd className="num">{BigInt(network.arcUsd6) < 10_000n ? "Under $0.01" : `≈ ${fmtUsd6(network.arcUsd6)}`} from your Arc USDC</dd></div>}
-    <div><dt>Solana network</dt><dd>Paid by Ownback</dd></div>
+    <div><dt>Solana network</dt><dd>{network?.solanaPaidBy === "buyer" ? "You pick at signing: USDC, SOL or gasless" : "Paid by Ownback"}</dd></div>
   </>;
 }
 
@@ -549,7 +549,7 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
     {!local && row && fresh && <dl className="mk-lines">
       <div><dt>Price</dt><dd className="num">{fmtPrice(row.price.usd6PerUnit)} per {row.token ?? d.token}</dd></div>
       {row.minQty && row.minQty !== "0" && <div><dt>Least you get</dt><dd className="num">{row.minQty} {row.token ?? d.token}</dd></div>}
-      <CostLines fee={row.fees.totalUsd6} amountUsd6={row.amountUsd6} network={bi(review!.funding.bridgeUsd6) > 0n ? review!.network : { solanaPaidBy: "ownback" }} />
+      <CostLines fee={row.fees.totalUsd6} amountUsd6={row.amountUsd6} network={bi(review!.funding.bridgeUsd6) > 0n ? review!.network : { solanaPaidBy: review!.network?.solanaPaidBy ?? "buyer" }} />
       <div><dt>Pays from</dt><dd className="num">{bi(review!.funding.bridgeUsd6) > 0n
         ? `${fmtUsd6((bi(review!.totalUsd6) - bi(review!.funding.bridgeUsd6)).toString())} Solana + ${fmtUsd6(review!.funding.bridgeUsd6)} from Arc` : "Your Solana USDC"}</dd></div>
       <div><dt>Lands in</dt><dd>Your Solana wallet</dd></div>

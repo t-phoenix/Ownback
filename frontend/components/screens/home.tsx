@@ -15,6 +15,7 @@ import { centsOf, fmtUsd6, pct } from "../../lib/money";
 import { ReceiptRow } from "./receipts";
 import { HeaderActions, markActivitySeen } from "../header-actions";
 import { MarketsCard } from "../markets-card";
+import { LoanBanner, LoansHomeCard } from "./loans";
 
 /** Time-of-day greeting, resolved on the client so server and browser time zones never disagree. */
 function useGreeting() {
@@ -76,6 +77,7 @@ export function Home() {
       <div className="home-main">
         <p className="kicker">{greeting}{me?.displayName && me.displayName !== "You" ? `, ${me.displayName}` : ""}</p>
         <ErrorState error={home.error} onRetry={home.reload} />
+        <LoanBanner />
 
         {/* The vault: the one dark, heavy object on the page. Eye lands here first on both phone and desktop. */}
         <button className="vault" onClick={() => navigate("/holdings")} aria-label={`Total balance ${fmtUsd6(b?.totalUsd6)}. View holdings`}>
@@ -171,6 +173,7 @@ export function Home() {
           <p className="fineprint center">Nothing buys without your OK.</p>
         </section>
 
+        <LoansHomeCard top={home.data?.topHoldings} />
         <MarketsCard />
 
         <section className="block side-block" aria-labelledby="recent">

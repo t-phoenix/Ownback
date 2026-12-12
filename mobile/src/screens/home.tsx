@@ -14,6 +14,7 @@ import { useSession } from '../session';
 import { useTheme } from '../theme';
 import { Btn, Card, Empty, ErrorState, FlowHead, GlassJar, HStack, LinkText, Money, Monogram, Row, Screen, Section, Skeleton, SkeletonList, T } from '../ui';
 import { ReceiptRow } from './receipts';
+import { LoanBanner, LoansHomeCard } from './loans';
 
 function greeting() {
   const h = new Date().getHours();
@@ -74,6 +75,7 @@ export function Home() {
     <HStack style={{ justifyContent: 'space-between' }}><Logo /><HeaderActions items={['markets', 'activity', 'settings']} /></HStack>
     <T v="kicker">{greeting()}{me?.displayName && me.displayName !== 'You' ? `, ${me.displayName}` : ''}</T>
     <ErrorState error={home.error} onRetry={home.reload} />
+    <LoanBanner />
 
     {/* The vault: the one dark, heavy object on the page. */}
     <Pressable onPress={() => navigate('/holdings')} accessibilityRole="button" accessibilityLabel={`Total balance ${fmtUsd6(b?.totalUsd6)}. View holdings`}
@@ -144,6 +146,7 @@ export function Home() {
       <T v="small" center>Nothing buys without your OK.</T>
     </Card>
 
+    <LoansHomeCard top={home.data?.topHoldings} />
     {MARKETS && <MarketsCard />}
 
     <Section title="Recent receipts" right={<LinkText label="All" onPress={() => navigate('/receipts')} />}>

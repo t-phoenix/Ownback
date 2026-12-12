@@ -53,12 +53,13 @@ OWNBACK_FEE_BPS OWNBACK_FEE_ACCOUNT
 # D47 Jupiter server key (not the publishable one). Unset = keyless lite-api.jup.ag; set = api.jup.ag with x-api-key
 JUPITER_API_KEY
 SESSION_SECRET TOKEN_ENC_KEY CRON_SECRET
-KEEPER_ENABLED GMAIL_ENABLED AUTO_ADD_EVM VENUE_BASE VENUE_ETHEREUM VENUE_ARBITRUM VENUE_BNB OG_SIGNIN MOCK_CHAIN MARKETS_ENABLED
+KEEPER_ENABLED GMAIL_ENABLED AUTO_ADD_EVM VENUE_BASE VENUE_ETHEREUM VENUE_ARBITRUM VENUE_BNB OG_SIGNIN MOCK_CHAIN MARKETS_ENABLED LOANS_ENABLED KAMINO_LOANS_ENABLED
 # optional Circle Console (Q9 — not required)
 CIRCLE_API_KEY CIRCLE_ENTITY_SECRET CIRCLE_APP_ID
 # public (bundled into the PWA; nothing secret)
 NEXT_PUBLIC_PRIVY_APP_ID NEXT_PUBLIC_VAPID_PUBLIC NEXT_PUBLIC_MOCKS NEXT_PUBLIC_MARKETS
 # MARKETS_ENABLED / NEXT_PUBLIC_MARKETS: Markets (D34). Default on in dev, off in production until set to 1
+# LOANS_ENABLED: borrow against stocks (D49). Default on in dev, off in production until set to 1. KAMINO_LOANS_ENABLED=0 hides Kamino only. The account-setup fee needs OWNBACK_FEE_ACCOUNT
 # NEXT_PUBLIC_API_URL: where the PWA proxies /api/* (server rewrite). NEXT_PUBLIC_SITE_URL: canonical origin for SEO metadata, sitemap and share cards
 NEXT_PUBLIC_API_URL NEXT_PUBLIC_SITE_URL
 # mobile app (bundled into the Expo app; nothing secret). EXPO_PUBLIC_API_URL: the web origin's /api (Vercel proxy, keeps geo headers). EXPO_PUBLIC_PRIVY_CLIENT_ID: Privy dashboard → App clients → the mobile client (docs/17). EXPO_PUBLIC_MOCKS=1: dev-only demo data + fake wallet (ignored when not __DEV__). EXPO_PUBLIC_MARKETS: 1|0 forces Markets (default on in dev, off in release)
