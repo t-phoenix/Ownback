@@ -497,6 +497,21 @@ jarsBuysRoutes.get('/buys/:batchId/fee-options', async (c) => {
   }
 });
 
+/** D50: gas options for one asset before a buy exists, so the buy screen can preselect them. */
+jarsBuysRoutes.get('/fee-options', async (c) => {
+  try {
+    const user = await requireUser(c);
+    const assetId = c.req.query('assetId') ?? '';
+    const amount = c.req.query('amountUsd6') ?? '';
+    const mint = verifiedMint(assetId, 'solana');
+    if (!mint || !/^\d{1,15}$/.test(amount) || BigInt(amount) <= 0n) throw new ApiError('VALIDATION', { reason: 'bad_fee_options_query' });
+    if (!user.solAddress) throw new ApiError('NO_SOLANA_RECIPIENT', { reason: 'no_solana_wallet' });
+    return c.json(await feeOptions(user.solAddress, [{ assetId, mint: mint.mint, amountUsd6: BigInt(amount) }]));
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});
+
 /** D50: the relay's public address and SOL balance. Public on purpose: anyone may top it up. */
 jarsBuysRoutes.get('/relay', async (c) => {
   try {

@@ -253,7 +253,7 @@ Strings live in `frontend/lib/copy.ts` → `marketCopy`. Up/down always carries 
 
 ## Gas choice on the buy progress screen (D50)
 
-Card title "Pay the Solana gas with", three options, nothing signed until one is picked ("Nothing is signed until you pick one."). Wording lives in `frontend/lib/fee-modes.ts` (web and app share it).
+Card title "Pay the Solana gas with", three options; "Picking an option doesn't sign anything." On the buy screen the *Solana network* cost line shows the chosen option (their pick, else last used, else the first that works) and opens this card in a sheet ("Solana gas", button "Done"); tapping Buy is the go-ahead to sign with it. On the progress screen, without a pick from the buy screen, the button "Sign and buy · {option}" starts signing. Wording lives in `frontend/lib/fee-modes.ts` (web and app share it).
 
 | Option | Line under the title | When it's off |
 |---|---|---|

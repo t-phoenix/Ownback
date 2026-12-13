@@ -11,7 +11,7 @@ import { ArrowRight, ChevronRight, Copy, ExternalLink, RefreshCw, Search, Shield
 import { useApp } from "../app-context";
 import { ConfirmAction, Monogram, Ring, RouteStrip, Sheet, Spinner, haptic, useMedia } from "../ui";
 import { Empty, ErrorState, Skeleton, SkeletonList } from "../states";
-import { api, ApiError, type Candle, type ChartRange, type MarketBuyReview, type MarketDetail, type MarketItem, type MarketTrade, type NetworkFees, type SellReview, type SignableAction, type SellSize } from "../../lib/api";
+import { api, ApiError, type Candle, type ChartRange, type MarketBuyReview, type MarketDetail, type MarketItem, type MarketTrade, type FeeMode, type NetworkFees, type SellReview, type SignableAction, type SellSize } from "../../lib/api";
 import { prefetchApi, refreshAll, useApi } from "../../lib/use-api";
 import { errorCopy, marketCopy as copy } from "../../lib/copy";
 import { isNoopAction, signAction, type StepUpdate } from "../../lib/sign-action";
@@ -21,7 +21,8 @@ import { ChainTag, IssuerTag, RouteTags, TagLegend, TOKENIZERS, VENUES, VenueTag
 import { BEST, CompareExchanges, ExchangeLine, type ExchangePick } from "../compare-exchanges";
 import { ago, change, estQty, fmtBps, fmtCompact, fmtFee, fmtPrice, filterMarkets, isStale, isThin, loadStarred, pctOfUsd6, qtyValueUsd6, saveStarred, signedUsd, sortMarkets, sparkPoints, usMarketCopy } from "../../lib/markets";
 import { FlowHead } from "./home";
-import { ArcPlan, dollarsToUsd6, usd6ToDollarsInput } from "./buy";
+import { ArcPlan, FeePicker, dollarsToUsd6, usd6ToDollarsInput } from "./buy";
+import { FEE_MODE_KEY, feeModeViews, gasForBatch } from "../../lib/fee-modes";
 import type { Hover } from "../markets/price-chart-impl";
 
 const PriceChart = dynamic(() => import("../markets/price-chart-impl"), { ssr: false, loading: () => <div className="skeleton chart-skel" /> });
@@ -402,11 +403,12 @@ function TradeLog({ trades, token, onOpen }: { trades: MarketTrade[]; token: str
 }
 
 /** Fee and network lines shared by buy and sell. */
-function CostLines({ fee, amountUsd6, network }: { fee: string; amountUsd6: string; network?: NetworkFees }) {
+function CostLines({ fee, amountUsd6, network, gas }: { fee: string; amountUsd6: string; network?: NetworkFees; gas?: { title: string; sub: string; onOpen: () => void } }) {
   return <>
     <div><dt>Swap fee</dt><dd className="num" title="Pool fee and price impact, measured from a live round-trip quote">{fmtFee(fee, amountUsd6)}</dd></div>
     {network?.arcUsd6 && BigInt(network.arcUsd6) > 0n && <div><dt>Arc network</dt><dd className="num">{BigInt(network.arcUsd6) < 10_000n ? "Under $0.01" : `≈ ${fmtUsd6(network.arcUsd6)}`} from your Arc USDC</dd></div>}
-    <div><dt>Solana network</dt><dd>{network?.solanaPaidBy === "buyer" ? "You pick at signing: USDC, SOL or gasless" : "Paid by Ownback"}</dd></div>
+    <div><dt>Solana network</dt><dd>{gas ? <button type="button" className="link-inline" onClick={gas.onOpen} aria-label={`Solana gas: ${gas.title}. Change`} style={{ textAlign: "right" }}>{gas.title} <ChevronRight size={14} aria-hidden="true" /><br /><span className="fineprint">{gas.sub}</span></button>
+      : network?.solanaPaidBy === "buyer" ? "You pick at signing: USDC, SOL or gasless" : "Paid by Ownback"}</dd></div>
   </>;
 }
 
@@ -503,6 +505,16 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
   const feesHigh = row && !row.selectable && row.reason === "fees_high";
   const noVenue = row && !row.selectable && row.reason === "no_venue";
   const fresh = review && usd6 && review.row.amountUsd6 === usd6;
+  // D50: pick how Solana gas is paid here, before Buy; tapping Buy is the go-ahead to sign with it.
+  const [gas, setGas] = useState<FeeMode | null>(null);
+  const [gasOpen, setGasOpen] = useState(false);
+  const [lastGas, setLastGas] = useState<FeeMode | null>(null);
+  useEffect(() => { try { const m = localStorage.getItem(FEE_MODE_KEY); if (m === "usdc" || m === "sol" || m === "gasless") setLastGas(m); } catch { /* memory only */ } }, []);
+  const fo = useApi(row && fresh && row.selectable ? `feeopt:${d.assetId}:${row.amountUsd6}` : null, () => api.feeOptions(d.assetId, row!.amountUsd6));
+  const gasViews = fo.data && row ? feeModeViews(fo.data, { [d.assetId]: row.amountUsd6 }) : null;
+  const usable = (m: FeeMode | null) => gasViews?.find(v => v.mode === m && v.available);
+  const gasView = usable(gas) ?? usable(lastGas) ?? gasViews?.find(v => v.available); // their pick, else last used, else the first that works
+  const pickGas = (m: FeeMode | "legacy") => { if (m === "legacy") return; haptic(5); setGas(m); setLastGas(m); try { localStorage.setItem(FEE_MODE_KEY, m); } catch { /* memory only */ } };
   const fail = (e: unknown) => {
     const code = codeOf(e);
     setPhase("idle"); setArcPlan(null);
@@ -510,7 +522,7 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
     if (code === "VALIDATION" && (e as ApiError).details && ((e as ApiError).details as { reason?: string }).reason === "exchange_not_offered") setEx(BEST);
     setErr(code === "CHALLENGE_FAILED" ? copy.cancelled : code === "KEEPER_DISABLED" ? copy.relayOff : errorCopy(code));
   };
-  const go = (batchId: string) => { navigate(`/buy/${batchId}`); refreshAll(); };
+  const go = (batchId: string) => { if (gasView) gasForBatch.set(batchId, gasView.mode); navigate(`/buy/${batchId}`); refreshAll(); };
   const buy = async () => {
     if (!review) return;
     setErr(null); setNote(null); setSteps([]); setPhase("starting");
@@ -549,7 +561,8 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
     {!local && row && fresh && <dl className="mk-lines">
       <div><dt>Price</dt><dd className="num">{fmtPrice(row.price.usd6PerUnit)} per {row.token ?? d.token}</dd></div>
       {row.minQty && row.minQty !== "0" && <div><dt>Least you get</dt><dd className="num">{row.minQty} {row.token ?? d.token}</dd></div>}
-      <CostLines fee={row.fees.totalUsd6} amountUsd6={row.amountUsd6} network={bi(review!.funding.bridgeUsd6) > 0n ? review!.network : { solanaPaidBy: review!.network?.solanaPaidBy ?? "buyer" }} />
+      <CostLines fee={row.fees.totalUsd6} amountUsd6={row.amountUsd6} network={bi(review!.funding.bridgeUsd6) > 0n ? review!.network : { solanaPaidBy: review!.network?.solanaPaidBy ?? "buyer" }}
+        gas={gasView ? { title: gasView.title, sub: gasView.sub, onOpen: () => setGasOpen(true) } : gasViews ? { title: "No way to pay gas right now", sub: "Tap to see why", onOpen: () => setGasOpen(true) } : undefined} />
       <div><dt>Pays from</dt><dd className="num">{bi(review!.funding.bridgeUsd6) > 0n
         ? `${fmtUsd6((bi(review!.totalUsd6) - bi(review!.funding.bridgeUsd6)).toString())} Solana + ${fmtUsd6(review!.funding.bridgeUsd6)} from Arc` : "Your Solana USDC"}</dd></div>
       <div><dt>Lands in</dt><dd>Your Solana wallet</dd></div>
@@ -567,6 +580,10 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
         : <button className="button primary full lg" disabled>{quoting ? <><Spinner /> Getting a price…</> : `Buy ${usd6 ? fmtUsd6(usd6) : ""}`}</button>}
       <p className="fineprint center"><ShieldCheck size={14} /> You sign every step. Nothing moves without you.</p>
     </div>
+    <Sheet open={gasOpen} onClose={() => setGasOpen(false)} title="Solana gas">
+      <FeePicker views={gasViews} loading={fo.loading} error={!!fo.error} onReload={fo.reload} value={gasView?.mode ?? null} suggested={lastGas} disabled={false} onPick={pickGas} />
+      <div className="dock"><button className="button primary full lg" onClick={() => setGasOpen(false)}>Done</button></div>
+    </Sheet>
     <Sheet open={!!arcPlan} onClose={() => { if (phase === "review") { setArcPlan(null); setPhase("idle"); } }} title={`Approve ${arcLabels.length} step${arcLabels.length > 1 ? "s" : ""} on Arc`}>
       <RouteStrip running={phase !== "review"} done={arcDone === arcLabels.length && arcLabels.length > 0} />
       <p className="sub">Moves {fmtUsd6(review?.funding.bridgeUsd6)} of your Arc USDC to your own Solana wallet, then buys {d.token}. You approve once here; your wallet then signs each step in order.</p>

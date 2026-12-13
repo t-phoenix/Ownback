@@ -61,6 +61,7 @@ export function installMocks() {
     sol: { available: true, address: 'Demo2222222222222222222222222222222222222222', balanceLamports: '50000000', needLamports: '3069960', gasLamports: 105000, rentLamports: 2074080, keepLamports: 890880, needUsd6: '330000' },
     gasless: { available: false, reason: 'below_minimum', minUsd6: '5000000', rows: [{ assetId: 'demo', ok: false, reason: 'below_minimum', minUsd6: '5000000', feeBps: 1000, feeUsd6: '45000' }] },
   });
+  api.feeOptions = (_a, _u) => api.buyFeeOptions('demo');
   api.buySwap = async (_b, assetId) => ({ action: { kind: 'sol_tx', txBase64: 'AA==', feePayer: 'relay', summary: `Buy ${assetId}` }, estQty: '0.1', token: 'AAPLx' });
   api.buySwapSubmit = async (_b, assetId) => {
     await wait(600);

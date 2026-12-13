@@ -7,7 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api, type BuyEntry, type BuyOption, type BuyProgress, type BuyRow, type FeeMode, type Jar, type SignableAction } from '../../../frontend/lib/api';
-import { feeErrorCopy, feeModeViews, type FeeModeView } from '../../../frontend/lib/fee-modes';
+import { feeErrorCopy, feeModeViews, gasForBatch, type FeeModeView } from '../../../frontend/lib/fee-modes';
 import { dollarsToUsd6, usd6ToDollarsInput } from '../../../frontend/lib/amounts';
 import { assetName, toneFor } from '../../../frontend/lib/assets';
 import { errorCopy, pipelineCopy } from '../../../frontend/lib/copy';
@@ -240,10 +240,10 @@ const STAGES: { key: string; label: string; doneAfter: BuyProgress['status'][] }
 function elapsed(from: string) { const s = Math.max(0, Math.round((Date.now() - new Date(from).getTime()) / 1000)); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; }
 
 /** Last gas choice this app session, shown as "Last used" (never auto-used). shortcut: memory only, persist it if users ask. */
-let lastMode: FeeMode | null = null;
+export const lastGas: { mode: FeeMode | null } = { mode: null };
 
 /** D50: three ways to pay Solana gas, each with its exact costs; unavailable ones say why and how to turn them on. */
-function FeePicker({ views, loading, error, onReload, value, disabled, onPick }: {
+export function FeePicker({ views, loading, error, onReload, value, disabled, onPick }: {
   views: FeeModeView[] | null; loading: boolean; error: boolean; onReload: () => void; value: FeeMode | 'legacy' | null; disabled: boolean; onPick: (m: FeeMode | 'legacy') => void;
 }) {
   const { c } = useTheme();
@@ -263,7 +263,7 @@ function FeePicker({ views, loading, error, onReload, value, disabled, onPick }:
             <HStack gap={8}>
               {on && <Check size={16} color={c.primary} />}
               <T v="body" bold>{v.title}</T>
-              {!on && v.available && lastMode === v.mode && <T v="small" bold color={c.good}>Last used</T>}
+              {!on && v.available && lastGas.mode === v.mode && <T v="small" bold color={c.good}>Last used</T>}
             </HStack>
             <T v="small">{v.available ? v.sub : v.off}</T>
           </Pressable>
@@ -274,7 +274,7 @@ function FeePicker({ views, loading, error, onReload, value, disabled, onPick }:
         </View>;
       })}
     </View>}
-    {views && !value && <T v="small">Nothing is signed until you pick one.</T>}
+    {views && <T v="small">Picking an option doesn't sign anything.</T>}
   </Card>;
 }
 
@@ -293,10 +293,12 @@ export function BuyDone({ batchId }: { batchId: string }) {
   const [routeChanged, setRouteChanged] = useState<BuyEntry | null>(null);
   // D50: the buyer picks who pays Solana gas before any swap is signed.
   // 'legacy': options couldn't load (e.g. an older server); the relay pays as before D50.
-  const [feeMode, setFeeMode] = useState<FeeMode | 'legacy' | null>(null);
+  const [feeMode, setFeeMode] = useState<FeeMode | 'legacy' | null>(() => gasForBatch.get(batchId) ?? null);
+  // Picking only selects; signing starts from the main button, or right away when the pick came with the Buy tap.
+  const [armed, setArmed] = useState(() => gasForBatch.has(batchId));
   const swappable = !!d && (d.status === 'swap_ready' || d.status === 'swapping' || d.status === 'failed' || d.status === 'done_partial') && d.entries.some(e => e.status !== 'bought');
   const fo = useApi(swappable ? `fee:${batchId}` : null, () => api.buyFeeOptions(batchId));
-  const pickMode = (m: FeeMode | 'legacy') => { setFeeMode(m); if (m !== 'legacy') lastMode = m; auto.current = false; };
+  const pickMode = (m: FeeMode | 'legacy') => { setFeeMode(m); setArmed(false); if (m !== 'legacy') lastGas.mode = m; auto.current = false; };
 
   const swapOne = useCallback(async (e: BuyEntry, best = false) => {
     if (!feeMode) { setErr('Pick how to pay the Solana gas first.'); return; }
@@ -318,12 +320,12 @@ export function BuyDone({ batchId }: { batchId: string }) {
   // Auto-sign only fresh quoted rows — paused ones wait for an explicit Retry so we don't loop failures.
   const auto = useRef(false);
   useEffect(() => {
-    if (!d || !feeMode || auto.current || signing || retrying || (d.status !== 'swap_ready' && d.status !== 'swapping')) return;
+    if (!d || !feeMode || !armed || auto.current || signing || retrying || (d.status !== 'swap_ready' && d.status !== 'swapping')) return;
     const pending = d.entries.filter(e => e.status === 'quoted' && !e.error);
     if (!pending.length) return;
     auto.current = true;
     (async () => { for (const e of pending) await swapOne(e); })();
-  }, [d, feeMode, signing, retrying, swapOne]);
+  }, [d, feeMode, armed, signing, retrying, swapOne]);
 
   const retryPipeline = async () => {
     setRetrying(true); setErr(null); auto.current = false;
@@ -332,6 +334,8 @@ export function BuyDone({ batchId }: { batchId: string }) {
     finally { setRetrying(false); }
   };
 
+  const views = fo.data && d ? feeModeViews(fo.data, Object.fromEntries(d.entries.map(e => [e.assetId, e.amountUsd6]))) : null;
+  const quotedLeft = d?.entries.filter(e => e.status === 'quoted' && !e.error).length ?? 0;
   const bought = d?.entries.filter(e => e.status === 'bought') ?? [];
   const open = d?.entries.filter(e => e.status !== 'bought') ?? [];
   const canSwap = d && (d.status === 'swap_ready' || d.status === 'swapping' || d.status === 'failed' || d.status === 'done_partial');
@@ -362,7 +366,9 @@ export function BuyDone({ batchId }: { batchId: string }) {
     {!!batchErr && <Note kind="error">{`${d?.status === 'attesting' || d?.status === 'minting' ? 'Still working: ' : ''}${batchErr}`}</Note>}
     {err && <Note kind="error">{err}</Note>}
     {!d && !b.error && <Skeleton h={180} />}
-    {swappable && <FeePicker views={fo.data ? feeModeViews(fo.data, Object.fromEntries(d!.entries.map(e => [e.assetId, e.amountUsd6]))) : null} loading={fo.loading} error={!!fo.error} onReload={fo.reload} value={feeMode} disabled={!!signing} onPick={pickMode} />}
+    {swappable && <FeePicker views={views} loading={fo.loading} error={!!fo.error} onReload={fo.reload} value={feeMode} disabled={!!signing} onPick={pickMode} />}
+    {swappable && feeMode && !armed && quotedLeft > 0 && <Btn lg disabled={!!signing || retrying} onPress={() => { haptic('medium'); setArmed(true); }}
+      label={`Sign and buy · ${feeMode === 'legacy' ? 'Ownback pays gas' : views?.find(v => v.mode === feeMode)?.title ?? 'gas picked'}`} />}
     {d && <Card pad={false}>
       {stages.map(st => {
         const done = st.doneAfter.includes(d.status);

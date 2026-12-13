@@ -7,6 +7,10 @@ import { fmtUsd6 } from "./money";
 
 export const FEE_MODE_KEY = "ob:feeMode";
 
+/** Gas choice made on the buy screen, handed to the buy's progress screen; tapping Buy was the go-ahead to sign with it.
+ *  shortcut: memory only, so a reload falls back to picking again on the progress screen; fine until buys outlive a page load. */
+export const gasForBatch = new Map<string, FeeMode>();
+
 /** Lamports as SOL, up to 6 decimals, no trailing zeros. */
 export function fmtSol(lamports: string | number | bigint | undefined | null): string {
   let n: bigint;

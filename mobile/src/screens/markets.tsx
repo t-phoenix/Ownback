@@ -1,10 +1,10 @@
 /** Port of frontend/components/screens/markets.tsx: the Markets list, the asset page and its buy/sell forms. */
 import * as Clipboard from 'expo-clipboard';
-import { Copy, Search, Star } from 'lucide-react-native';
+import { ChevronRight, Copy, Search, Star } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
-import { api, type Candle, type ChartRange, type MarketBuyReview, type MarketDetail, type NetworkFees, type SellReview, type SellSize } from '../../../frontend/lib/api';
+import { api, type Candle, type ChartRange, type FeeMode, type MarketBuyReview, type MarketDetail, type NetworkFees, type SellReview, type SellSize } from '../../../frontend/lib/api';
 import { assetName, toneFor } from '../../../frontend/lib/assets';
 import { errorCopy, marketCopy as copy } from '../../../frontend/lib/copy';
 import { ago, change, estQty, fmtBps, fmtCompact, fmtFee, fmtPrice, filterMarkets, isStale, isThin, pctOfUsd6, qtyValueUsd6, signedUsd, sortMarkets, sparkPoints, usMarketCopy } from '../../../frontend/lib/markets';
@@ -16,7 +16,8 @@ import { ArcPlanSheet, MIN_BUY_USD6, SafeNote, bi, codeOf, detailsOf } from '../
 import { useApp } from '../nav';
 import { useTheme } from '../theme';
 import { Btn, Card, Chip, Chips, ConfirmAction, Empty, ErrorState, FlowHead, HStack, LinkText, Lines, Monogram, Note, Row, Screen, Section, Segmented, Sheet, Skeleton, SkeletonList, T, haptic } from '../ui';
-import { useBuyRunner } from './buy';
+import { FeePicker, lastGas, useBuyRunner } from './buy';
+import { feeModeViews, gasForBatch } from '../../../frontend/lib/fee-modes';
 
 const CHIPS: [string, string][] = [['all', 'All'], ['yours', 'Yours'], ['starred', 'Starred'], ['stock', 'Stocks'], ['index', 'Index funds'], ['commodity', 'Commodities']];
 const RANGES: ChartRange[] = ['1D', '1W', '1M', '3M', '1Y', 'ALL'];
@@ -206,10 +207,10 @@ export function MarketAsset({ id, trade, trades }: { id: string; trade?: 'buy' |
 const sourceWord = { jar: 'From jar', market: 'Market', holding: 'From Holdings' } as const;
 const when = (iso: string) => new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-function CostLines({ fee, amountUsd6, network }: { fee: string; amountUsd6: string; network?: NetworkFees }): [string, string][] {
+function CostLines({ fee, amountUsd6, network, gas }: { fee: string; amountUsd6: string; network?: NetworkFees; gas?: ReactNode }): [string, ReactNode][] {
   return [['Swap fee', fmtFee(fee, amountUsd6)],
     ...(network?.arcUsd6 && BigInt(network.arcUsd6) > 0n ? [['Arc network', `${BigInt(network.arcUsd6) < 10_000n ? 'Under $0.01' : `≈ ${fmtUsd6(network.arcUsd6)}`} from your Arc USDC`] as [string, string]] : []),
-    ['Solana network', network?.solanaPaidBy === 'buyer' ? 'You pick at signing: USDC, SOL or gasless' : 'Paid by Ownback']];
+    ['Solana network', gas ?? (network?.solanaPaidBy === 'buyer' ? 'You pick at signing: USDC, SOL or gasless' : 'Paid by Ownback')]];
 }
 
 const QUOTE_EVERY_S = 15;
@@ -270,6 +271,18 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
   const left = useDebouncedQuote(`${usd6}`, valid && idle && d.tradable.buy, quote);
   const row = review?.row;
   const fresh = !!review && !!usd6 && review.row.amountUsd6 === usd6;
+  // D50: pick how Solana gas is paid here, before Buy; tapping Buy is the go-ahead to sign with it.
+  const { c } = useTheme();
+  const [gas, setGas] = useState<FeeMode | null>(null);
+  const [gasOpen, setGasOpen] = useState(false);
+  const fo = useApi(row && fresh && row.selectable ? `feeopt:${d.assetId}:${row.amountUsd6}` : null, () => api.feeOptions(d.assetId, row!.amountUsd6));
+  const gasViews = fo.data && row ? feeModeViews(fo.data, { [d.assetId]: row.amountUsd6 }) : null;
+  const usable = (m: FeeMode | null) => gasViews?.find(v => v.mode === m && v.available);
+  const gasView = usable(gas) ?? usable(lastGas.mode) ?? gasViews?.find(v => v.available); // their pick, else last used, else the first that works
+  const gasRow = gasViews && <Pressable onPress={() => setGasOpen(true)} accessibilityRole="button" accessibilityLabel={`Solana gas: ${gasView?.title ?? 'none available'}. Change`} hitSlop={8} style={{ flexShrink: 1, marginLeft: 12, alignItems: 'flex-end' }}>
+    <HStack gap={4}><T v="body" bold color={c.primaryText}>{gasView?.title ?? 'No way to pay gas right now'}</T><ChevronRight size={14} color={c.primaryText} /></HStack>
+    <T v="small">{gasView?.sub ?? 'Tap to see why'}</T>
+  </Pressable>;
   if (!d.tradable.buy) return <Note kind="error">{d.tradable.reason === 'relay_off' ? copy.relayOff : copy.noRoute}</Note>;
   const setA = (v: string) => { setAmt(v); setNote(null); };
   return <View style={{ gap: 12 }}>
@@ -286,7 +299,7 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
     {!local && row && fresh && review && <Card><Lines rows={[
       ['Price', `${fmtPrice(row.price.usd6PerUnit)} per ${row.token ?? d.token}`],
       ...(row.minQty && row.minQty !== '0' ? [['Least you get', `${row.minQty} ${row.token ?? d.token}`] as [string, string]] : []),
-      ...CostLines({ fee: row.fees.totalUsd6, amountUsd6: row.amountUsd6, network: bi(review.funding.bridgeUsd6) > 0n ? review.network : { solanaPaidBy: review.network?.solanaPaidBy ?? 'buyer' } }),
+      ...CostLines({ fee: row.fees.totalUsd6, amountUsd6: row.amountUsd6, network: bi(review.funding.bridgeUsd6) > 0n ? review.network : { solanaPaidBy: review.network?.solanaPaidBy ?? 'buyer' }, gas: gasRow || undefined }),
       ['Pays from', bi(review.funding.bridgeUsd6) > 0n ? `${fmtUsd6((bi(review.totalUsd6) - bi(review.funding.bridgeUsd6)).toString())} Solana + ${fmtUsd6(review.funding.bridgeUsd6)} from Arc` : 'Your Solana USDC'],
       ['Lands in', 'Your Solana wallet'],
     ]} /></Card>}
@@ -297,9 +310,13 @@ function BuyForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null }
     {note && <Note>{note}</Note>}
     {valid && idle && review && <T v="small" center>New price in {left} s</T>}
     {runner.phaseLabel ? <Btn lg busy disabled label={runner.phaseLabel} />
-      : valid && row?.selectable && fresh ? <ConfirmAction label={`Buy ${fmtUsd6(usd6)}`} onConfirm={() => { setErr(null); setNote(null); void runner.start(() => api.buy(review!.quoteId)); }} />
+      : valid && row?.selectable && fresh ? <ConfirmAction label={`Buy ${fmtUsd6(usd6)}`} onConfirm={() => { setErr(null); setNote(null); void runner.start(async () => { const s = await api.buy(review!.quoteId); if (gasView) gasForBatch.set(s.batchId, gasView.mode); return s; }); }} />
       : <Btn lg disabled busy={quoting} label={quoting ? 'Getting a price…' : `Buy ${usd6 ? fmtUsd6(usd6) : ''}`} />}
     <SafeNote />
+    <Sheet open={gasOpen} onClose={() => setGasOpen(false)} title="Solana gas">
+      <FeePicker views={gasViews} loading={fo.loading} error={!!fo.error} onReload={fo.reload} value={gasView?.mode ?? null} disabled={false} onPick={m => { if (m !== 'legacy') { setGas(m); lastGas.mode = m; } }} />
+      <Btn lg label="Done" onPress={() => setGasOpen(false)} />
+    </Sheet>
     <ArcPlanSheet {...runner.sheet} bridgeUsd6={review?.funding.bridgeUsd6} what={`then buys ${d.token}`} onApprove={() => { haptic('medium'); void runner.runArc(); }} onCancel={runner.cancel} />
   </View>;
 }

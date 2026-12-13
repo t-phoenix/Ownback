@@ -195,6 +195,7 @@ export const api = {
   /** `best` after ROUTE_CHANGED: continue on the best route over every exchange. */
   buySwap: (batchId: string, assetId: string, best = false, feeMode?: FeeMode) => send<{ action: SolAction; estQty: string; token: string; route?: string[]; feeMode?: FeeMode; networkFeeUsd6?: Usd6; networkFeeLamports?: string; jupiterFeeBps?: number }>("POST", `/buys/${batchId}/swaps/${encodeURIComponent(assetId)}`, { ...(best ? { route: "best" } : {}), ...(feeMode ? { feeMode } : {}) }),
   buyFeeOptions: (batchId: string) => get<FeeOptions>(`/buys/${batchId}/fee-options`),
+  feeOptions: (assetId: string, amountUsd6: string) => get<FeeOptions>(`/fee-options?assetId=${encodeURIComponent(assetId)}&amountUsd6=${amountUsd6}`),
   relay: () => get<Relay>("/relay"),
   buySwapSubmit: (batchId: string, assetId: string, signedTx: string) => send<{ status: "bought"; venueTx: string; explorerUrl: string; qty: string; spentUsd6: Usd6 }>("POST", `/buys/${batchId}/swaps/${encodeURIComponent(assetId)}/submit`, { signedTx }),
   buyRetry: (batchId: string) => send<{ status: BuyStatus }>("POST", `/buys/${batchId}/retry`, {}),
