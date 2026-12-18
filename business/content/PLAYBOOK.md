@@ -271,6 +271,7 @@ _Empty until we have results. The engine adds a rule only after 3 or more videos
 
 ## Open questions
 
+- **Q-C5 (2026-12-18):** most Shorts get under 10 views. Proposed reset (pause the 10-a-day engine, 3 human-reviewed Shorts a week, story-led formats, view gates): [RESET.md](RESET.md). Awaiting the owner's decision and the channel analytics.
 - **Q-C1:** the required crypto/VDA and tokenized-stock disclaimer for where the team is based and where the content is seen. Needs a qualified person.
 - **Q-C2:** ~~who narrates~~ **Decided 2 Dec 2026 (D10):** Chatterbox Turbo cloned from a Kokoro voice blend. Blend chosen: **june** (D15). Speed measured: 3.4–5× real time on the M2's CPU, fine for overnight batches ([PIPELINE §2](PIPELINE.md#2-the-voice-free-expressive-and-ours)). Closed.
 - **Q-C3:** ~~which countries we make content for~~ **Decided 2 Dec 2026:** borderless. Examples in $, no country targeting, and the only availability line is "not offered to US persons".
