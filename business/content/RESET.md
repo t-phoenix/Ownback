@@ -2,7 +2,25 @@
 
 **Status:** proposal, 2026-12-18. Nothing here is in force until the owner approves it and it goes into [PLAYBOOK.md](PLAYBOOK.md) as D30. It changes the rules the engine follows, not the engine's code: that lives in `~/ownback-jobs`.
 
-**Why now:** most Shorts get under 10 views on YouTube, Instagram and X (owner's report, 2026-12-18). The channel analytics haven't been pulled yet (see §7), so the diagnosis below rests on the repo's own record (PLAYBOOK D20–D29) plus published research. Check it against the numbers before acting on it.
+**Why now:** most Shorts get under 10 views (owner's report, 2026-12-18). The YouTube numbers below confirm it. Instagram and X need a login to read, so they're still to pull (§7).
+
+## 0. The YouTube numbers (public channel page, read 2026-12-18)
+
+- **4 subscribers, 115 videos.** The page shows the 48 newest public Shorts: **429 views in total, median 6, 34 of 48 under 10, 3 with none.**
+- **It's getting worse:** the older 24 have a median of 7 views; the newer 24, **3.5**.
+- **The numbered country series ("Part N", D29) does no better than the rest:** median 5 (15 videos) against 6 for everything else. The "75% of views" signal behind D29 came from 2 early videos and hasn't held up.
+- **The six best,** and what they share:
+
+| Views | Title | What it has |
+|---|---|---|
+| 80 | How to Invest in US Stocks From India: A Dollar Now Costs 37% More | A question people search for, a specific audience (India), a personal stake |
+| 30 | AI Jobs Online: Your Manager Says 'Testing AI.' Check Tasks | A fear people feel right now |
+| 27 | Netflix Blockbuster Deal: Ask What It's Worth to the Buyer First | A famous company story |
+| 21 | Rupee vs Dollar: Papa's ₹68.04 vs Aarav's ₹92.97 Rate | India, a family, then vs now |
+| 20 | Solo Founder Reality Check: Easier to Start, Harder to Fund | A founder's point of view |
+| 17 | Bitcoin Pizza Story: Why Hold a Coin Without a Sell Price? | A famous money story |
+
+  Even the best is tiny, so this is a hint, not proof: **searchable questions, India, famous stories and personal stakes beat rankings of macro statistics.** The titles also read as machine-written (two numbers plus a cryptic tag: "Ask First", "Widen It.", "Skip the Rank"), which a viewer doesn't finish reading.
 
 ---
 
@@ -32,7 +50,7 @@ Nobody can promise views, and a target we can't keep is worse than none. These a
 
 | Window | Per-video target (median of the period) | Channel target | If missed |
 |---|---|---|---|
-| Weeks 1–2 | 300 views on YT, 500 reach on IG, 1,000 impressions on X; 60% average viewed on Shorts; 3 comments | +50 followers in total | Fine: the channel is recovering. Look at swipe-away rate, not views |
+| Weeks 1–2 | 300 views on YT, 500 reach on IG, 1,000 impressions on X; 60% average viewed on Shorts; 3 comments | +50 followers in total | Fine: the channel is recovering. Look at swipe-away rate, not views. Our current median is 6 |
 | Weeks 3–4 | 1,000 views on YT; 2,000 IG reach; 1 save per 100 views on carousels; 10 comments | +200 followers; 20 visits to ownback.tech from social | Drop the worst series; double the best |
 | Weeks 5–8 | 1 video in 5 at **10,000+ views** (an "outlier"); shares ≥ 1% of views | +1,000 followers; 100 site visits; 20 app sign-ups attributed to social (UTM) | If no outlier by week 8, the format is wrong, not the volume: change the story shape, not the posting rate |
 | Month 3+ | 1 video a month at **100,000+**; one at 1M is a stretch goal, not a plan | 5,000 followers across platforms | — |
@@ -78,7 +96,7 @@ The site already has the right tools: the `/what-if` calculator, the `/learn/*` 
 
 ## 7. Analytics still to pull
 
-This session couldn't reach the channels: the API keys live on the owner's Mac (`~/ownback-jobs/content/engine/.env`), and this cloud session's network blocks youtube.com, instagram.com and x.com. To fill the table, either run this on the Mac or allow those hosts:
+The public YouTube page is in §0. Retention, swipe-away rate and traffic sources are Studio-only, and Instagram and X show nothing without a login. The API keys live on the owner's Mac (`~/ownback-jobs/content/engine/.env`), so pull these there:
 
 | Platform | What | Where |
 |---|---|---|
