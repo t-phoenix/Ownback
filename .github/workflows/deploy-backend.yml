@@ -1,0 +1,33 @@
+# Render's own auto-deploy skips some pushes (Nov–Dec 2026), so call the deploy hook ourselves
+# whenever backend code lands on main. Needs repo secret RENDER_DEPLOY_HOOK (same value as backend/.env).
+name: Deploy backend
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Trigger Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          [ -n "$HOOK" ] || { echo "::error::Add the RENDER_DEPLOY_HOOK repo secret"; exit 1; }
+          curl -fsS -X POST "$HOOK" -o /dev/null
+      - name: Wait for this commit on /api/health
+        run: |
+          want="${GITHUB_SHA::7}"
+          for i in $(seq 1 40); do
+            got=$(curl -fsS --max-time 30 https://app.ownback.tech/api/health | sed -n 's/.*"commit":"\([^"]*\)".*/\1/p' || true)
+            [ "$got" = "$want" ] && { echo "Live: $got"; exit 0; }
+            echo "Live: ${got:-?}, waiting for $want"; sleep 20
+          done
+          echo "::error::Render did not serve $want within ~13 min"; exit 1
