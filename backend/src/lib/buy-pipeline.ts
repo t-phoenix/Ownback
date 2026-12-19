@@ -15,6 +15,7 @@ import { usdcAtaBytes32 } from './solana-ata.js';
 import { newId } from './ids.js';
 import { mockChain } from './env.js';
 import { pipelineError } from './pipeline-error.js';
+import { recentlyActive } from './activity.js';
 
 export const VAULT_ABI = parseAbi([
   'function solanaRecipient(address) view returns (bytes32)',
@@ -206,7 +207,10 @@ export async function advanceMove(id: string): Promise<void> {
 
 /** In-process worker (Render runs one long-lived Node). Polls work waiting on Iris, Solana or Arc. */
 export function startBuyWorker(intervalMs = 5_000): void {
+  let inFlight = true; // check once at boot for work left from before a restart
   const tick = async () => {
+    // Polling every 5s around the clock kept Neon awake 24/7 and burned the free quota (Dec 2026).
+    if (!inFlight && !recentlyActive()) return;
     try {
       const sql = getSql();
       const rows = await sql<{ id: string }[]>`
@@ -215,6 +219,7 @@ export function startBuyWorker(intervalMs = 5_000): void {
       const moves = await sql<{ id: string }[]>`
         SELECT id FROM withdrawals WHERE status = 'attesting' AND created_at > now() - interval '2 hours'
       `;
+      inFlight = rows.length + moves.length > 0;
       await Promise.all([...rows.map((r) => advanceBatch(r.id)), ...moves.map((m) => advanceMove(m.id))]);
     } catch {
       /* DB blip: next tick */

@@ -14,6 +14,8 @@ import { marketRoutes } from './routes/markets.js';
 import { exchangeRoutes } from './routes/exchanges.js';
 import { loanRoutes } from './routes/loans.js';
 import { mockChain } from './lib/env.js';
+import { markActive } from './lib/activity.js';
+import { jsonError } from './lib/http.js';
 
 export function createApp() {
   const app = new Hono().basePath('/api');
@@ -25,6 +27,13 @@ export function createApp() {
       credentials: true,
     }),
   );
+  // Health pings (GitHub keep-awake) must not count as activity, or the DB never sleeps.
+  app.use('*', async (c, next) => {
+    if (!c.req.path.endsWith('/health')) markActive();
+    await next();
+  });
+  // Routes without their own try/catch (e.g. seed nonce) used to return a bare text 500.
+  app.onError((err, c) => jsonError(c, err));
 
   // commit lets anyone spot a stale deploy (Render sets RENDER_GIT_COMMIT).
   app.get('/health', (c) =>

@@ -85,7 +85,8 @@ function PrivySession({ children }: { children: ReactNode }) {
   }, [isOpen, authenticated]);
 
   // Privy remembers the Google login; if our session cookie expired, swap a fresh token silently.
-  useEffect(() => { if (ready && authenticated && me === null && !busy) exchange(); }, [ready, authenticated, me, busy, exchange]);
+  // After a failure, wait for the user's Try again: auto-retrying looped POST /auth/privy (18 Dec outage).
+  useEffect(() => { if (ready && authenticated && me === null && !busy && !error) exchange(); }, [ready, authenticated, me, busy, error, exchange]);
 
   // Privy creates both embedded wallets just after a first login, so the first exchange can miss them.
   // Re-sync every 2s (at most WALLET_SYNC_TRIES) until the API knows both addresses.

@@ -7,6 +7,7 @@
  */
 import { getSql } from '../../db/client.js';
 import { envFlag } from '../env.js';
+import { recentlyActive } from '../activity.js';
 import { jupiterPricesUsd6 } from '../jupiter-price.js';
 import { TICK_EVERY_MS, TICK_KEEP_MS } from '../../shared/markets.js';
 import { marketAssets } from './catalog.js';
@@ -37,6 +38,8 @@ export function startMarketsWorker(): void {
     warming = true;
     try {
       await warmPrices();
+      // shortcut: no ticks (chart gaps) while nobody uses the app, so Neon can suspend; move to a cron if history matters
+      if (!recentlyActive()) return;
       if (Date.now() - lastTick >= TICK_EVERY_MS) { lastTick = Date.now(); await writeTicks(await hotSet()).catch(() => 0); }
       if (Date.now() - lastClean >= 6 * 3_600_000) {
         lastClean = Date.now();

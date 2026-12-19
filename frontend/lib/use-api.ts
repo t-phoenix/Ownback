@@ -72,7 +72,8 @@ export function useApi<T>(key: string | null, load: () => Promise<T>, opts: { po
     const doc = typeof document === "undefined" ? null : document;
     const onFocus = () => { if (doc?.visibilityState === "visible") reload(); };
     doc?.addEventListener("visibilitychange", onFocus);
-    const t = opts.pollMs ? setInterval(reload, opts.pollMs) : undefined;
+    // Hidden tabs don't poll: a forgotten tab kept the DB awake all night. visibilitychange reloads on return.
+    const t = opts.pollMs ? setInterval(() => { if (doc?.visibilityState !== "hidden") reload(); }, opts.pollMs) : undefined;
     return () => { listeners.delete(reload); doc?.removeEventListener("visibilitychange", onFocus); if (t) clearInterval(t); };
   }, [key, reload, opts.pollMs]);
 

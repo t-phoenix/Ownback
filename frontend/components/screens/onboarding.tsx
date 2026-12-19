@@ -31,7 +31,7 @@ export function SignIn() {
       <h1 className="h-display">Own a piece of what you buy.</h1>
       <p className="lede left">A small share of every purchase goes into the companies behind it.</p>
       <div className="welcome-actions">
-        <button className="button primary full lg" disabled={busy || !configured} onClick={() => { haptic(8); signIn(); }}><Mail size={18} /> {busy ? "Signing in…" : "Continue with Google"}</button>
+        <button className="button primary full lg" disabled={busy || !configured} onClick={() => { haptic(8); signIn(); }}><Mail size={18} /> {busy ? "Signing in…" : error && error !== "GEO_BLOCKED" ? "Try again" : "Continue with Google"}</button>
         {!configured && <p className="error" role="alert">Sign-in isn't set up on this deployment yet.</p>}
         {configured && error && <p className="error" role="alert">{errorCopy(error)}</p>}
         <p className="fineprint center">By continuing you accept the <a href="/terms">Terms</a> · <a href="/risks">Risks</a> · <a href="/privacy">Privacy</a></p>

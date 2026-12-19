@@ -30,7 +30,14 @@ export function jsonError(c: Context, err: unknown) {
     code === 'ECONNRESET' ||
     code === 'ECONNREFUSED' ||
     code === 'CONNECTION_ENDED' ||
-    code === 'CONNECTION_DESTROYED'
+    code === 'CONNECTION_DESTROYED' ||
+    code === 'ENOTFOUND' ||
+    code === 'EAI_AGAIN' ||
+    code === '57P01' || // admin_shutdown (compute suspended under us)
+    code === '57P03' || // cannot_connect_now
+    code === '53300' || // too_many_connections
+    // Neon refuses with XX000 when the compute quota is used up or the endpoint is disabled (18 Dec outage).
+    /exceeded the .*quota|endpoint .*disabled|compute .*(suspended|unavailable)/i.test(msg)
   ) {
     return c.json(new ApiError('UPSTREAM').body(), 502);
   }
