@@ -344,6 +344,16 @@ Sells (D31, extended): `GET /api/sells/review` also takes `usd6=` (sized from wh
 | POST | `/api/jobs/arkiv/refresh` | weekly | Extend Arkiv entities with < 30 days left (A17) |
 | POST | `/api/jobs/relay/watch` | every 1 min | Alert on stuck/suspicious relay outflows (A3) |
 | POST | `/api/jobs/registry/scrape-xstocks` | cron | See asset catalog above |
+| GET | `/api/status` | public | Service check before sign-in (docs/14 § Service check): `{ ok, checkedAt, services: [{ id, name, tier: 'required'\|'partial', ok, affects? }] }`. `ok` = every `required` service is up. No balances or hosts. Cached 20 s |
+
+### Admin desk ([docs/14](../docs/14-admin.md))
+
+Auth: header `x-privy-token: <Privy access token>`; the server verifies it with Privy (no DB, so it works during a DB outage) and checks the Privy user id or Google email against `ADMIN_USER_IDS`. Anyone else gets `404 NOT_FOUND`.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/admin/services` | One card per service: `{ id, name, group, tier, what, status: 'up'\|'warn'\|'down'\|'unknown', note?, metrics: [{ label, value }], fund?: { chain, token, address, uri }, links: [{ label, url }], accountEmail?, access? }` |
+| POST | `/api/admin/render/deploy` | Calls `RENDER_DEPLOY_HOOK` → `{ ok }` |
 
 
 ## Errors

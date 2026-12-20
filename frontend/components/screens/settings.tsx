@@ -152,7 +152,7 @@ export function Settings() {
 
 const chains = [["arc", "Arc"], ["solana", "Solana"], ["base", "Base"], ["ethereum", "Ethereum"], ["arbitrum", "Arbitrum"]] as const;
 
-function Qr({ value }: { value: string }) {
+export function Qr({ value }: { value: string }) {
   const [svg, setSvg] = useState("");
   useEffect(() => { QRCode.toString(value, { type: "svg", margin: 1, color: { dark: "#0E2A1F", light: "#FFFFFF" } }).then(setSvg, () => setSvg("")); }, [value]);
   // The SVG comes from the qrcode library from our own address string, never from user HTML.

@@ -123,7 +123,10 @@ function PrivySession({ children }: { children: ReactNode }) {
     me, refresh, busy, error, configured: true,
     signIn: () => { setError(null); if (authenticated) exchange(); else { setBusy(true); login({ loginMethods: ["google"] }); } },
     signOut: async () => { await api.logout().catch(() => {}); await logout().catch(() => {}); clearApiCache(); setMe(null); },
-  }), [me, refresh, busy, error, authenticated, exchange, login, logout]);
+    privyAuthed: authenticated,
+    privyLogin: () => login({ loginMethods: ["google"] }),
+    privyToken: () => getAccessToken(),
+  }), [me, refresh, busy, error, authenticated, exchange, login, logout, getAccessToken]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 

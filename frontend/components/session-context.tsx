@@ -13,6 +13,10 @@ export type Session = {
   busy: boolean;
   error: string | null;
   configured: boolean;
+  /** Admin desk (docs/14): Privy state and access token, independent of our DB session. */
+  privyAuthed?: boolean;
+  privyLogin?: () => void;
+  privyToken?: () => Promise<string | null>;
 };
 
 export const SessionCtx = createContext<Session>({
@@ -23,10 +27,11 @@ export const SessionCtx = createContext<Session>({
 export const useSession = () => useContext(SessionCtx);
 
 /** Fixture session for /shots — no Privy, no network. */
-export function MockSessionProvider({ me, children }: { me: Me | null; children: ReactNode }) {
+export function MockSessionProvider({ me, admin, children }: { me: Me | null; admin?: boolean; children: ReactNode }) {
   const value = useMemo<Session>(() => ({
     me, refresh: async () => me, busy: false, error: null, configured: true,
     signIn: () => {}, signOut: async () => {},
-  }), [me]);
+    ...(admin ? { privyAuthed: true, privyLogin: () => {}, privyToken: async () => "shot" } : {}),
+  }), [me, admin]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }

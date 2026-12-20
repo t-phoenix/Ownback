@@ -7,13 +7,22 @@ import { useSession } from "../session-context";
 import { Logo } from "../logo";
 import { Coin3D, Creative, Tilt, haptic } from "../ui";
 import { ErrorState, Skeleton } from "../states";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, type PublicStatus } from "../../lib/api";
+import { Maintenance, ServiceSplash, ServiceWarnings, useServiceStatus } from "../service-check";
 import { useApi } from "../../lib/use-api";
 import { errorCopy } from "../../lib/copy";
 import { C, fmtUsd, fmtUsd6, share } from "../../lib/money";
 import { FlowHead } from "./home";
 
+/** Service check first (docs/14): splash while checking, maintenance if a required service is down. */
 export function SignIn() {
+  const { status, check } = useServiceStatus();
+  if (status === undefined) return <ServiceSplash />;
+  if (status === "down" || !status.ok) return <Maintenance status={status} onRetry={check} />;
+  return <SignInPage status={status} />;
+}
+
+function SignInPage({ status }: { status: PublicStatus }) {
   const { signIn, busy, error, configured } = useSession();
   return <div className="welcome">
     <section className="welcome-art">
@@ -31,6 +40,7 @@ export function SignIn() {
       <h1 className="h-display">Own a piece of what you buy.</h1>
       <p className="lede left">A small share of every purchase goes into the companies behind it.</p>
       <div className="welcome-actions">
+        <ServiceWarnings status={status} />
         <button className="button primary full lg" disabled={busy || !configured} onClick={() => { haptic(8); signIn(); }}><Mail size={18} /> {busy ? "Signing in…" : error && error !== "GEO_BLOCKED" ? "Try again" : "Continue with Google"}</button>
         {!configured && <p className="error" role="alert">Sign-in isn't set up on this deployment yet.</p>}
         {configured && error && <p className="error" role="alert">{errorCopy(error)}</p>}

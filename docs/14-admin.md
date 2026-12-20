@@ -1,14 +1,41 @@
-# Admin desk (proposal)
+# Admin desk
 
-Status: **proposal, 23 Nov 2026.** Nothing here is built yet. A hidden page for the founder showing every service Ownback depends on: whether it's healthy, how much it's used, what it costs, what Ownback earns, and how to top it up. Each service can be topped up **from the desk itself** (on-chain wallets) or **through a link to its own dashboard** (hosted services). Both live side by side on every card.
+Status: **phase 1 built, 20 Dec 2026** (service cards, wallet top-ups, Render deploy, service check before sign-in). Still to do: Money, Alerts, Architecture view, audit rows, Vercel usage. A hidden page for the founder showing every service Ownback depends on: whether it's healthy, how much it's used, what it costs, what Ownback earns, and how to top it up. Each service can be topped up **from the desk itself** (on-chain wallets) or **through a link to its own dashboard** (hosted services). Both live side by side on every card.
 
 ## Access
 
 - **URL:** `app.ownback.tech/admin`. No link anywhere in the app, and `noindex`.
-- **Who:** the normal Google sign-in (Privy session), then the server checks the user against `ADMIN_USER_IDS` (Privy user ids, comma-separated). Everyone else gets a plain 404, so the page's existence isn't revealed.
+- **Who:** Google sign-in through Privy. The desk sends the Privy access token (`x-privy-token`), not our DB session, so it still works when the database is down (18 Dec Neon outage). The server verifies it with Privy and checks the Privy user id or Google email against `ADMIN_USER_IDS` (comma-separated). Everyone else gets a plain 404.
+- **Account emails:** `ADMIN_SERVICE_EMAILS` (JSON `{serviceId: email}`) is set on Render and shown only to admins; it is never committed (the repo is public).
 - **No new password and no funding keys on the server.** Top-ups are signed by the admin's own wallet (Phantom, Rabby). The server only builds the payment request.
 - **Read-only by default.** The only writes are an audit row per admin view and the alert thresholds.
 - **Privacy (docs/06):** user data is counts and sums only. No emails, addresses or shop names, same as logs.
+
+## Service check before sign-in
+
+`GET /api/status` (public, cached 20 s) probes each service with a 5 s timeout. The sign-in screen shows a splash while it runs.
+
+| Tier | Services | If down |
+|---|---|---|
+| Required | Ownback API, Neon database, Privy | "Ownback is under maintenance", funds-are-safe line, contact@ownback.tech, Check again. Sign-in is hidden |
+| Partial | 0G, gas relay (SOL above minimum), Jupiter, Circle Iris, Solana RPC, Arc RPC | One warning line each above the sign-in button; sign-in still works |
+
+If `/api/status` itself 404s (a backend older than the check), the app lets people in rather than block everyone.
+
+## Services (built)
+
+Left panel grouped by kind; each service has its own page at `/admin/<id>`.
+
+| Group | Services |
+|---|---|
+| Hosting | Vercel, Render (live vs latest main commit; **Deploy backend now** via `RENDER_DEPLOY_HOOK`) |
+| Data | Neon (DB probe, size; usage with `NEON_API_KEY` + `NEON_PROJECT_ID`) |
+| Auth | Privy (users, 30-day active), Google Cloud (Gmail OAuth) |
+| AI | 0G Compute (healthy private models, calls in 7 days) |
+| Gas and money | Solana relay (SOL balance, Solana Pay top-up + QR), Arc keeper (USDC gas, EIP-681 link + QR), Ownback fee account |
+| Trading | Jupiter, xStocks, Kamino |
+| Chains | Circle CCTP + Iris, Solana RPC, Arc RPC (provider host only), Arkiv (writer top-up) |
+| Tooling | Cloudflare, GitHub |
 
 ## Layout
 

@@ -24,6 +24,7 @@ import { Receipts } from "./screens/receipts";
 import { Settings, Funds } from "./screens/settings";
 import { DeleteWallet, Send } from "./screens/wallet";
 import { SignIn, Rules } from "./screens/onboarding";
+import { AdminDesk } from "./admin";
 import { ScreenBoundary } from "./states";
 
 /* Markets loads its own chunk (chart library included) only when opened. */
@@ -85,18 +86,19 @@ function Shell({ initialPath }: { initialPath: string }) {
 
   const [route, query] = path.split("?");
   const isTab = tabPaths.includes(route);
-  const isBare = route === "/signin" || route.startsWith("/onboarding");
+  const isAdmin = route === "/admin" || route.startsWith("/admin/");
+  const isBare = route === "/signin" || route.startsWith("/onboarding") || isAdmin;
 
   /* Session gate: signed out → Sign in; signed in on Sign in → rules (first time) or Home. */
   useEffect(() => {
-    if (me === undefined) return;
+    if (me === undefined || isAdmin) return; // the desk has its own auth and works while the DB is down
     if (me === null && route !== "/signin") { history.replaceState({}, "", "/signin"); setPath("/signin"); }
     if (!me) return;
     // Rules are set once; after that they live in Settings. Onboarded users never see the rules screen again.
     const to = !me.onboarded ? (route === "/onboarding/rules" || route === "/funds" ? null : "/onboarding/rules")
       : route === "/signin" || route === "/onboarding/rules" ? "/" : null;
     if (to) { history.replaceState({}, "", to); setPath(to); }
-  }, [me, route]);
+  }, [me, route, isAdmin]);
 
   /* Desktop: single-key shortcuts. Reaching for the keyboard is faster than the mouse for regulars. */
   useEffect(() => {
@@ -162,7 +164,8 @@ function Shell({ initialPath }: { initialPath: string }) {
   const seg = route.split("/").filter(Boolean);
   let screen: React.ReactNode;
   // The landing renders on the server too, so crawlers and slow phones see real content, not a spinner.
-  if (me === undefined && route === "/signin") screen = <SignIn />;
+  if (isAdmin) screen = <AdminDesk serviceId={seg[1]} />;
+  else if (me === undefined && route === "/signin") screen = <SignIn />;
   else if (me === undefined) screen = <div className="splash" aria-busy="true"><Logo /></div>;
   else if (route === "/signin" || me === null) screen = <SignIn />;
   else if (route === "/onboarding/rules") screen = <Rules />;

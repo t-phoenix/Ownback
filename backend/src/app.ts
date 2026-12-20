@@ -13,6 +13,7 @@ import { assetRoutes } from './routes/assets.js';
 import { marketRoutes } from './routes/markets.js';
 import { exchangeRoutes } from './routes/exchanges.js';
 import { loanRoutes } from './routes/loans.js';
+import { statusRoutes } from './routes/status.js';
 import { mockChain } from './lib/env.js';
 import { markActive } from './lib/activity.js';
 import { jsonError } from './lib/http.js';
@@ -40,6 +41,7 @@ export function createApp() {
     c.json({ ok: true, commit: (process.env.RENDER_GIT_COMMIT ?? 'dev').slice(0, 7), mockChain: mockChain() }),
   );
 
+  app.route('/', statusRoutes);
   app.route('/', authRoutes);
   app.route('/', meRulesHomeRoutes);
   app.route('/', depositRoutes);

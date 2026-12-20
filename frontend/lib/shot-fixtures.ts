@@ -191,7 +191,7 @@ export const rules: Rules = {
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "loan", "loan-wide"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "loan", "loan-wide", "admin-wide", "admin-service-wide"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {
@@ -298,3 +298,14 @@ export const loanMarkets: LoanMarkets = {
     { venue: "kamino", label: "Kamino Lend", maxLtvBps: 5500, liqLtvBps: 6500, rateBps: 612, minBorrowUsd6: u(1), availableUsd6: u(96_000), paused: false, recommended: false, setupFeeUsd6: u(4.41) },
   ],
 };
+
+/* ───── Admin desk (docs/14). Example cards only; addresses are placeholders. ───── */
+export const adminCards: import("./api").AdminCard[] = [
+  { id: "vercel", name: "Vercel", group: "Hosting", tier: "required", what: "Hosts the app and the marketing site; proxies /api to Render.", status: "up", metrics: [{ label: "app.ownback.tech", value: "reachable" }], links: [{ label: "Vercel dashboard", url: "https://vercel.com/dashboard" }] },
+  { id: "render", name: "Render", group: "Hosting", tier: "required", what: "Runs the backend API and its background workers.", status: "up", metrics: [{ label: "Live commit", value: "da423b5" }, { label: "Latest main", value: "da423b5" }], links: [{ label: "Render dashboard", url: "https://dashboard.render.com" }] },
+  { id: "neon", name: "Neon Postgres", group: "Data", tier: "required", what: "The database: users, sessions, purchases, jars, buys.", status: "down", note: "Your account or project has exceeded the quota.", metrics: [{ label: "Compute this period", value: "110.1 CU-h of 100 (free)" }, { label: "Quota resets", value: "2027-01-01" }], links: [{ label: "Neon console", url: "https://console.neon.tech" }] },
+  { id: "privy", name: "Privy", group: "Auth", tier: "required", what: "Google sign-in and the embedded Arc and Solana wallets.", status: "up", metrics: [{ label: "Users", value: "212" }, { label: "Active users (30d)", value: "64" }], links: [{ label: "Privy dashboard", url: "https://dashboard.privy.io" }], accountEmail: "founder@example.com" },
+  { id: "og", name: "0G Compute", group: "AI", tier: "partial", what: "Private (TEE) AI models that read receipts and run the AI jury.", status: "up", metrics: [{ label: "0G calls (7d)", value: "88 (85 ok)" }], links: [{ label: "0G", url: "https://0g.ai" }] },
+  { id: "gas", name: "Gas funding (Solana relay)", group: "Gas and money", tier: "partial", what: "Pays SOL network fees and new token-account rent for every buy and sell.", status: "warn", note: "relay SOL below minimum", metrics: [{ label: "Balance", value: "0.0041 SOL" }, { label: "Minimum", value: "0.0050 SOL" }], fund: { chain: "Solana", token: "SOL", address: "RELAY1111111111111111111111111111111111111", uri: "solana:RELAY1111111111111111111111111111111111111?amount=0.1" }, links: [{ label: "Solscan", url: "https://solscan.io" }] },
+  { id: "jupiter", name: "Jupiter", group: "Trading", tier: "partial", what: "Prices, quotes and swaps for every buy and sell.", status: "up", metrics: [{ label: "API", value: "keyed" }], links: [{ label: "Jupiter portal", url: "https://portal.jup.ag" }] },
+];

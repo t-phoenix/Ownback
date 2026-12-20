@@ -1,0 +1,53 @@
+import { Hono, type Context } from 'hono';
+import { ApiError } from '../shared/errors.js';
+import { jsonError } from '../lib/http.js';
+import { resolvePrivyIdentity } from '../lib/privy.js';
+import { adminCards, publicStatus } from '../lib/services.js';
+
+export const statusRoutes = new Hono();
+
+/** Service check before sign-in (docs/14). Public: up/down only, no balances or hosts. */
+statusRoutes.get('/status', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  return c.json(await publicStatus());
+});
+
+/**
+ * Admin auth from a Privy access token, not a DB session, so the desk works while the DB is down.
+ * Non-admins get NOT_FOUND so the desk's existence isn't revealed.
+ */
+export async function requireAdmin(c: Context): Promise<void> {
+  const allow = (process.env.ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const token = c.req.header('x-privy-token');
+  if (!allow.length || !token) throw new ApiError('NOT_FOUND');
+  let id: Awaited<ReturnType<typeof resolvePrivyIdentity>>;
+  try {
+    id = await resolvePrivyIdentity(token);
+  } catch {
+    throw new ApiError('NOT_FOUND');
+  }
+  if (!allow.includes(id.did.toLowerCase()) && !(id.email && allow.includes(id.email.toLowerCase()))) throw new ApiError('NOT_FOUND');
+}
+
+statusRoutes.get('/admin/services', async (c) => {
+  try {
+    await requireAdmin(c);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ services: await adminCards() });
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});
+
+statusRoutes.post('/admin/render/deploy', async (c) => {
+  try {
+    await requireAdmin(c);
+    const hook = process.env.RENDER_DEPLOY_HOOK;
+    if (!hook) throw new ApiError('UPSTREAM', { reason: 'RENDER_DEPLOY_HOOK not set' });
+    const r = await fetch(hook, { method: 'POST', signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new ApiError('UPSTREAM', { status: r.status });
+    return c.json({ ok: true });
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});

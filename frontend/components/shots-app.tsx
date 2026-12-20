@@ -15,6 +15,7 @@ import { SignIn } from "./screens/onboarding";
 import { Markets, MarketAsset } from "./screens/markets";
 import { Borrow, LoanPage } from "./screens/loans";
 import { installShotApi } from "../lib/install-shot-api";
+import { AdminDesk } from "./admin";
 import { me, SHOT_IDS, type ShotScreen } from "../lib/shot-fixtures";
 
 const tabs = [
@@ -48,6 +49,8 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   borrow: { path: "/borrow?asset=co:nvidia" },
   loan: { path: "/loans/loan-nvda" },
   "loan-wide": { path: "/loans/loan-nvda" },
+  "admin-wide": { path: "/admin", bare: true },
+  "admin-service-wide": { path: "/admin/gas", bare: true },
 };
 
 installShotApi();
@@ -82,11 +85,13 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "type-it") body = <TypeIt />;
   else if (screen === "markets" || screen === "markets-wide") body = <Markets />;
   else if (screen === "market-asset" || screen === "market-asset-wide") body = <MarketAsset id="co:apple" />;
+  else if (screen === "admin-wide") body = <AdminDesk />;
+  else if (screen === "admin-service-wide") body = <AdminDesk serviceId="gas" />;
   else body = <BuyDone batchId={SHOT_IDS.batch} />;
 
   const showTabs = !!cfg.tab;
 
-  return <MockSessionProvider me={cfg.bare ? null : me}>
+  return <MockSessionProvider me={cfg.bare ? null : me} admin={screen.startsWith("admin")}>
     <App.Provider value={ctx}>
       <div className="shots-stage" data-shot-ready={ready ? "1" : "0"}>
         <div className={screen.endsWith("-wide") ? "shots-wide" : "shots-phone"} data-shot={screen}>
@@ -134,5 +139,7 @@ function labelFor(s: ShotScreen) {
     borrow: "19 · Borrow — USDC against your stock",
     loan: "20 · Loan — owed, health, repay",
     "loan-wide": "20b · Loan on laptop",
+    "admin-wide": "21 · Admin desk — every service",
+    "admin-service-wide": "21b · Admin desk — gas wallet top-up",
   } as const)[s];
 }

@@ -61,6 +61,21 @@ The UI never shows the code itself.
 | `UPSTREAM`, `INTERNAL`, unknown | any | "We couldn't load this. Your money isn't affected." | Try again |
 | offline | any | "You're offline · showing what we had at {time}" | Try again |
 
+## Service check (sign-in, docs/14)
+
+Shown before Sign in. Required services: API, database, Privy. Partial services never block sign-in; they show one line each.
+
+| State | Copy | Action |
+|---|---|---|
+| Checking | "Checking Ownback is ready…" | — |
+| A required service is down | Title "Ownback is under maintenance". Body "Your funds are safe. They stay in your own wallets while we fix this." Then "Questions? Write to the developers at contact@ownback.tech." | Check again |
+| 0G down | "Receipt reading is paused. You can still sign in and type a purchase in." | — |
+| Gas wallet low | "Buying and selling may pause until our gas wallet is topped up." | — |
+| Jupiter down | "Prices and swaps may be slow right now." | — |
+| Circle Iris down | "Moves between Arc and Solana may take longer." | — |
+| Solana RPC down | "Solana balances may load slowly." | — |
+| Arc RPC down | "Arc balances and deposits may load slowly." | — |
+
 ## Add funds
 
 | State | Copy |

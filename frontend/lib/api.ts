@@ -171,7 +171,23 @@ export type LoanOpSubmit = { status: "done"; loanId: string; explorerUrl: string
 
 /* ───────── Endpoints ───────── */
 
+export type PublicService = { id: string; name: string; tier: "required" | "partial" | "info"; ok: boolean; affects?: string };
+export type PublicStatus = { ok: boolean; checkedAt: string; services: PublicService[] };
+export type AdminCard = {
+  id: string; name: string; group: string; tier: "required" | "partial" | "info"; what: string;
+  status: "up" | "warn" | "down" | "unknown"; note?: string;
+  metrics: { label: string; value: string }[];
+  fund?: { chain: string; token: string; address: string; uri: string };
+  links: { label: string; url: string }[];
+  accountEmail?: string; access?: string;
+};
+const admin = (token: string, init: RequestInit = {}) => ({ ...init, headers: { "x-privy-token": token } });
+
 export const api = {
+  /** Service check before sign-in (docs/14). */
+  status: () => apiJson<PublicStatus>("/status", { cache: "no-store" }),
+  adminServices: (token: string) => apiJson<{ services: AdminCard[] }>("/admin/services", admin(token)),
+  adminDeploy: (token: string) => apiJson<{ ok: true }>("/admin/render/deploy", admin(token, { method: "POST" })),
   authPrivy: (accessToken: string, client?: "native") => send<{ user: Me; sessionToken?: string }>("POST", "/auth/privy", { accessToken, client }),
   logout: () => send<void>("POST", "/auth/logout", {}),
   me: () => get<Me>("/me"),
