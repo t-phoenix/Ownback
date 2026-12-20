@@ -11,7 +11,7 @@ import {
   getAccountLenForMint, getAssociatedTokenAddressSync, getMint,
 } from '@solana/spl-token';
 import { ApiError } from '../shared/errors.js';
-import { ownbackFeeAccount } from './fees.js';
+import { ownbackFee, ownbackFeeAccount, ownbackFeeUsd6 } from './fees.js';
 import {
   jupiterPriceUsd6, jupiterSwapInstructions, scrubWhy, ultraMinUsd6, ultraOrder, PRIORITY_MAX_LAMPORTS, SOL_USDC,
   type JupIx, type JupiterQuote,
@@ -114,12 +114,21 @@ export type BuiltFeeSwap = {
 
 type BuyIn = { owner: string; mint: string; amountUsd6: bigint; haveUsd6: bigint; dexes?: string };
 
-/** Jupiter's instructions for a USDC → mint swap of `swapUsd6`, ready to compose. */
+/** USDC transfer from the buyer to Ownback's fee account, inside the swap tx. */
+const usdcTo = (owner: PublicKey, to: string, amount: bigint) =>
+  createTransferCheckedInstruction(getAssociatedTokenAddressSync(new PublicKey(SOL_USDC), owner), new PublicKey(SOL_USDC), new PublicKey(to), owner, amount, 6, [], TOKEN_PROGRAM_ID);
+
+/**
+ * Jupiter's instructions for a USDC → mint swap of `swapUsd6`, ready to compose.
+ * D44's Ownback fee is our own USDC transfer in the same tx, not Jupiter's platform fee: Jupiter's fee path fails
+ * simulation (error 6014, wrong token program) when the output is a Token-2022 mint, which every xStock is.
+ */
 async function swapIxs(b: BuyIn, swapUsd6: bigint, ata: PublicKey, payer?: PublicKey) {
-  const { quote, fee } = await swapQuote({ owner: b.owner, inputMint: SOL_USDC, outputMint: b.mint, amountRaw: swapUsd6, ownbackFee: true, ...(b.dexes ? { dexes: b.dexes } : {}) });
+  const own = ownbackFeeUsd6(swapUsd6);
+  const { quote } = await swapQuote({ owner: b.owner, inputMint: SOL_USDC, outputMint: b.mint, amountRaw: swapUsd6 - own, ...(b.dexes ? { dexes: b.dexes } : {}) });
   const r = await jupiterSwapInstructions({
     quoteResponse: quote.raw, userPublicKey: b.owner, destinationTokenAccount: ata.toBase58(),
-    ...(payer ? { payer: payer.toBase58() } : {}), ...(fee ? { feeAccount: fee.account } : {}),
+    ...(payer ? { payer: payer.toBase58() } : {}),
   });
   if ('why' in r) {
     const why = scrubWhy(r.why);
@@ -128,6 +137,7 @@ async function swapIxs(b: BuyIn, swapUsd6: bigint, ata: PublicKey, payer?: Publi
   }
   const budget = r.computeBudgetInstructions.map(toIx);
   const body = [...r.setupInstructions, r.swapInstruction, ...(r.cleanupInstruction ? [r.cleanupInstruction] : []), ...(r.otherInstructions ?? [])].map(toIx);
+  if (own > 0n) body.push(usdcTo(new PublicKey(b.owner), ownbackFee()!.account, own));
   return { quote, budget, body, luts: r.addressLookupTableAddresses };
 }
 
@@ -147,9 +157,7 @@ export async function buildSwapUsdc(b: BuyIn): Promise<BuiltFeeSwap> {
   const { quote, budget, body, luts } = await swapIxs(b, swapUsd6, ata, relay.publicKey);
   const gas = gasLamports(budget.map((i) => ({ programId: i.programId.toBase58(), data: i.data })), 2);
   const fee = feeTo ? setupFeeUsd6(BigInt(gas + rent), sol) : 0n;
-  const repay = fee > 0n
-    ? [createTransferCheckedInstruction(getAssociatedTokenAddressSync(new PublicKey(SOL_USDC), owner), new PublicKey(SOL_USDC), new PublicKey(feeTo!), owner, fee, 6, [], TOKEN_PROGRAM_ID)]
-    : [];
+  const repay = fee > 0n ? [usdcTo(owner, feeTo!, fee)] : [];
   const tx = await compile(relay.publicKey, [relay.publicKey, owner], [...budget, ...body, ...repay], luts);
   await simulateOk(tx);
   tx.sign([relay]);

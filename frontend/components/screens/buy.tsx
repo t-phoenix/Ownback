@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Check, ChevronRight, Copy, ExternalLink, RefreshCw, Share2, ShieldCheck, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, ChevronRight, Copy, ExternalLink, RefreshCw, Send, Share2, ShieldCheck, Zap } from "lucide-react";
 import { useApp } from "../app-context";
 import { Coin3D, ConfirmAction, GlassJar, Monogram, PriceTag, Ring, RouteStrip, Sheet, Spinner, StepIcon, haptic } from "../ui";
 import { Empty, ErrorState, Skeleton, SkeletonList } from "../states";
@@ -352,9 +352,14 @@ export function FeePicker({ views, loading, error, onReload, value, suggested, d
           {(on || !v.available) && <dl className="summary" style={{ margin: "6px 4px 2px", fontSize: 12.5 }}>
             {v.lines.map(([k, val]) => <div className="summary-line" key={k}><span>{k}</span><strong style={{ textAlign: "right" }}>{val}</strong></div>)}
           </dl>}
-          {v.fund && <p className="fineprint" style={{ margin: "4px 4px 0" }}>{v.fund.label}{" "}
-            <button className="mono mk-copy" onClick={() => copy(v.fund!.address)} aria-label="Copy address">{v.fund.address.slice(0, 4)}…{v.fund.address.slice(-4)} <Copy size={13} /></button>
-          </p>}
+          {v.fund && <div style={{ margin: "6px 4px 2px" }}>
+            <p className="fineprint" style={{ margin: "0 0 6px" }}>{v.fund.label}</p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <a className="button secondary sm" href={`solana:${v.fund.address}`}><Send size={14} /> Send SOL</a>
+              <button className="button quiet sm mono" onClick={() => copy(v.fund!.address)} aria-label={`Copy address ${v.fund.address}`}><Copy size={14} /> {v.fund.address.slice(0, 4)}…{v.fund.address.slice(-4)}</button>
+              <button className="button quiet sm" onClick={onReload} disabled={loading}><RefreshCw size={14} /> Check again</button>
+            </div>
+          </div>}
         </div>;
       })}
     </div>}

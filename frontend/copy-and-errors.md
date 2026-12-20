@@ -273,7 +273,7 @@ Card title "Pay the Solana gas with", three options; "Picking an option doesn't 
 | Option | Line under the title | When it's off |
 |---|---|---|
 | Pay gas in USDC | "Up to {usd}, from this buy's USDC" (or "Free: Ownback covers it" when no fee account is set) | "Ownback's gas wallet is low on SOL right now." + "Anyone can top up Ownback's gas wallet (needs at least {sol}). Send SOL only." + copyable relay address |
-| Pay gas with your SOL | "You have {sol}" | "Not enough SOL. You need {sol}." + "Send SOL to your Solana wallet {addr} to use this." |
-| Jupiter gasless | "Jupiter fee {usd}, gas paid by Jupiter" | "Jupiter needs at least {min} per buy for gasless; this one is {amount}." |
+| Pay gas with your SOL | "About {usd} in SOL · you have {sol}" | "Not enough SOL: you have {sol}, you need {sol}." + "Send SOL to your Solana wallet {addr} to use this." |
+| Jupiter gasless | "Jupiter fee {pct} · {usd}; gas comes out of the swap price" | "Jupiter needs at least {min} per buy for gasless; this one is {amount}." |
 
-Breakdown lines: gas (most it can cost), new token account (once per stock), how it works / what stays in your wallet / Jupiter fee, signature, priority and rent fees with who pays each, and "Ownback fee: Not charged with gasless".
+Every card shows the same first four rows: "Who pays Solana", "Gas (most it can cost)", "New token account" ("{sol} (once per stock)" or "Already open: nothing to pay"), "Comes out of". Then each card's own rows: gas wallet balance (USDC); what must stay in your wallet and "You need" (SOL); "Limits" and "Ownback fee: Not charged with gasless" (gasless). A real amount under a cent reads "under $0.01", never "$0.00". An option that's off because of missing SOL shows three buttons: "Send SOL" (opens a wallet with a `solana:` link), the copyable short address, and "Check again" (reloads the options).

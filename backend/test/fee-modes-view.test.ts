@@ -38,6 +38,14 @@ describe('D50 fee picker (web + app share this)', () => {
     expect(app.feeModeViews(o)[0]!.fund).toBeUndefined();
   });
 
+  it('every card shows the same rows, and a sub-cent fee never reads $0.00', () => {
+    const o = opts({ gasless: { available: true, rows: [{ assetId: 'co:microsoft', ok: true, feeBps: 10, feeUsd6: '300',
+      gas: { signatureLamports: 10000, signaturePaidBy: 'jupiter', priorityLamports: 1113, priorityPaidBy: 'jupiter', rentLamports: 754475, rentPaidBy: 'jupiter' } }] } });
+    const views = app.feeModeViews(o) as unknown as { sub: string; lines: [string, string][] }[];
+    for (const v of views) expect(v.lines.slice(0, 4).map(([k]) => k)).toEqual(['Who pays Solana', 'Gas (most it can cost)', 'New token account', 'Comes out of']);
+    expect(views[2]!.sub).toBe('Jupiter fee 0.10% · under $0.01; gas comes out of the swap price');
+  });
+
   it('error copy for each mode', () => {
     expect(app.feeErrorCopy('KEEPER_DISABLED', { reason: 'relay_low' })).toContain('gas wallet is low');
     expect(app.feeErrorCopy('INSUFFICIENT_FREE', { where: 'sol_gas', needLamports: '1000000' })).toBe('Not enough SOL for gas. You need 0.001 SOL.');

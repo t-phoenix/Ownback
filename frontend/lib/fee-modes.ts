@@ -37,6 +37,11 @@ export type FeeModeView = {
   fund?: { label: string; address: string };
 };
 
+/** Cents, but a real amount under a cent reads "under $0.01", never "$0.00". */
+const usdTiny = (u6: bigint | string) => { const n = BigInt(u6); return n > 0n && n < 10_000n ? "under $0.01" : fmtUsd6(n.toString()); };
+const rentLine = (l: number | string, usd?: string): string => (BigInt(l) > 0n ? `${fmtSol(l)}${usd ? ` · ${fmtUsd6(usd)}` : ""} (once per stock)` : "Already open: nothing to pay");
+
+/** Every card shows the same rows, in this order: who pays Solana, gas, new token account, what it comes out of, then the card's own extras. */
 export function feeModeViews(o: FeeOptions, amounts: Record<string, string> = {}): FeeModeView[] {
   const u = o.usdc, s = o.sol, g = o.gasless;
   const usdc: FeeModeView = {
@@ -46,50 +51,54 @@ export function feeModeViews(o: FeeOptions, amounts: Record<string, string> = {}
     available: u.available,
     ...(u.available ? {} : { off: u.reason === "relay_low" ? "Ownback's gas wallet is low on SOL right now." : "Ownback's gas wallet isn't set up." }),
     lines: [
-      ["Gas (most it can cost)", `${fmtSol(u.gasLamports)} · ${fmtUsd6(u.gasUsd6)}`],
-      ...(u.rentLamports > 0 ? [["New token account (once per stock)", `${fmtSol(u.rentLamports)} · ${fmtUsd6(u.rentUsd6)}`] as [string, string]] : []),
-      ["How it works", "Ownback's gas wallet pays Solana in SOL; you repay the exact cost in USDC in the same transaction."],
-      ...(u.relay ? [["Gas wallet balance", fmtSol(u.relay.balanceLamports)] as [string, string]] : []),
+      ["Who pays Solana", "Ownback's gas wallet, in SOL"],
+      ["Gas (most it can cost)", `${fmtSol(u.gasLamports)}${u.charged ? ` · ${fmtUsd6(u.gasUsd6)}` : ""}`],
+      ["New token account", rentLine(u.rentLamports, u.charged ? u.rentUsd6 : undefined)],
+      ["Comes out of", u.charged ? "This buy's USDC, repaid in the same transaction" : "Nothing: Ownback absorbs it"],
+      ...(u.relay ? [["Gas wallet balance", `${fmtSol(u.relay.balanceLamports)} (needs ${fmtSol(u.relay.minLamports)})`] as [string, string]] : []),
     ],
-    ...(u.relay && !u.available ? { fund: { label: `Anyone can top up Ownback's gas wallet (needs at least ${fmtSol(u.relay.minLamports)}). Send SOL only.`, address: u.relay.address } } : {}),
+    ...(u.relay && !u.available ? { fund: { label: "Anyone can top up Ownback's gas wallet. Send SOL only.", address: u.relay.address } } : {}),
   };
   const sol: FeeModeView = {
     mode: "sol",
     title: "Pay gas with your SOL",
-    sub: `You have ${fmtSol(s.balanceLamports)}`,
+    sub: s.available ? `About ${usdTiny(s.needUsd6)} in SOL · you have ${fmtSol(s.balanceLamports)}` : `You have ${fmtSol(s.balanceLamports)}`,
     available: s.available,
-    ...(s.available ? {} : { off: `Not enough SOL. You need ${fmtSol(s.needLamports)}.` }),
+    ...(s.available ? {} : { off: `Not enough SOL: you have ${fmtSol(s.balanceLamports)}, you need ${fmtSol(s.needLamports)}.` }),
     lines: [
+      ["Who pays Solana", "You, from your Solana wallet"],
       ["Gas (most it can cost)", fmtSol(s.gasLamports)],
-      ...(s.rentLamports > 0 ? [["New token account (once per stock)", fmtSol(s.rentLamports)] as [string, string]] : []),
-      ["Stays in your wallet", `${fmtSol(s.keepLamports)} (Solana's minimum)`],
-      ["You need", `${fmtSol(s.needLamports)} · about ${fmtUsd6(s.needUsd6)} spent`],
+      ["New token account", rentLine(s.rentLamports)],
+      ["Comes out of", `Your SOL · about ${usdTiny(s.needUsd6)}`],
+      ["Must stay in your wallet", `${fmtSol(s.keepLamports)} (Solana's minimum)`],
+      ["You need", fmtSol(s.needLamports)],
     ],
     ...(s.available ? {} : { fund: { label: `Send SOL to your Solana wallet ${short(s.address)} to use this.`, address: s.address } }),
   };
   const bad = g.rows.find((r) => !r.ok);
   const fee = g.rows.reduce((t, r) => t + BigInt(r.feeUsd6 ?? 0), 0n);
+  const bps = g.rows.find((r) => r.feeBps != null)?.feeBps;
+  const pct = bps != null ? `${(bps / 100).toFixed(2)}%` : null;
+  const sumL = (k: "signatureLamports" | "priorityLamports" | "rentLamports") => g.rows.reduce((t, r) => t + BigInt(r.gas?.[k] ?? 0), 0n);
+  const gasPayer = g.rows.map((r) => r.gas?.signaturePaidBy).find((p) => p && p !== "none") ?? "jupiter";
+  const rentPayer = g.rows.map((r) => r.gas?.rentPaidBy).find((p) => p && p !== "none");
   const gasless: FeeModeView = {
     mode: "gasless",
     title: "Jupiter gasless",
     sub: g.available
-      ? `Jupiter fee ${fmtUsd6(fee.toString())}, gas paid by Jupiter`
+      ? `Jupiter fee ${pct ? `${pct} · ` : ""}${usdTiny(fee)}; gas comes out of the swap price`
       : g.minUsd6 ? `Minimum ${fmtUsd6(g.minUsd6)} per buy for gasless` : "Not available for this buy",
     available: g.available,
     ...(g.available ? {} : { off: gaslessWhy(bad?.reason, bad?.minUsd6, bad ? amounts[bad.assetId] : undefined) }),
-    lines: g.rows.flatMap((r) => {
-      const head: [string, string][] = g.rows.length > 1 ? [[r.assetId, r.ok ? "Gasless" : "Not gasless"]] : [];
-      const gas = r.gas;
-      return [
-        ...head,
-        ...(r.feeBps != null ? [["Jupiter fee", `${(r.feeBps / 100).toFixed(2)}% · ${fmtUsd6(r.feeUsd6)} (includes the gas it covers)`] as [string, string]] : []),
-        ...(gas ? [
-          ["Signature fee", `${fmtSol(gas.signatureLamports)} · paid by ${who(gas.signaturePaidBy)}`] as [string, string],
-          ["Priority fee", `${fmtSol(gas.priorityLamports)} · paid by ${who(gas.priorityPaidBy)}`] as [string, string],
-          ["Token account rent", `${fmtSol(gas.rentLamports)} · paid by ${who(gas.rentPaidBy)}`] as [string, string],
-        ] : []),
-      ];
-    }).concat([["Ownback fee", "Not charged with gasless"]]),
+    lines: [
+      ["Who pays Solana", gasPayer === "you" ? "You" : "Jupiter's gas payer or a market maker"],
+      ["Gas (most it can cost)", sumL("signatureLamports") + sumL("priorityLamports") > 0n ? `${fmtSol(sumL("signatureLamports") + sumL("priorityLamports"))} · paid by ${who(gasPayer)}` : "Covered by Jupiter"],
+      ["New token account", sumL("rentLamports") > 0n ? `${fmtSol(sumL("rentLamports"))} · paid by ${who(rentPayer ?? "jupiter")}` : "Already open: nothing to pay"],
+      ["Comes out of", `The swap: you get slightly fewer shares${pct ? `, plus Jupiter's ${pct} fee` : ""}`],
+      ...(g.rows.length > 1 ? g.rows.map((r) => [r.assetId, r.ok ? "Gasless" : "Not gasless"] as [string, string]) : []),
+      ["Limits", "Jupiter decides per buy: it can need a minimum size, can't use an exchange you picked, and Jupiter sends the transaction"],
+      ["Ownback fee", "Not charged with gasless"],
+    ],
   };
   return [usdc, sol, gasless];
 }
