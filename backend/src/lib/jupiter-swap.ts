@@ -12,7 +12,7 @@ import {
 } from '@solana/spl-token';
 import { ApiError } from '../shared/errors.js';
 import { DEFAULT_MAX_FEE_BPS } from '../shared/timing.js';
-import { ownbackFee } from './fees.js';
+import { ownbackFee, ownbackFeeAccount } from './fees.js';
 import { jupiterBuildSwap, jupiterQuote, jupiterQuoteTry, scrubWhy, SOL_USDC, type JupiterQuote } from './jupiter-price.js';
 
 export function loadRelay(): Keypair | null {
@@ -126,6 +126,34 @@ export async function swapQuote(opts: SwapOpts): Promise<{ quote: JupiterQuote; 
     if (best && tooCostly(BigInt(quote.outAmount), BigInt(best.outAmount))) throw new ApiError('ROUTE_CHANGED', { reason: 'too_costly' });
   }
   return { quote, fee };
+}
+
+export type FeeDest = { ata: PublicKey; exists: boolean; wallet: PublicKey | null };
+let feeDestHit: { at: number; raw: string; v: FeeDest | null } | null = null;
+/**
+ * The USDC token account Ownback's fees go to. OWNBACK_FEE_ACCOUNT may be that token account or the wallet that owns it;
+ * a wallet resolves to its USDC account (`exists` false until someone opens it). Null = unset or unusable: charge nothing.
+ * Cached 10 min once it exists, 1 min before.
+ */
+export async function feeDestination(): Promise<FeeDest | null> {
+  const raw = ownbackFeeAccount();
+  if (!raw) return null;
+  if (feeDestHit && feeDestHit.raw === raw && Date.now() - feeDestHit.at < (feeDestHit.v?.exists ? 600_000 : 60_000)) return feeDestHit.v;
+  let v: FeeDest | null = null;
+  try {
+    const pk = new PublicKey(raw);
+    const info = await solRpc().getParsedAccountInfo(pk);
+    const data = info.value?.data as { parsed?: { type?: string; info?: { mint?: string } } } | undefined;
+    if (data?.parsed?.type === 'account') {
+      v = data.parsed.info?.mint === SOL_USDC ? { ata: pk, exists: true, wallet: null } : null; // a token account for another mint
+    } else {
+      const ata = getAssociatedTokenAddressSync(new PublicKey(SOL_USDC), pk, true); // a wallet (or multisig PDA)
+      v = { ata, exists: !!(await solRpc().getAccountInfo(ata)), wallet: pk };
+    }
+  } catch { v = null; }
+  if (!v) console.error('fee_account_invalid: OWNBACK_FEE_ACCOUNT must be a Solana USDC token account or the wallet that owns one');
+  feeDestHit = { at: Date.now(), raw, v };
+  return v;
 }
 
 /** Stop before building when the relay can't pay (Jupiter would refuse: "may not be used to pay transaction fees"). */

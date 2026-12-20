@@ -548,7 +548,7 @@ jarsBuysRoutes.post('/buys/:batchId/swaps/:assetId', async (c) => {
     const mode = body.feeMode;
     const built = mode
       ? await buildFeeSwap(mode, { owner: user.solAddress!, mint: mint.mint, amountUsd6: amount, haveUsd6: have, ...(dexes ? { dexes } : {}) })
-      : { ...(await buildUserSwap({ owner: user.solAddress!, inputMint: SOL_USDC, outputMint: mint.mint, amountRaw: amount, ownbackFee: true, ...(dexes ? { dexes } : {}) })), swapUsd6: amount, feeMode: undefined, networkFeeUsd6: undefined, networkFeeLamports: undefined, jupiterFeeBps: undefined, requestId: undefined };
+      : { ...(await buildUserSwap({ owner: user.solAddress!, inputMint: SOL_USDC, outputMint: mint.mint, amountRaw: amount, ...(dexes ? { dexes } : {}) })), swapUsd6: amount, feeMode: undefined, networkFeeUsd6: undefined, networkFeeLamports: undefined, jupiterFeeBps: undefined, requestId: undefined };
     // Stay `quoted` until the signed tx lands — `waiting` left entries stuck when Privy/sign failed mid-flight.
     await getSql()`UPDATE buy_entries SET status = 'quoted', swap_msg_hash = ${built.msgHash}, error = NULL,
       quote_price_usd6 = ${priceUsd6FromBuyQuote(built.swapUsd6, BigInt(built.quote.outAmount), mint.decimals).toString()}::bigint,

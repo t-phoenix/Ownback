@@ -11,13 +11,13 @@ import {
   getAccountLenForMint, getAssociatedTokenAddressSync, getMint,
 } from '@solana/spl-token';
 import { ApiError } from '../shared/errors.js';
-import { ownbackFee, ownbackFeeAccount, ownbackFeeUsd6 } from './fees.js';
+import { ownbackFeeUsd6 } from './fees.js';
 import {
   jupiterPriceUsd6, jupiterSwapInstructions, scrubWhy, ultraMinUsd6, ultraOrder, PRIORITY_MAX_LAMPORTS, SOL_USDC,
   type JupIx, type JupiterQuote,
 } from './jupiter-price.js';
 import {
-  RELAY_MIN_LAMPORTS, assertRelayFunded, ensureAta, loadRelay, msgHash, requireRelay, solRpc, swapQuote, tokenProgramOf,
+  RELAY_MIN_LAMPORTS, assertRelayFunded, ensureAta, feeDestination, type FeeDest, loadRelay, msgHash, requireRelay, solRpc, swapQuote, tokenProgramOf,
 } from './jupiter-swap.js';
 import { lookupTables } from './lend/tx.js';
 import { setupFeeUsd6 } from './lend/math.js';
@@ -115,16 +115,16 @@ export type BuiltFeeSwap = {
 type BuyIn = { owner: string; mint: string; amountUsd6: bigint; haveUsd6: bigint; dexes?: string };
 
 /** USDC transfer from the buyer to Ownback's fee account, inside the swap tx. */
-const usdcTo = (owner: PublicKey, to: string, amount: bigint) =>
-  createTransferCheckedInstruction(getAssociatedTokenAddressSync(new PublicKey(SOL_USDC), owner), new PublicKey(SOL_USDC), new PublicKey(to), owner, amount, 6, [], TOKEN_PROGRAM_ID);
+const usdcTo = (owner: PublicKey, to: PublicKey, amount: bigint) =>
+  createTransferCheckedInstruction(getAssociatedTokenAddressSync(new PublicKey(SOL_USDC), owner), new PublicKey(SOL_USDC), to, owner, amount, 6, [], TOKEN_PROGRAM_ID);
 
 /**
  * Jupiter's instructions for a USDC → mint swap of `swapUsd6`, ready to compose.
  * D44's Ownback fee is our own USDC transfer in the same tx, not Jupiter's platform fee: Jupiter's fee path fails
  * simulation (error 6014, wrong token program) when the output is a Token-2022 mint, which every xStock is.
  */
-async function swapIxs(b: BuyIn, swapUsd6: bigint, ata: PublicKey, payer?: PublicKey) {
-  const own = ownbackFeeUsd6(swapUsd6);
+async function swapIxs(b: BuyIn, swapUsd6: bigint, ata: PublicKey, dest: FeeDest | null, payer?: PublicKey) {
+  const own = dest ? ownbackFeeUsd6(swapUsd6) : 0n;
   const { quote } = await swapQuote({ owner: b.owner, inputMint: SOL_USDC, outputMint: b.mint, amountRaw: swapUsd6 - own, ...(b.dexes ? { dexes: b.dexes } : {}) });
   const r = await jupiterSwapInstructions({
     quoteResponse: quote.raw, userPublicKey: b.owner, destinationTokenAccount: ata.toBase58(),
@@ -137,7 +137,7 @@ async function swapIxs(b: BuyIn, swapUsd6: bigint, ata: PublicKey, payer?: Publi
   }
   const budget = r.computeBudgetInstructions.map(toIx);
   const body = [...r.setupInstructions, r.swapInstruction, ...(r.cleanupInstruction ? [r.cleanupInstruction] : []), ...(r.otherInstructions ?? [])].map(toIx);
-  if (own > 0n) body.push(usdcTo(new PublicKey(b.owner), ownbackFee()!.account, own));
+  if (own > 0n) body.push(usdcTo(new PublicKey(b.owner), dest!.ata, own));
   return { quote, budget, body, luts: r.addressLookupTableAddresses };
 }
 
@@ -146,19 +146,23 @@ export async function buildSwapUsdc(b: BuyIn): Promise<BuiltFeeSwap> {
   const relay = requireRelay();
   await assertRelayFunded(relay.publicKey);
   const owner = new PublicKey(b.owner);
-  const feeTo = ownbackFeeAccount();
+  const feeTo = await feeDestination();
   const { rent } = await ataRent(b.owner, b.mint);
   const ata = new PublicKey(await ensureAta(b.owner, b.mint)); // relay creates it (proven path for Token-2022)
+  // Ownback's own USDC account, opened once by the relay at Ownback's cost (never charged to the buyer).
+  const openFee = feeTo && !feeTo.exists && feeTo.wallet
+    ? [createAssociatedTokenAccountIdempotentInstruction(relay.publicKey, feeTo.ata, feeTo.wallet, new PublicKey(SOL_USDC), TOKEN_PROGRAM_ID)]
+    : [];
   const sol = feeTo ? await solPriceUsd6() : 0n;
   // Most it can cost, so the swap leaves room for the repayment when the wallet holds just the buy amount.
   const cap = feeTo ? setupFeeUsd6(BigInt(maxGas(2) + rent), sol) : 0n;
   const swapUsd6 = b.haveUsd6 >= b.amountUsd6 + cap ? b.amountUsd6 : b.haveUsd6 - cap;
   if (swapUsd6 < 100_000n) throw new ApiError('INSUFFICIENT_FREE', { availableUsd6: b.haveUsd6.toString(), where: 'solana', reason: 'network_fee' });
-  const { quote, budget, body, luts } = await swapIxs(b, swapUsd6, ata, relay.publicKey);
+  const { quote, budget, body, luts } = await swapIxs(b, swapUsd6, ata, feeTo, relay.publicKey);
   const gas = gasLamports(budget.map((i) => ({ programId: i.programId.toBase58(), data: i.data })), 2);
   const fee = feeTo ? setupFeeUsd6(BigInt(gas + rent), sol) : 0n;
-  const repay = fee > 0n ? [usdcTo(owner, feeTo!, fee)] : [];
-  const tx = await compile(relay.publicKey, [relay.publicKey, owner], [...budget, ...body, ...repay], luts);
+  const repay = fee > 0n ? [usdcTo(owner, feeTo!.ata, fee)] : [];
+  const tx = await compile(relay.publicKey, [relay.publicKey, owner], [...budget, ...openFee, ...body, ...repay], luts);
   await simulateOk(tx);
   tx.sign([relay]);
   return {
@@ -175,7 +179,9 @@ export async function buildSwapSol(b: BuyIn): Promise<BuiltFeeSwap> {
   const bal = await solRpc().getBalance(owner);
   if (bal < need) throw new ApiError('INSUFFICIENT_FREE', { where: 'sol_gas', reason: 'not_enough_sol', balanceLamports: String(bal), needLamports: String(need) });
   const swapUsd6 = b.amountUsd6 < b.haveUsd6 ? b.amountUsd6 : b.haveUsd6;
-  const { quote, budget, body, luts } = await swapIxs(b, swapUsd6, ata);
+  const dest = await feeDestination();
+  // The buyer never pays to open Ownback's account: no Ownback fee here until it exists.
+  const { quote, budget, body, luts } = await swapIxs(b, swapUsd6, ata, dest?.exists ? dest : null);
   const create = rent > 0 ? [createAssociatedTokenAccountIdempotentInstruction(owner, ata, owner, new PublicKey(b.mint), program)] : [];
   const tx = await compile(owner, [owner], [...budget, ...create, ...body], luts);
   await simulateOk(tx);
@@ -234,7 +240,7 @@ export async function feeOptions(owner: string, rows: { assetId: string; mint: s
   ]);
   const rent = rents.reduce((a, b) => a + b, 0);
 
-  const feeTo = ownbackFeeAccount();
+  const feeTo = await feeDestination();
   const usdcGas = rows.length * maxGas(2);
   const gasUsd6 = rows.reduce((s) => s + lamportsUsd6(maxGas(2), sol), 0n);
   const rentUsd6 = rents.reduce((s, r) => s + lamportsUsd6(r, sol), 0n);

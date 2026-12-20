@@ -12,9 +12,8 @@ import {
 } from '@solana/spl-token';
 import { ApiError } from '../../shared/errors.js';
 import { USDC } from '../../shared/chains.js';
-import { ownbackFee } from '../fees.js';
 import { jupiterPriceUsd6 } from '../jupiter-price.js';
-import { msgHash, requireRelay, solRpc, tokenProgramOf } from '../jupiter-swap.js';
+import { feeDestination, msgHash, requireRelay, solRpc, tokenProgramOf } from '../jupiter-swap.js';
 import { setupFeeUsd6 } from './math.js';
 
 const SOL_USDC = new PublicKey(USDC.solana.value);
@@ -113,15 +112,15 @@ export async function prepareLendTx(relayPk: PublicKey, opts: LendOpts): Promise
   // 2) Setup fee on a new loan: rent at the SOL price, whole cents up, paid in USDC after the borrow.
   let feeUsd6 = 0n;
   const post: TransactionInstruction[] = [];
-  const fee = ownbackFee();
+  const fee = await feeDestination(); // shortcut: no setup fee until Ownback's USDC account exists (the first USDC-gas buy opens it)
   const setupRent = typeof opts.chargeSetup === 'object' ? opts.chargeSetup.rentLamports : opts.chargeSetup ? BigInt(rent) : 0n;
-  if (setupRent > 0n && fee) {
+  if (setupRent > 0n && fee?.exists) {
     const sol = await jupiterPriceUsd6(WSOL);
     feeUsd6 = sol ? setupFeeUsd6(setupRent, sol) : 0n;
     if (opts.maxFeeUsd6 != null && feeUsd6 > opts.maxFeeUsd6) throw new ApiError('PRICE_MOVED', { reason: 'setup_fee_rose', feeUsd6: feeUsd6.toString() });
     if (feeUsd6 > 0n) {
       post.push(createTransferCheckedInstruction(
-        getAssociatedTokenAddressSync(SOL_USDC, owner), SOL_USDC, new PublicKey(fee.account), owner, feeUsd6, 6, [], TOKEN_PROGRAM_ID,
+        getAssociatedTokenAddressSync(SOL_USDC, owner), SOL_USDC, fee.ata, owner, feeUsd6, 6, [], TOKEN_PROGRAM_ID,
       ));
     }
   }
