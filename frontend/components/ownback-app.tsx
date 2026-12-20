@@ -200,8 +200,9 @@ function Shell({ initialPath }: { initialPath: string }) {
       {!bare && <Sidebar path={route} navigate={navigate} />}
       <main className="stage" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
         {isTab && <div className={`ptr ${refreshing ? "spin" : ""}`} style={{ height: pull, opacity: Math.min(1, pull / 60) }} aria-hidden="true"><RefreshCw size={18} style={{ transform: `rotate(${pull * 3}deg)` }} /></div>}
-        <div key={path} className={`screen enter-${dir}`}>
-          <ScreenBoundary resetKey={path}>{screen}</ScreenBoundary>
+        {/* The admin desk keeps one mount across its pages: only the page body reloads. */}
+        <div key={isAdmin ? "admin" : path} className={`screen ${isAdmin ? "" : `enter-${dir}`}`}>
+          <ScreenBoundary resetKey={isAdmin ? "admin" : path}>{screen}</ScreenBoundary>
         </div>
       </main>
       {isTab && me && <TabBar path={route} navigate={navigate} />}

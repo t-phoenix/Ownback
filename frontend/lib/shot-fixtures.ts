@@ -309,3 +309,28 @@ export const adminCards: import("./api").AdminCard[] = [
   { id: "gas", name: "Gas funding (Solana relay)", group: "Gas and money", tier: "partial", what: "Pays SOL network fees and new token-account rent for every buy and sell.", status: "warn", note: "relay SOL below minimum", metrics: [{ label: "Balance", value: "0.0041 SOL" }, { label: "Minimum", value: "0.0050 SOL" }], fund: { chain: "Solana", token: "SOL", address: "RELAY1111111111111111111111111111111111111", uri: "solana:RELAY1111111111111111111111111111111111111?amount=0.1" }, links: [{ label: "Solscan", url: "https://solscan.io" }] },
   { id: "jupiter", name: "Jupiter", group: "Trading", tier: "partial", what: "Prices, quotes and swaps for every buy and sell.", status: "up", metrics: [{ label: "API", value: "keyed" }], links: [{ label: "Jupiter portal", url: "https://portal.jup.ag" }] },
 ];
+
+/** Fake gas page for the admin shot: made-up users and signatures, never real ones. */
+const shotDays = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(2026, 10, 21 + i)).toISOString().slice(0, 10));
+export const adminGasDetails: import("./api").AdminDetails = {
+  metrics: [
+    { label: "Sponsored transactions", value: "58" }, { label: "SOL spent by the relay", value: "0.04326 SOL ($2.59)" },
+    { label: "Users sponsored", value: "4" }, { label: "Average per transaction", value: "0.00075 SOL" },
+  ],
+  charts: [
+    { title: "Sponsored transactions per day, last 30 days", unit: "transactions", kind: "bar", points: shotDays.map((t, i) => ({ t, v: [0, 2, 1, 0, 3, 5, 1, 0, 0, 4][i % 10] })) },
+    { title: "SOL spent per day, last 30 days", unit: "SOL", kind: "bar", points: shotDays.map((t, i) => ({ t, v: [0, 0.0015, 0.0008, 0, 0.0021, 0.0042, 0.0007, 0, 0, 0.003][i % 10] })) },
+  ],
+  tables: [
+    { title: "By user", columns: ["User", "Transactions", "SOL spent", "Last"], rows: [
+      ["maya@example.com", "21", "0.01690 SOL ($1.01)", "2026-12-19 14:02 UTC"], ["sam@example.com", "17", "0.01210 SOL ($0.72)", "2026-12-18 09:40 UTC"],
+      ["ravi@example.com", "12", "0.00880 SOL ($0.53)", "2026-12-12 18:21 UTC"], ["Not matched to a user", "8", "0.00546 SOL ($0.33)", "2026-11-30 11:05 UTC"],
+    ] },
+    { title: "Every sponsored transaction", columns: ["When", "User", "What", "Relay paid", "Result", "Transaction"], rows: [
+      ["2026-12-19 14:02 UTC", "maya@example.com", "Buy", "0.00204 SOL", "ok", { text: "5xQe…9KmT", url: "https://solscan.io" }],
+      ["2026-12-18 09:40 UTC", "sam@example.com", "Sell", "0.00009 SOL", "ok", { text: "3nVb…p2Lw", url: "https://solscan.io" }],
+      ["2026-12-17 20:11 UTC", "maya@example.com", "Move to Arc", "0.00011 SOL", "ok", { text: "4hTz…Q8de", url: "https://solscan.io" }],
+      ["2026-12-15 08:00 UTC", "—", "Incoming (top-up)", "—", "ok", { text: "2kLm…Ux7a", url: "https://solscan.io" }],
+    ], note: "Read live from the relay's Solana history." },
+  ],
+};

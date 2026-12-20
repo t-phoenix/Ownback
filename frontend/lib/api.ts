@@ -181,12 +181,20 @@ export type AdminCard = {
   links: { label: string; url: string }[];
   accountEmail?: string; access?: string;
 };
+export type AdminCell = string | { text: string; url: string };
+export type AdminDetails = {
+  metrics: { label: string; value: string }[];
+  charts: { title: string; unit: string; kind: "bar" | "line"; points: { t: string; v: number }[] }[];
+  tables: { title: string; columns: string[]; rows: AdminCell[][]; note?: string }[];
+  access?: string;
+};
 const admin = (token: string, init: RequestInit = {}) => ({ ...init, headers: { "x-privy-token": token } });
 
 export const api = {
   /** Service check before sign-in (docs/14). */
   status: () => apiJson<PublicStatus>("/status", { cache: "no-store" }),
-  adminServices: (token: string) => apiJson<{ services: AdminCard[] }>("/admin/services", admin(token)),
+  adminServices: (token: string, fresh = false) => apiJson<{ services: AdminCard[] }>(`/admin/services${fresh ? "?fresh=1" : ""}`, admin(token)),
+  adminDetails: (token: string, id: string, fresh = false) => apiJson<AdminDetails>(`/admin/services/${encodeURIComponent(id)}/details${fresh ? "?fresh=1" : ""}`, admin(token)),
   adminDeploy: (token: string) => apiJson<{ ok: true }>("/admin/render/deploy", admin(token, { method: "POST" })),
   authPrivy: (accessToken: string, client?: "native") => send<{ user: Me; sessionToken?: string }>("POST", "/auth/privy", { accessToken, client }),
   logout: () => send<void>("POST", "/auth/logout", {}),

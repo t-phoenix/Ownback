@@ -352,7 +352,8 @@ Auth: header `x-privy-token: <Privy access token>`; the server verifies it with 
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/api/admin/services` | One card per service: `{ id, name, group, tier, what, status: 'up'\|'warn'\|'down'\|'unknown', note?, metrics: [{ label, value }], fund?: { chain, token, address, uri }, links: [{ label, url }], accountEmail?, access? }` |
+| GET | `/api/admin/services` | Cached 30 s; `?fresh=1` (also on details) skips the cache. One card per service: `{ id, name, group, tier, what, status: 'up'\|'warn'\|'down'\|'unknown', note?, metrics: [{ label, value }], fund?: { chain, token, address, uri }, links: [{ label, url }], accountEmail?, access? }` |
+| GET | `/api/admin/services/:id/details` | Charts and tables for one service, loaded when its page opens: `{ metrics: [{ label, value }], charts: [{ title, unit, kind: 'bar'\|'line', points: [{ t, v }] }], tables: [{ title, columns, rows: (string \| { text, url })[][], note? }], access? }`. Ids with a page: `render`, `neon`, `privy` (users), `gas` (sponsored transactions). Others return empty lists. Cached 60 s |
 | POST | `/api/admin/render/deploy` | Calls `RENDER_DEPLOY_HOOK` → `{ ok }` |
 
 

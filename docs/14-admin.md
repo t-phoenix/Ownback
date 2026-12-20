@@ -1,6 +1,6 @@
 # Admin desk
 
-Status: **phase 1 built, 20 Dec 2026** (service cards, wallet top-ups, Render deploy, service check before sign-in). Still to do: Money, Alerts, Architecture view, audit rows, Vercel usage. A hidden page for the founder showing every service Ownback depends on: whether it's healthy, how much it's used, what it costs, what Ownback earns, and how to top it up. Each service can be topped up **from the desk itself** (on-chain wallets) or **through a link to its own dashboard** (hosted services). Both live side by side on every card.
+Status: **phase 1 built, 20 Dec 2026** (service cards, wallet top-ups, Render deploy, service check before sign-in; detail pages for Render, Neon, Privy users and gas sponsorship). Still to do: Money, Alerts, Architecture view, audit rows, Vercel usage. A hidden page for the founder showing every service Ownback depends on: whether it's healthy, how much it's used, what it costs, what Ownback earns, and how to top it up. Each service can be topped up **from the desk itself** (on-chain wallets) or **through a link to its own dashboard** (hosted services). Both live side by side on every card.
 
 ## Access
 
@@ -9,7 +9,8 @@ Status: **phase 1 built, 20 Dec 2026** (service cards, wallet top-ups, Render de
 - **Account emails:** `ADMIN_SERVICE_EMAILS` (JSON `{serviceId: email}`) is set on Render and shown only to admins; it is never committed (the repo is public).
 - **No new password and no funding keys on the server.** Top-ups are signed by the admin's own wallet (Phantom, Rabby). The server only builds the payment request.
 - **Read-only by default.** The only writes are an audit row per admin view and the alert thresholds.
-- **Privacy (docs/06):** user data is counts and sums only. No emails, addresses or shop names, same as logs.
+- **Privacy (docs/06):** changed by the owner on 20 Dec 2026. The desk may list each user (Privy email, Solana and Arc wallet, sign-up and last-seen time) and the gas the relay paid for each of them, because the founder needs to see who uses the app. This is the only place that shows them: admin-only, `no-store`, kept in memory on the admin's device (never in localStorage), never logged, never on Arkiv. Shop names and receipt contents stay out.
+- **Loading:** the nav and header mount once. Moving between services swaps only the page body, which shows skeletons until its data arrives; pages already opened paint at once from memory. **Refresh** reloads only the open page (the card list on the overview; that service's card and details on a service page) and skips the server caches.
 
 ## Service check before sign-in
 
@@ -36,6 +37,15 @@ Left panel grouped by kind; each service has its own page at `/admin/<id>`.
 | Trading | Jupiter, xStocks, Kamino |
 | Chains | Circle CCTP + Iris, Solana RPC, Arc RPC (provider host only), Arkiv (writer top-up) |
 | Tooling | Cloudflare, GitHub |
+
+Detail pages (`GET /api/admin/services/:id/details`):
+
+| Service | Shows | Source |
+|---|---|---|
+| Render | Plan, region, deploy history (status, commit, trigger, duration), CPU, memory and HTTP requests over 24 h | Render API with `RENDER_API_KEY`; `RENDER_SERVICE_ID` is set by Render. Billing has no API: link out |
+| Neon | Compute (CU-h of the free 100), awake hours, transfer, writes, quota reset; each compute's state, size and sleep setting; branches | Neon API with `NEON_API_KEY`. Daily history is a paid-plan API |
+| Privy | Sign-ups, wallets, sign-ups per day, every user (email, wallets, signed up, last seen) | Privy users API with the app secret; last seen from our sessions |
+| Gas | Sponsored transactions and SOL spent (per day, per user, every transaction with what it was and a Solscan link) | The relay's Solana history (`getSignaturesForAddress` + `getTransactions`): what it paid is its own balance drop. Users are matched by their Solana wallet signing; the kind (Buy, Sell, Move to Arc, Loan) comes from our tables when the DB is up |
 
 ## Layout
 

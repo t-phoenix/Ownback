@@ -27,6 +27,28 @@ const ARC = {
 const b64ToBytes = (b64: string) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const bytesToB64 = (u8: Uint8Array) => { let s = ""; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
 
+/**
+ * Optimistic session: the last signed-in user is remembered on this device, so a reload paints the app shell and
+ * that user's cached screens at once while /me re-checks behind them. Sign-out or an expired session clears it.
+ */
+const ME_KEY = "ob:me";
+function cachedMe(): Me | undefined {
+  try {
+    const m = JSON.parse(localStorage.getItem(ME_KEY) || "null") as Me | null;
+    if (!m?.id) return undefined;
+    setCacheOwner(m.id); // loads this user's saved screens before the first paint
+    return m;
+  } catch { return undefined; }
+}
+function useMe() {
+  const [me, set] = useState<Me | null | undefined>(cachedMe);
+  const setMe = useCallback((m: Me | null) => {
+    try { if (m) localStorage.setItem(ME_KEY, JSON.stringify(m)); else localStorage.removeItem(ME_KEY); } catch { /* storage blocked */ }
+    set(m);
+  }, []);
+  return [me, setMe] as const;
+}
+
 async function fetchMe(): Promise<Me | null> {
   try { return await api.me(); }
   catch (e) {
@@ -41,7 +63,7 @@ async function fetchMe(): Promise<Me | null> {
 
 /** Privy owns Google sign-in and the embedded wallets; our API owns the session cookie. */
 function PrivySession({ children }: { children: ReactNode }) {
-  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [me, setMe] = useMe();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { ready, authenticated, getAccessToken, user } = usePrivy();
@@ -53,7 +75,7 @@ function PrivySession({ children }: { children: ReactNode }) {
   const { wallets: solWallets } = useSolWallets();
   const { signTransaction: signSolTx } = useSolSignTransaction();
 
-  const refresh = useCallback(async () => { const m = await fetchMe().catch(() => null); setCacheOwner(m?.id ?? null); setMe(m); return m; }, []);
+  const refresh = useCallback(async () => { const m = await fetchMe().catch(() => null); setCacheOwner(m?.id ?? null); setMe(m); return m; }, [setMe]);
   useEffect(() => { refresh(); }, [refresh]);
 
   const exchange = useCallback(async () => {
@@ -72,7 +94,7 @@ function PrivySession({ children }: { children: ReactNode }) {
         setMe(null);
       }
     } finally { setBusy(false); }
-  }, [getAccessToken, logout]);
+  }, [getAccessToken, logout, setMe]);
 
   const { login } = useLogin({ onComplete: () => { exchange(); }, onError: () => setBusy(false) });
 
@@ -123,17 +145,17 @@ function PrivySession({ children }: { children: ReactNode }) {
     me, refresh, busy, error, configured: true,
     signIn: () => { setError(null); if (authenticated) exchange(); else { setBusy(true); login({ loginMethods: ["google"] }); } },
     signOut: async () => { await api.logout().catch(() => {}); await logout().catch(() => {}); clearApiCache(); setMe(null); },
-    privyAuthed: authenticated,
+    privyAuthed: ready ? authenticated : undefined, // undefined while Privy boots, so the desk shows its skeleton, not "Sign in"
     privyLogin: () => login({ loginMethods: ["google"] }),
     privyToken: () => getAccessToken(),
-  }), [me, refresh, busy, error, authenticated, exchange, login, logout, getAccessToken]);
+  }), [me, refresh, busy, error, ready, authenticated, exchange, login, logout, getAccessToken]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 
 /** Without a Privy app ID the app still renders, but sign-in says it isn't set up. */
 function UnconfiguredSession({ children }: { children: ReactNode }) {
-  const [me, setMe] = useState<Me | null | undefined>(undefined);
-  const refresh = useCallback(async () => { const m = await fetchMe().catch(() => null); setCacheOwner(m?.id ?? null); setMe(m); return m; }, []);
+  const [me, setMe] = useMe();
+  const refresh = useCallback(async () => { const m = await fetchMe().catch(() => null); setCacheOwner(m?.id ?? null); setMe(m); return m; }, [setMe]);
   useEffect(() => { refresh(); }, [refresh]);
   const value = useMemo<Session>(() => ({
     me, refresh, busy: false, configured: false, error: "NOT_CONFIGURED",

@@ -161,10 +161,10 @@ async function neonUsage(): Promise<{ label: string; value: string }[] | null> {
   if (!key || !id) return null;
   const res = await fetch(`https://console.neon.tech/api/v2/projects/${id}`, { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' } });
   if (!res.ok) return [{ label: 'Neon API', value: `HTTP ${res.status}` }];
-  const p = ((await res.json()) as { project?: { compute_time_seconds?: number; active_time?: number; quota_reset_at?: string; synthetic_storage_size?: number } }).project ?? {};
+  const p = ((await res.json()) as { project?: { compute_time_seconds?: number; active_time_seconds?: number; quota_reset_at?: string; synthetic_storage_size?: number } }).project ?? {};
   return [
     { label: 'Compute this period', value: `${((p.compute_time_seconds ?? 0) / 3600).toFixed(1)} CU-h of 100 (free)` },
-    { label: 'Awake this period', value: `${((p.active_time ?? 0) / 3600).toFixed(0)} h` },
+    { label: 'Awake this period', value: `${((p.active_time_seconds ?? 0) / 3600).toFixed(1)} h` },
     ...(p.quota_reset_at ? [{ label: 'Quota resets', value: p.quota_reset_at.slice(0, 10) }] : []),
   ];
 }
@@ -178,7 +178,16 @@ const settle = async <T>(p: Promise<T>, ms = 6_000): Promise<T | null> => {
   try { return await withTimeout(p, ms); } catch { return null; }
 };
 
-export async function adminCards(): Promise<Card[]> {
+let cardsHit: { at: number; v: Card[] } | null = null;
+/** All cards, cached 30 s so moving around the desk doesn't re-probe 18 services; `fresh` skips the cache. */
+export async function adminCards(fresh = false): Promise<Card[]> {
+  if (!fresh && cardsHit && Date.now() - cardsHit.at < 30_000) return cardsHit.v;
+  const v = await buildCards();
+  cardsHit = { at: Date.now(), v };
+  return v;
+}
+
+async function buildCards(): Promise<Card[]> {
   const mail = emails();
   const relayAddr = process.env.RELAY_SOL_ADDRESS;
   const keeper = process.env.KEEPER_ADDRESS as `0x${string}` | undefined;

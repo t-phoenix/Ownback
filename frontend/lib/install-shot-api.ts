@@ -9,6 +9,7 @@ export function installShotApi() {
   installed = true;
   api.me = async () => f.me;
   api.adminServices = async () => ({ services: f.adminCards });
+  api.adminDetails = async () => f.adminGasDetails;
   api.status = async () => ({ ok: true, checkedAt: new Date().toISOString(), services: [] });
   api.home = async () => f.home;
   api.jars = async () => f.jars;

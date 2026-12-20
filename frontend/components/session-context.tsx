@@ -14,7 +14,7 @@ export type Session = {
   error: string | null;
   configured: boolean;
   /** Admin desk (docs/14): Privy state and access token, independent of our DB session. */
-  privyAuthed?: boolean;
+  privyAuthed?: boolean; // undefined until Privy is ready
   privyLogin?: () => void;
   privyToken?: () => Promise<string | null>;
 };

@@ -3,6 +3,7 @@ import { ApiError } from '../shared/errors.js';
 import { jsonError } from '../lib/http.js';
 import { resolvePrivyIdentity } from '../lib/privy.js';
 import { adminCards, publicStatus } from '../lib/services.js';
+import { adminDetails } from '../lib/admin-details.js';
 
 export const statusRoutes = new Hono();
 
@@ -33,7 +34,18 @@ statusRoutes.get('/admin/services', async (c) => {
   try {
     await requireAdmin(c);
     c.header('Cache-Control', 'no-store');
-    return c.json({ services: await adminCards() });
+    return c.json({ services: await adminCards(c.req.query('fresh') === '1') });
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});
+
+/** One service's charts and tables, loaded when its page opens (docs/14). */
+statusRoutes.get('/admin/services/:id/details', async (c) => {
+  try {
+    await requireAdmin(c);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await adminDetails(c.req.param('id'), c.req.query('fresh') === '1'));
   } catch (e) {
     return jsonError(c, e);
   }
