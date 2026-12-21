@@ -112,7 +112,7 @@ type Balance = { totalUsd6; byType: { stocksCommodities; stablecoins; crypto }; 
                  pricesAt: string; stale: boolean;
                  usdc: { freeUsd6; inJarsUsd6; arrivingUsd6 } };      // D19
 type HoldingRow = { assetId; name; subtitle; qty?: string; token?: string; chain?: ChainKey; valueUsd6: Usd6; price?: Price /* one token (one share for xStocks), live */ };
-type HoldingDetail = HoldingRow & { spentThisYearUsd6; price: Price; avgPriceUsd6; paidTotalUsd6;
+type HoldingDetail = HoldingRow & { spentThisYearUsd6 /* this year's receipts whose maker is this company, not jar buys */; price: Price; avgPriceUsd6; paidTotalUsd6;
   buys: { batchId; at; qty; priceUsd6; amountUsd6; fromPurchases: string[] }[];
   proof: ProofTrail; issuerNote: string };
 type ProofTrail = { ogRequestId?; arcTx?; cctpMessage?; venueTx?; arkivKey?; links: Record<string, string> };
@@ -278,7 +278,7 @@ Holdings (D49): rows add `lockedQty` when part is in a loan; `GET /api/holdings/
 | DELETE | `/api/receipts` | `204`: same for all |
 | GET | `/api/activity?cursor=` | `{ groups: { label: 'Today' \| 'Earlier'; items: { id; kind: EventKind; title; body; link: string; at }[] }[] }` |
 
-`ReceiptRow = { id; shop; item; local; amountUsd6; date; status: 'bought' | 'in_jar' | 'needs_review' | 'fallback'; investUsd6 }`
+`ReceiptRow = { id; shop; item; local; amountUsd6; date; status: 'bought' | 'in_jar' | 'needs_review' | 'fallback'; investUsd6; icon? }`. `icon` is the token logo of the receipt's top pick (maker first, then the largest non-fallback jar).
 
 ### Wallet, withdraw, settings
 
@@ -288,7 +288,7 @@ Holdings (D49): rows add `lockedQty` when part is in a loan; `GET /api/holdings/
 | POST | `/api/withdraw` | `{ amountUsd6, chain }` + Idempotency-Key | `{ withdrawalId; action: SignableAction; feeUsd6; feeCovered: boolean }` | `INSUFFICIENT_FREE`, `CHAIN_UNSUPPORTED`, `NO_SOLANA_RECIPIENT` |
 | POST | `/api/withdraw/:id/submitted` | `{ txHash? , challengeIds? }` | `Withdrawal` | `TX_REVERTED` |
 | GET | `/api/withdraw/:id` | — | `Withdrawal` (`sending` → `sent`) | — |
-| GET | `/api/wallet/assets` | — | `{ arc: { usdcUsd6; vaultFreeUsd6; reserveUsd6 /* Arc gas kept back */; maxUsd6 }; solana: { usdcUsd6; tokens: { assetId; name; token; decimals; raw; qty; valueUsd6 }[] }; stale }` (D48) | — |
+| GET | `/api/wallet/assets` | — | `{ arc: { usdcUsd6; vaultFreeUsd6; reserveUsd6 /* Arc gas kept back */; maxUsd6 }; solana: { usdcUsd6; tokens: { assetId; name; icon?; token; decimals; raw; qty; valueUsd6 }[] }; stale }` (D48; `icon` is the verified token logo) | — |
 | POST | `/api/wallet/send` | `{ chain: 'arc' \| 'solana'; asset: 'usdc' \| AssetId; to; amountRaw /* micro-USDC, or the token's base units */ }` (D48) | Arc: `{ to; amountRaw; action: evm_calls /* one USDC transfer */ }`, nothing to submit. Solana: `{ to; amountRaw; sendId; action: sol_tx /* relay-signed */ }` | `VALIDATION` (`bad_address`, `self_send`, `amount`), `INSUFFICIENT_FREE`, `CHAIN_UNSUPPORTED`, `FEATURE_OFF`, `RATE_LIMITED` (20 Solana sends/hour) |
 | POST | `/api/wallet/send/:sendId/submit` | `{ signedTx }` | `{ status: 'done'; tx; explorerUrl }` (only the exact message built for this user, once, within 10 min) | `NOT_FOUND`, `BAD_SIGNATURE`, `TX_REVERTED`, `TX_NOT_FOUND` |
 | POST | `/api/wallet/close` | `{ arcTo?; solTo? }` (D48 Delete wallet: everything left) | `{ arc?: { to; amountUsd6; reserveUsd6; action: evm_calls /* vault withdraw(free)? → USDC transfer */ }; solana?: { to; sendId; more /* call again */; action: sol_tx } }`; submit Solana via `/api/wallet/send/:sendId/submit` | `VALIDATION` (`busy`, `bad_address`, `self_send`), `UPSTREAM`, `FEATURE_OFF` |

@@ -45,8 +45,8 @@ export const home: Home = {
     { assetId: "mat:gold", name: "Gold", icon: "https://xstocks-metadata.backed.fi/logos/tokens/GLDx.png", subtitle: "Material", qty: "0.002", token: "GLDx", chain: "solana", valueUsd6: u(5.1), price: { usd6PerUnit: u(2551.3), at: "2026-11-09T10:00:00Z", source: "jupiter" } },
   ],
   recentReceipts: [
-    { id: SHOT_IDS.purchase, shop: "Croma", item: "iPhone 16 Pro", local: { amount: "79900", currency: "INR" }, amountUsd6: u(955), date: "2026-11-06", status: "in_jar", investUsd6: u(47.75) },
-    { id: "airpods", shop: "Apple Store", item: "AirPods Pro", local: { amount: "24900", currency: "INR" }, amountUsd6: u(297.63), date: "2026-11-05", status: "bought", investUsd6: u(14.88) },
+    { id: SHOT_IDS.purchase, shop: "Croma", item: "iPhone 16 Pro", local: { amount: "79900", currency: "INR" }, amountUsd6: u(955), date: "2026-11-06", status: "in_jar", investUsd6: u(47.75), icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png" },
+    { id: "airpods", shop: "Apple Store", item: "AirPods Pro", local: { amount: "24900", currency: "INR" }, amountUsd6: u(297.63), date: "2026-11-05", status: "bought", investUsd6: u(14.88), icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png" },
   ],
   nextBuy: { at: "2026-11-09T04:30:00.000Z", readyJars: 2 },
 };
@@ -196,7 +196,7 @@ export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {
   arc: { usdcUsd6: "24350000", vaultFreeUsd6: "0", reserveUsd6: "20000", maxUsd6: "24330000" },
-  solana: { usdcUsd6: "3100000", tokens: [{ assetId: "co:apple", name: "Apple", token: "AAPLx", decimals: 8, raw: "13190000", qty: "0.1319", valueUsd6: "30500000" }] },
+  solana: { usdcUsd6: "3100000", tokens: [{ assetId: "co:apple", name: "Apple", icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png", token: "AAPLx", decimals: 8, raw: "13190000", qty: "0.1319", valueUsd6: "30500000" }, { assetId: "co:nvidia", name: "NVIDIA", icon: "https://xstocks-metadata.backed.fi/logos/tokens/NVDAx.png", token: "NVDAx", decimals: 8, raw: "1104707", qty: "0.01104707", valueUsd6: "2050000" }] },
   stale: false,
 };
 export type ShotScreen = (typeof SCREENS)[number];

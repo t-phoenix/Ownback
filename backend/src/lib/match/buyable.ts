@@ -55,7 +55,10 @@ const serial = <T>(f: () => Promise<T>): Promise<T> => {
 async function probe(mint: string, decimals: number): Promise<Probe> {
   const hit = probeCache.get(mint);
   if (hit && Date.now() - hit.at < PROBE_TTL_MS) return hit;
-  const [quote, price] = await Promise.all([serial(() => jupiterBuyQuote(mint, JAR_READY_USD6, 100, 2)), jupiterPriceUsd6(mint)]);
+  const ask = () => Promise.all([serial(() => jupiterBuyQuote(mint, JAR_READY_USD6, 100, 2)), jupiterPriceUsd6(mint)]);
+  let [quote, price] = await ask();
+  // One retry: a burst of ~9 rows can trip Jupiter's rate limit, and NVDAx once read as "no price" that way.
+  if (!quote || !price) { await new Promise((r) => setTimeout(r, 1500)); [quote, price] = await ask(); }
   if (!quote || !price) return { at: Date.now(), feeBps: null, ok: false };
   const fee = routeFeeUsd6(JAR_READY_USD6, valueUsd6(BigInt(quote.outAmount), decimals, price));
   const feeBps = Number((fee * 10_000n) / JAR_READY_USD6);

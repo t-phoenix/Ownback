@@ -7,7 +7,7 @@
  */
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { ArrowRight, ChevronRight, Copy, ExternalLink, RefreshCw, Search, ShieldCheck, Star, WifiOff } from "lucide-react";
+import { ArrowRight, ChevronRight, Copy, ExternalLink, RefreshCw, Search, ShieldCheck, Star, WifiOff, X } from "lucide-react";
 import { useApp } from "../app-context";
 import { ConfirmAction, Monogram, Ring, RouteStrip, Sheet, Spinner, haptic, useMedia } from "../ui";
 import { Empty, ErrorState, Skeleton, SkeletonList } from "../states";
@@ -17,7 +17,7 @@ import { errorCopy, marketCopy as copy } from "../../lib/copy";
 import { isNoopAction, signAction, type StepUpdate } from "../../lib/sign-action";
 import { assetName, toneFor } from "../../lib/assets";
 import { fmtUsd6 } from "../../lib/money";
-import { ChainTag, IssuerTag, RouteTags, TagLegend, TOKENIZERS, VENUES, VenueTag } from "../venue-tags";
+import { ChainTag, IssuerTag, RouteTags, TOKENIZERS, VENUES, VenueTag } from "../venue-tags";
 import { BEST, CompareExchanges, ExchangeLine, type ExchangePick } from "../compare-exchanges";
 import { ago, change, estQty, fmtBps, fmtCompact, fmtFee, fmtPrice, filterMarkets, isStale, isThin, loadStarred, pctOfUsd6, qtyValueUsd6, saveStarred, signedUsd, sortMarkets, sparkPoints, usMarketCopy } from "../../lib/markets";
 import { FlowHead } from "./home";
@@ -87,6 +87,9 @@ function prefetchAsset(id: string) {
   prefetchApi(`candles:${id}:1D`, () => api.candles(id, "1D"));
 }
 
+/** Pool liquidity, or "No pools" when no Solana exchange holds any (most tokenized stocks today). */
+const depth = (usd6: string | null | undefined) => usd6 && usd6 !== "0" ? fmtCompact(usd6) : <span className="muted">No pools</span>;
+
 const CHIPS: [string, string][] = [["all", "All"], ["yours", "Yours"], ["starred", "Starred"], ["stock", "Stocks"], ["index", "Index funds"], ["commodity", "Commodities"]];
 
 // ─────────────────────────────── List ───────────────────────────────
@@ -121,19 +124,24 @@ export function Markets() {
     ? <header className="page-head"><div><p className="kicker">Buy and sell directly</p><h1 className="h-page">Markets</h1></div>{m.data && <span className={`mk-status ${m.data.usMarket}`}>{usMarketCopy[m.data.usMarket]}{m.data.usMarket !== "open" ? " · prices move 24/7 on-chain" : ""}</span>}</header>
     : <><FlowHead title="Markets" back="/" />{m.data && <span className={`mk-status ${m.data.usMarket}`}>{usMarketCopy[m.data.usMarket]}</span>}</>;
 
+  const liveTok = TOKENIZERS.filter(t => t.live), soon = [...TOKENIZERS, ...VENUES].filter(t => !t.live);
+  // One bar: search + category tabs on top; source segmented control and the "only priced" switch below.
   const controls = <div className="mk-controls">
-    <label className="mk-search"><Search size={16} /><input ref={search} id="mk-search" type="search" placeholder={`Search ${items.length || ""} assets: Apple, AAPL, gold…`} value={q} onChange={e => setQ(e.target.value)} aria-label="Search markets" />{wide && <kbd>/</kbd>}</label>
-    <div className="mk-chips h-scroll" role="tablist" aria-label="Filter">
-      {CHIPS.filter(([k]) => k !== "yours" || held.length).map(([k, label]) => <button key={k} role="tab" aria-selected={chip === k} className={`chip sm ${chip === k ? "on" : ""}`} onClick={() => setChip(k)}>{label}{k === "yours" ? ` · ${held.length}` : ""}</button>)}
+    <div className="mk-bar">
+      <label className="mk-search"><Search size={16} /><input ref={search} id="mk-search" type="search" placeholder={`Search ${items.length ? items.length.toLocaleString() : ""} assets: Apple, AAPL, gold…`} value={q} onChange={e => setQ(e.target.value)} aria-label="Search markets" />{q ? <button className="icon-btn sm" aria-label="Clear search" onClick={() => setQ("")}><X size={14} /></button> : wide && <kbd>/</kbd>}</label>
+      <div className="mk-tabs h-scroll" role="tablist" aria-label="Filter">
+        {CHIPS.filter(([k]) => k !== "yours" || held.length).map(([k, label]) => <button key={k} role="tab" aria-selected={chip === k} className={chip === k ? "on" : ""} onClick={() => setChip(k)}>{label}{k === "yours" && <span className="mk-tab-n">{held.length}</span>}</button>)}
+      </div>
     </div>
-    {/* D46: where the token comes from. Live tokenizers filter; upcoming ones are shown, not clickable. */}
-    <div className="mk-issuers h-scroll" role="group" aria-label="Tokenized by">
-      <span className="micro">Tokenized by</span>
-      <button className={`chip sm vtag-chip ${issuer === "all" ? "on" : ""}`} aria-pressed={issuer === "all"} onClick={() => setIssuer("all")}>All</button>
-      {TOKENIZERS.map(t => t.live
-        ? <button key={t.key} className={`chip sm vtag-chip ${issuer === t.key ? "on" : ""}`} aria-pressed={issuer === t.key} title={t.note} onClick={() => setIssuer(t.key)}>{t.label}{m.data ? ` · ${byIssuer(t.key)}` : ""}</button>
-        : <span key={t.key} className="chip sm soon" title={t.note}>{t.label} · Soon</span>)}
-      {VENUES.filter(v => !v.live).map(v => <span key={v.key} className="chip sm soon" title={v.note}>{v.label} · Soon</span>)}
+    {/* D46: where the token comes from. Live tokenizers filter; upcoming ones are named, not clickable. */}
+    <div className="mk-sub-bar">
+      <div className="mk-seg" role="group" aria-label="Tokenized by">
+        <span className="mk-seg-label">Tokenized by</span>
+        <button className={issuer === "all" ? "on" : ""} aria-pressed={issuer === "all"} onClick={() => setIssuer("all")}>All</button>
+        {liveTok.map(t => <button key={t.key} className={issuer === t.key ? "on" : ""} aria-pressed={issuer === t.key} title={t.note} onClick={() => setIssuer(t.key)}>{t.label}{m.data && <span className="mk-tab-n">{byIssuer(t.key).toLocaleString()}</span>}</button>)}
+      </div>
+      {!q && chip === "all" && m.data && <label className="mk-switch"><input type="checkbox" checked={!showAll} onChange={e => setShowAll(!e.target.checked)} /><span className="mk-switch-ui" aria-hidden="true" />Only with a live price</label>}
+      {soon.length > 0 && <span className="fineprint mk-soon">Soon: {soon.map(t => t.label).join(", ")}</span>}
     </div>
   </div>;
 
@@ -153,8 +161,7 @@ export function Markets() {
       </button>; })}</div>
     </section>}
 
-    {m.data && !q && chip === "all" && <p className="fineprint mk-count">{showAll ? `Showing all ${shown.length}` : `${shown.length} with a live price`} · <button className="link-button" onClick={() => setShowAll(v => !v)}>{showAll ? "Only priced" : `Show all ${issuer === "all" ? items.length : byIssuer(issuer)}`}</button></p>}
-    {m.data && <TagLegend />}
+    {m.data && <p className="fineprint mk-count">{shown.length.toLocaleString()} {shown.length === 1 ? "asset" : "assets"}{!showAll && !q && chip === "all" ? " with a live price" : ""}</p>}
     {m.data && (wide ? <div className="mk-grid">
       <div className="card mk-table-wrap" tabIndex={0} aria-label="Markets table. Arrow keys move, Enter opens."
         onKeyDown={e => {
@@ -164,16 +171,14 @@ export function Markets() {
           if (e.key === "Enter" && selected) navigate(open(selected.assetId));
         }}>
         <table className="mk-table">
-          <thead><tr><th className="mk-star-col"><span className="sr-only">Star</span></th><th>Asset</th><th className="r">Price</th><th className="r">24h</th><th className="r">24h trend</th><th className="r">Liquidity</th><th className="r">24h volume</th><th className="r">Your position</th></tr></thead>
+          <thead><tr><th className="mk-star-col"><span className="sr-only">Star</span></th><th>Asset</th><th className="r">Price · 24h</th><th className="r mk-trend-col">Trend</th><th className="r" title="Money in Solana exchange pools, and what traded in the last 24 hours">Liquidity · Vol</th><th className="r">You own</th></tr></thead>
           <tbody>{shown.map(i => { const name = assetName(i.assetId, i.name); const stale = isStale(i.priceAt); return <tr key={i.assetId} data-id={i.assetId} ref={observe} className={selected?.assetId === i.assetId ? "sel" : ""}
             onClick={() => { setSel(i.assetId); prefetchAsset(i.assetId); }} onDoubleClick={() => navigate(open(i.assetId))} onMouseEnter={() => prefetchAsset(i.assetId)}>
             <td className="mk-star-col"><button className={`mk-star ${starred.has(i.assetId) ? "on" : ""}`} aria-label={starred.has(i.assetId) ? `Unstar ${name}` : `Star ${name}`} aria-pressed={starred.has(i.assetId)} onClick={e => { e.stopPropagation(); star(i.assetId); }}><Star size={16} /></button></td>
-            <td><span className="mk-an"><Monogram name={name} icon={i.icon} tone={toneFor(i.assetId)} size={30} /><span><b>{name}</b> <IssuerTag issuer={i.issuer} /> <span className="muted">{i.token}{i.priceUsd6 == null ? " · No live price" : isThin(i) ? <> · <span className="mk-thin">{copy.thin}</span></> : ""}</span></span></span></td>
-            <td className={`r num ${stale || isThin(i) ? "muted" : ""}`}>{fmtPrice(i.priceUsd6)}</td>
-            <td className="r"><Pill bps={i.change24hBps} /></td>
-            <td className="r"><Spark values={i.spark} up={i.change24hBps == null ? null : i.change24hBps >= 0} /></td>
-            <td className="r num" title={i.exchanges != null ? `Across ${i.exchanges} exchange${i.exchanges === 1 ? "" : "s"}` : undefined}>{fmtCompact(i.liquidityUsd6)}</td>
-            <td className="r num">{i.volume24hUsd6 ? fmtCompact(i.volume24hUsd6) : <span className="muted">—</span>}</td>
+            <td className="mk-asset"><span className="mk-an"><Monogram name={name} icon={i.icon} tone={toneFor(i.assetId)} size={32} /><span className="mk-an-text"><b className="clip">{name}</b><span className="mk-an-sub"><span className="mk-tok">{i.token}</span><IssuerTag issuer={i.issuer} />{i.priceUsd6 == null ? <span className="muted">No live price</span> : isThin(i) ? <span className="mk-thin">{copy.thin}</span> : null}</span></span></span></td>
+            <td className="r"><span className={`mk-cell2 num ${stale || isThin(i) ? "muted" : ""}`}><b>{fmtPrice(i.priceUsd6)}</b><Pill bps={i.change24hBps} /></span></td>
+            <td className="r mk-trend-col"><Spark values={i.spark} up={i.change24hBps == null ? null : i.change24hBps >= 0} /></td>
+            <td className="r" title={i.exchanges ? `Across ${i.exchanges} exchange${i.exchanges === 1 ? "" : "s"}` : "No Solana exchange pools found"}><span className="mk-cell2 num">{depth(i.liquidityUsd6)}<span className="muted small">{i.volume24hUsd6 && i.volume24hUsd6 !== "0" ? `Vol ${fmtCompact(i.volume24hUsd6)}` : ""}</span></span></td>
             <td className="r num">{i.positionUsd6 ? fmtUsd6(i.positionUsd6) : <span className="muted">—</span>}</td>
           </tr>; })}</tbody>
         </table>
@@ -208,7 +213,7 @@ function Preview({ item }: { item: MarketItem }) {
     <dl className="mk-lines">
       {d.data?.position && <><div><dt>You own</dt><dd className="num">{d.data.position.qty} · {fmtUsd6(d.data.position.valueUsd6)}</dd></div>
         {d.data.position.pnlUsd6 != null && (() => { const s = signedUsd(d.data.position.pnlUsd6); return s ? <div><dt>Return</dt><dd className={`num ${s.cls}`}>{s.text}</dd></div> : null; })()}</>}
-      <div><dt>Liquidity</dt><dd className="num">{fmtCompact(item.liquidityUsd6)}</dd></div>
+      <div><dt>Liquidity</dt><dd className="num">{depth(item.liquidityUsd6)}</dd></div>
       {item.volume24hUsd6 && <div><dt>24h volume</dt><dd className="num">{fmtCompact(item.volume24hUsd6)}</dd></div>}
       {item.exchanges != null && <div><dt>Exchanges</dt><dd className="num">{item.exchanges}</dd></div>}
     </dl>

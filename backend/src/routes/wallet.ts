@@ -10,7 +10,7 @@ import { positionsOf } from '../lib/lend/loans.js';
 import { ApiError } from '../shared/errors.js';
 import { toUsd6 } from '../shared/money.js';
 import { EXPLORER, USDC } from '../shared/chains.js';
-import { verifiedMint } from '../shared/assets.js';
+import { iconField, verifiedMint } from '../shared/assets.js';
 import { mockChain } from '../lib/env.js';
 import { clearSessionCookies, jsonError, requireCsrf, requireUser } from '../lib/http.js';
 import { portfolio } from '../lib/portfolio.js';
@@ -55,7 +55,7 @@ walletRoutes.get('/wallet/assets', async (c) => {
       solana: {
         usdcUsd6: toUsd6(p.solUsdc),
         // D49: only what is in the wallet can be sent; loan collateral stays put.
-        tokens: p.held.filter(h => h.raw > 0n).map(h => ({ assetId: h.assetId, name: h.name, token: h.token, decimals: h.decimals, raw: h.raw.toString(), qty: h.freeQty, valueUsd6: toUsd6((h.valueUsd6 * h.raw) / (h.raw + h.lockedRaw)) })),
+        tokens: p.held.filter(h => h.raw > 0n).map(h => ({ assetId: h.assetId, name: h.name, ...iconField(h.assetId), token: h.token, decimals: h.decimals, raw: h.raw.toString(), qty: h.freeQty, valueUsd6: toUsd6((h.valueUsd6 * h.raw) / (h.raw + h.lockedRaw)) })),
       },
       stale: p.stale,
     });

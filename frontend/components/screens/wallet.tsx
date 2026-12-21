@@ -1,16 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Check, ExternalLink, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, ExternalLink, Trash2 } from "lucide-react";
 import { useApp } from "../app-context";
 import { useSession } from "../session-context";
-import { Coin3D, ConfirmAction, Spinner, StepIcon } from "../ui";
+import { Coin3D, ConfirmAction, Monogram, Spinner, StepIcon } from "../ui";
 import { ErrorState, Skeleton } from "../states";
 import { api } from "../../lib/api";
 import { useApi, refreshAll } from "../../lib/use-api";
 import { fmtUsd6 } from "../../lib/money";
 import { decimalToRaw, rawToDecimal } from "../../lib/amounts";
-import { EVM_ADDR, SOL_ADDR, runSend, sendErrorCopy, sendPicks } from "../../lib/wallet-send";
+import { EVM_ADDR, SOL_ADDR, runSend, sendErrorCopy, sendPicks, type SendPick } from "../../lib/wallet-send";
+import { toneFor } from "../../lib/assets";
 import { FlowHead } from "./home";
 
 /** Send USDC or a share token from the user's own wallet to any address on the same network. */
@@ -66,14 +67,8 @@ export function Send({ asset }: { asset?: string } = {}) {
       {w.loading && <Skeleton h={180} mt={16} />}
       {w.data && !picks.length && <section className="card"><p className="sub">Nothing to send yet.</p><button className="button primary full" onClick={() => navigate("/funds")}>Add funds</button></section>}
       {pick && <>
-        <div className="card list" role="radiogroup" aria-label="What to send">
-          {shown.map(p => <button key={p.key} role="radio" aria-checked={p.key === pick.key} className={`row ${p.key === pick.key ? "on" : ""}`} onClick={() => { setKey(p.key); setAmt(""); setErr(null); }} disabled={busy}>
-            <span className="row-main"><span className="row-title">{p.label}</span><span className="row-sub">{p.chain === "arc" ? "Arc" : "Solana"}</span></span>
-            <span className="row-value soft">{rawToDecimal(p.maxRaw, p.decimals)} {p.unit}</span>
-            {p.key === pick.key ? <Check size={18} className="pos" aria-hidden="true" /> : <span style={{ width: 18 }} aria-hidden="true" />}
-          </button>)}
-          {shown.length < picks.length && <button className="row" onClick={() => setShowAll(true)} disabled={busy}><span className="row-main"><span className="row-sub">Send something else</span></span></button>}
-        </div>
+        <TokenPicker picks={shown} pick={pick} disabled={busy} onPick={p => { setKey(p.key); setAmt(""); setErr(null); }}
+          more={shown.length < picks.length ? () => setShowAll(true) : undefined} />
         <label className="field" htmlFor="send-to" style={{ marginTop: 16 }}>To {pick.chain === "arc" ? "(Arc / EVM address)" : "(Solana address)"}
           <input id="send-to" value={to} onChange={e => setTo(e.target.value)} placeholder={pick.chain === "arc" ? "0x…" : "Solana address"} autoComplete="off" autoCapitalize="off" spellCheck={false} disabled={busy} />
         </label>
@@ -90,6 +85,55 @@ export function Send({ asset }: { asset?: string } = {}) {
         <button className="button primary full" disabled={busy || !to.trim()} onClick={go}>{busy ? <><Spinner /> {label}</> : `Send ${pick.unit}`}</button>
       </>}
     </>}
+  </div>;
+}
+
+const CHAIN_NAME = { arc: "Arc", solana: "Solana" } as const;
+
+/** USDC's mark (a $ in its blue coin): no remote logo needed for the stablecoin. */
+function UsdcIcon({ size }: { size: number }) {
+  return <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="usdc-icon"><circle cx="16" cy="16" r="16" fill="#2775CA" /><text x="16" y="21.5" textAnchor="middle" fontSize="16" fontWeight="700" fill="#fff" fontFamily="system-ui, sans-serif">$</text></svg>;
+}
+
+/** Token logo with a network badge in the corner, so the chain is visible at a glance as well as in words. */
+function TokenIcon({ p, size = 36 }: { p: SendPick; size?: number }) {
+  return <span className="token-icon" style={{ width: size, height: size }}>
+    {p.asset === "usdc" ? <UsdcIcon size={size} /> : <Monogram name={p.unit} icon={p.icon} tone={toneFor(p.asset)} size={size} />}
+    <span className={`chain-badge chain-${p.chain}`} aria-hidden="true">{p.chain === "arc" ? "A" : "S"}</span>
+  </span>;
+}
+
+/** The Send screen's "what to send": one dropdown, grouped by network. Same picks and keys as before. */
+function TokenPicker({ picks, pick, onPick, disabled, more }: { picks: SendPick[]; pick: SendPick; onPick: (p: SendPick) => void; disabled: boolean; more?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close); document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+  const bal = (p: SendPick) => `${rawToDecimal(p.maxRaw, p.decimals)} ${p.unit}`;
+  const groups = (["arc", "solana"] as const).map(c => ({ c, items: picks.filter(p => p.chain === c) })).filter(g => g.items.length);
+  return <div className="token-picker" ref={box}>
+    <p className="field-label">What to send</p>
+    <button type="button" className="token-select" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)} disabled={disabled}>
+      <TokenIcon p={pick} />
+      <span className="row-main"><span className="row-title">{pick.label}</span><span className="row-sub"><span className={`chain-pill chain-${pick.chain}`}>{CHAIN_NAME[pick.chain]} network</span> {bal(pick)}</span></span>
+      <ChevronDown size={18} className={`token-chev ${open ? "up" : ""}`} aria-hidden="true" />
+    </button>
+    {open && <div className="token-menu card" role="listbox" aria-label="What to send">
+      {groups.map(g => <div key={g.c} role="group" aria-label={`${CHAIN_NAME[g.c]} network`}>
+        <p className="micro token-group">{CHAIN_NAME[g.c]} network</p>
+        {g.items.map(p => <button key={p.key} type="button" role="option" aria-selected={p.key === pick.key} className={`row token-opt ${p.key === pick.key ? "on" : ""}`} onClick={() => { onPick(p); setOpen(false); }}>
+          <TokenIcon p={p} size={32} />
+          <span className="row-main"><span className="row-title">{p.label}</span><span className="row-sub">{p.unit} · {CHAIN_NAME[p.chain]}</span></span>
+          <span className="row-value soft">{rawToDecimal(p.maxRaw, p.decimals)}</span>
+          {p.key === pick.key ? <Check size={18} className="pos" aria-hidden="true" /> : <span style={{ width: 18 }} aria-hidden="true" />}
+        </button>)}
+      </div>)}
+      {more && <button type="button" className="row token-opt" onClick={() => { more(); }}><span className="row-main"><span className="row-sub">Show everything in your wallet</span></span></button>}
+    </div>}
   </div>;
 }
 

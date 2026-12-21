@@ -21,7 +21,7 @@ import { portfolio, type Held } from '../lib/portfolio.js';
 import { qtyToRaw } from '../lib/qty.js';
 import { rawToQty } from '../lib/jupiter-price.js';
 import { readAssetFromArkiv } from '../lib/arkiv/read-asset.js';
-import { iconField, verifiedMint } from '../shared/assets.js';
+import { iconField, jarIdsOf, verifiedMint } from '../shared/assets.js';
 
 export const activityRoutes = new Hono();
 
@@ -99,9 +99,12 @@ activityRoutes.get('/receipts', async (c) => {
         items: unknown;
         currency: string | null;
         amount_local: string | null;
+        top_asset: string | null;
       }[]
     >`
-      SELECT id, shop, amount_usd6, invest_usd6, purchased_on::text, status, items, currency, amount_local::text
+      SELECT id, shop, amount_usd6, invest_usd6, purchased_on::text, status, items, currency, amount_local::text,
+        (SELECT a.asset_id FROM allocations a WHERE a.purchase_id = purchases.id AND a.selected
+        ORDER BY (a.role = 'fallback'), (a.role = 'maker') DESC, a.amount_usd6 DESC LIMIT 1) AS top_asset
       FROM purchases
       WHERE user_id = ${user.id}::uuid AND status NOT IN ('deleted', 'read_failed', 'skipped', 'reading')
       ORDER BY created_at DESC LIMIT 50
@@ -121,6 +124,7 @@ activityRoutes.get('/receipts', async (c) => {
           date: r.purchased_on ?? '',
           status,
           investUsd6: toUsd6(r.invest_usd6 ?? 0n),
+          ...(r.top_asset ? iconField(r.top_asset) : {}),
           month: (r.purchased_on ?? '').slice(0, 7),
         };
       })
@@ -292,12 +296,11 @@ activityRoutes.get('/holdings/:assetId', async (c) => {
     const mint = verifiedMint(assetId, 'solana');
     const paid = rows.reduce((s, r) => s + BigInt(r.spent ?? 0), 0n);
     const yearStart = new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1));
-    const paidYear = rows.filter((r) => (r.started_at ?? new Date()) >= yearStart).reduce((s, r) => s + BigInt(r.spent ?? 0), 0n);
     const boughtRaw = mint ? rows.reduce((s, r) => s + (r.qty ? qtyToRaw(r.qty, mint.decimals) ?? 0n : 0n), 0n) : 0n;
     const avg = mint && boughtRaw > 0n ? (paid * 10n ** BigInt(mint.decimals)) / boughtRaw : 0n;
     const last = rows[0];
     // Proof trail extras: which receipts filled this jar (jar buys), and the token's Arkiv record.
-    const [receipts, arkiv] = await Promise.all([
+    const [receipts, arkiv, spentYear] = await Promise.all([
       last && last.trigger !== 'market'
         ? sql<{ n: number; last_at: Date | null; last_id: string | null }[]>`
             SELECT COUNT(DISTINCT p.id)::int AS n, MAX(p.created_at) AS last_at,
@@ -307,6 +310,13 @@ activityRoutes.get('/holdings/:assetId', async (c) => {
               AND p.created_at <= COALESCE(${last.started_at}, now())`.then((r) => r[0]).catch(() => undefined)
         : undefined,
       mint ? readAssetFromArkiv(assetId, 'solana').catch(() => null) : null,
+      // "You spent X on Apple": receipts whose maker is this company (wireframes), not what the jar bought.
+      sql<{ s: string | null }[]>`
+        SELECT SUM(p.amount_usd6)::text AS s FROM purchases p
+        WHERE p.user_id = ${user.id}::uuid AND p.status NOT IN ('deleted', 'read_failed', 'skipped', 'reading')
+          AND p.purchased_on >= ${yearStart.toISOString().slice(0, 10)}::date
+          AND EXISTS (SELECT 1 FROM allocations a WHERE a.purchase_id = p.id AND a.selected AND a.role = 'maker'
+                      AND a.asset_id = ANY(${jarIdsOf(assetId)}))`.then((r) => BigInt(r[0]?.s ?? 0)).catch(() => 0n),
     ]);
     return c.json({
       assetId,
@@ -316,7 +326,7 @@ activityRoutes.get('/holdings/:assetId', async (c) => {
       ...(h ? { qty: h.qty, freeQty: h.freeQty, ...(h.lockedRaw > 0n ? { lockedQty: rawToQty(h.lockedRaw, h.decimals) } : {}) } : {}),
       ...(mint ? { token: mint.symbol, chain: 'solana' } : {}),
       valueUsd6: toUsd6(h?.valueUsd6 ?? 0n),
-      spentThisYearUsd6: toUsd6(paidYear),
+      spentThisYearUsd6: toUsd6(spentYear),
       price: { usd6PerUnit: toUsd6(h?.priceUsd6 ?? 0n), at: new Date().toISOString(), source: 'jupiter' as const },
       avgPriceUsd6: toUsd6(avg),
       paidTotalUsd6: toUsd6(paid),

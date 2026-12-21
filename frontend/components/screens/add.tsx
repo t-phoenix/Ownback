@@ -287,7 +287,7 @@ const WhyThese = memo(function WhyThese({ a, allocs }: { a: NonNullable<Purchase
         </span>
       </div>)}</div></section>}
     {!!off.length && <section className="jury-section">
-      <div className="off-head"><h3 className="micro">Also behind it · not on-chain yet</h3><span className="sub">Tap to read why</span></div>
+      <div className="off-head"><h3 className="micro">Also behind it · not in your jars</h3><span className="sub">Tap to read why</span></div>
       <div className="card list off-list">{off.map((r, i) =>
         <details key={`${r.name}-${i}`} className="off-row">
           <summary>
@@ -302,13 +302,20 @@ const WhyThese = memo(function WhyThese({ a, allocs }: { a: NonNullable<Purchase
           <div className="off-more">
             <p>{r.why}</p>
             <Venues venues={r.venues} />
-            <span className="jury-meta"><span className="jury-badge">{r.status === "private" ? "Private company" : r.status === "tokenized_unverified" ? "Token not verified yet" : "Not on-chain yet"}</span><span className="agree" title="AI jurors that named it">{r.agree}/{r.of} agree</span></span>
+            <span className="jury-meta"><span className="jury-badge">{offLabel(r)}</span><span className="agree" title="AI jurors that named it">{r.agree}/{r.of} agree</span></span>
           </div>
         </details>)}
       </div>
     </section>}
   </>;
 });
+
+/** Why a row isn't in the jars. A token with no answer from the quote service is "no quote", not "unverified". */
+const offLabel = (r: JuryRow) => r.status === "private" ? "Private company"
+  : r.status === "not_onchain" ? "Not on-chain yet"
+  : r.venues?.some(v => v.feeBps == null) && !r.venues.some(v => v.feeBps != null) ? "No live quote when we checked"
+  : r.venues?.some(v => v.feeBps != null) ? "Too costly to buy right now"
+  : "Token not verified yet";
 
 /** "+0.12% vs the share" — token price against the real share price. */
 const gapText = (bps: number) => `${bps > 0 ? "+" : bps < 0 ? "−" : ""}${fmtBps(bps)} vs the share`;
@@ -334,7 +341,7 @@ function Venues({ venues }: { venues?: VenueStat[] }) {
       {v.thin && <span className="venue-why">Thin market</span>}
       {v.gapBps != null && <span>{gapText(v.gapBps)}</span>}
       {v.tradable && v.feeBps != null && <span>Cost {fmtBps(v.feeBps)} on $5</span>}
-      {!v.tradable && <span className="venue-why">{v.feeBps != null ? `Too thin: a $5 buy costs ${fmtBps(v.feeBps)}` : "No price right now"}</span>}
+      {!v.tradable && <span className="venue-why">{v.feeBps != null ? `Too thin: a $5 buy costs ${fmtBps(v.feeBps)}` : "No quote when we checked"}</span>}
     </span>)}
   </span>;
 }

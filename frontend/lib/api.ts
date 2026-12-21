@@ -63,7 +63,7 @@ const send = <T,>(method: string, p: string, body?: unknown, idempotent = false)
 export type Me = { id: string; authKind: "privy" | "seed"; email?: string; displayName: string; evmAddress?: string; solAddress?: string; referralCode: string; onboarded: boolean };
 export type Balance = { totalUsd6: Usd6; byType: { stocksCommodities: Usd6; stablecoins: Usd6; crypto: Usd6 }; stale: boolean; pricesAt: string; usdc: { freeUsd6: Usd6; inJarsUsd6: Usd6; arrivingUsd6: Usd6 }; loansOwedUsd6?: Usd6 };
 export type ReceiptStatus = "bought" | "in_jar" | "needs_review" | "fallback";
-export type ReceiptRow = { id: string; shop: string; item: string; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6 };
+export type ReceiptRow = { id: string; shop: string; item: string; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6; icon?: string };
 export type Price = { usd6PerUnit: Usd6; at: string; source: string };
 export type HoldingRow = { assetId: string; name: string; icon?: string; subtitle: string; qty?: string; token?: string; chain?: string; issuer?: string; valueUsd6: Usd6; price?: Price; lockedQty?: string };
 export type Home = { balance: Balance; stats: { receipts: number; spendingUsd6: Usd6; inJarsUsd6: Usd6 }; topHoldings: HoldingRow[]; recentReceipts: ReceiptRow[]; nextBuy: { at: string; readyJars: number } };
@@ -103,7 +103,7 @@ export type BuyStart = { batchId: string; action?: Extract<SignableAction, { kin
 export type SolAction = Extract<SignableAction, { kind: "sol_tx" }>;
 export type EvmAction = Extract<SignableAction, { kind: "evm_calls" }>;
 /** What each wallet can send (GET /wallet/assets). Arc `maxUsd6` already leaves the gas for one transfer. */
-export type WalletAssets = { arc: { usdcUsd6: Usd6; vaultFreeUsd6: Usd6; reserveUsd6: Usd6; maxUsd6: Usd6 }; solana: { usdcUsd6: Usd6; tokens: { assetId: string; name: string; token: string; decimals: number; raw: string; qty: string; valueUsd6: Usd6 }[] }; stale: boolean };
+export type WalletAssets = { arc: { usdcUsd6: Usd6; vaultFreeUsd6: Usd6; reserveUsd6: Usd6; maxUsd6: Usd6 }; solana: { usdcUsd6: Usd6; tokens: { assetId: string; name: string; icon?: string; token: string; decimals: number; raw: string; qty: string; valueUsd6: Usd6 }[] }; stale: boolean };
 export type WalletClose = { arc?: { to: string; amountUsd6: Usd6; reserveUsd6: Usd6; action: EvmAction }; solana?: { to: string; sendId: string; more: boolean; action: SolAction } };
 export type SellReview = { assetId: string; name: string; icon?: string; token: string; mint: string; decimals: number; heldQty: string; qty: string; amountRaw: string; estUsdcUsd6: Usd6; minUsdcUsd6?: Usd6; priceUsd6: Usd6; execPriceUsd6?: Usd6; fees: Fees; destination: string; costBasisUsd6?: Usd6; pnlUsd6?: string; request?: { qty: string | null; usd6: string | null; pct: string | null }; network?: NetworkFees };
 /* Markets (docs/12-markets.md) */

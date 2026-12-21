@@ -42,7 +42,7 @@ export function sendErrorCopy(e: unknown): string {
   return "Something went wrong. Nothing was sent; try again.";
 }
 
-export type SendPick = { key: string; chain: "arc" | "solana"; asset: string; label: string; unit: string; decimals: number; maxRaw: bigint; valueUsd6?: string };
+export type SendPick = { key: string; chain: "arc" | "solana"; asset: string; label: string; unit: string; decimals: number; maxRaw: bigint; valueUsd6?: string; icon?: string };
 
 /** What the Send screen offers, from GET /wallet/assets; empty balances are left out. */
 export function sendPicks(w?: WalletAssets): SendPick[] {
@@ -50,7 +50,7 @@ export function sendPicks(w?: WalletAssets): SendPick[] {
   return ([
     { key: "arc", chain: "arc", asset: "usdc", label: "USDC on Arc", unit: "USDC", decimals: 6, maxRaw: BigInt(w.arc.maxUsd6) },
     { key: "sol", chain: "solana", asset: "usdc", label: "USDC on Solana", unit: "USDC", decimals: 6, maxRaw: BigInt(w.solana.usdcUsd6) },
-    ...w.solana.tokens.map(t => ({ key: t.assetId, chain: "solana", asset: t.assetId, label: t.name, unit: t.token, decimals: t.decimals, maxRaw: BigInt(t.raw), valueUsd6: t.valueUsd6 })),
+    ...w.solana.tokens.map(t => ({ key: t.assetId, chain: "solana", asset: t.assetId, label: t.name, unit: t.token, decimals: t.decimals, maxRaw: BigInt(t.raw), valueUsd6: t.valueUsd6, icon: t.icon })),
   ] as SendPick[]).filter(p => p.maxRaw > 0n);
 }
 

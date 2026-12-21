@@ -24,7 +24,8 @@ export function ReceiptRow({ r }: { r: Row }) {
   // Unread shops come back as "Receipt"; show the receipt icon, not "RE".
   const shop = /^receipts?$/i.test(r.shop?.trim() ?? "") ? "" : r.shop;
   return <button className={`row receipt-row ${review ? "needs" : ""}`} onClick={() => navigate(`/add/${r.id}`)}>
-    {shop ? <Monogram name={shop} tone={toneFor(shop)} /> : <span className="mini-icon"><ReceiptText size={20} /></span>}
+    {/* The top company the AI picked for this receipt, so rows read by logo rather than "BE", "TE". */}
+    {r.icon || shop ? <Monogram name={shop} icon={r.icon} tone={toneFor(shop || r.id)} /> : <span className="mini-icon"><ReceiptText size={20} /></span>}
     <span className="row-main"><span className="row-title">{r.item || shop || "Purchase"}</span><span className="row-sub">{[shop, shortDate(r.date), r.local.amount !== "0" ? fmtLocal(r.local.amount, r.local.currency) : ""].filter(Boolean).join(" · ")}</span></span>
     <span className="row-end"><span className="row-value">{fmtUsd6(r.investUsd6)}</span><span className={`row-sub ${review ? "warn-text" : ""}`}>{stateLabel[r.status]}</span></span>
   </button>;

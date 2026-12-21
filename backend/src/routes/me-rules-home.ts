@@ -2,6 +2,7 @@ import { portfolio } from '../lib/portfolio.js';
 import { balanceJson, heldRow, jarsTotal } from './activity.js';
 import { freeByChain } from '../lib/wallet-sync.js';
 import { assetDisplayName } from '../lib/asset-name.js';
+import { iconField } from '../shared/assets.js';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { getSql } from '../db/client.js';
@@ -194,9 +195,12 @@ meRulesHomeRoutes.get('/home', async (c) => {
         purchased_on: string | null;
         status: string;
         items: unknown;
+        top_asset: string | null;
       }[]
     >`
-      SELECT id, shop, amount_usd6, amount_local::text AS local_amount, currency AS local_currency, invest_usd6, purchased_on::text, status, items
+      SELECT id, shop, amount_usd6, amount_local::text AS local_amount, currency AS local_currency, invest_usd6, purchased_on::text, status, items,
+        (SELECT a.asset_id FROM allocations a WHERE a.purchase_id = purchases.id AND a.selected
+        ORDER BY (a.role = 'fallback'), (a.role = 'maker') DESC, a.amount_usd6 DESC LIMIT 1) AS top_asset
       FROM purchases
       WHERE user_id = ${user.id}::uuid AND status NOT IN ('deleted', 'read_failed')
       ORDER BY created_at DESC LIMIT 2
@@ -221,6 +225,7 @@ meRulesHomeRoutes.get('/home', async (c) => {
           date: r.purchased_on ?? '',
           status: r.status === 'needs_review' ? 'needs_review' : r.status === 'saved' ? 'in_jar' : 'needs_review',
           investUsd6: toUsd6(BigInt(r.invest_usd6 ?? 0)),
+          ...(r.top_asset ? iconField(r.top_asset) : {}),
         };
       }),
       nextBuy: {
