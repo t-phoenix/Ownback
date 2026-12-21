@@ -1400,6 +1400,7 @@ svg.spin { animation: spin .8s linear infinite; }
 .chain-pill { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: #fff; }
 
 /* Markets v2: one search bar with underline tabs, a source segmented control, and a 6-column table that fits. */
+.mk-page .mk-controls { grid-template-columns: 1fr; }
 .mk-bar { display: grid; gap: 10px; }
 @media (min-width: 900px) { .mk-bar { grid-template-columns: minmax(260px, 420px) 1fr; align-items: center; gap: 18px; } }
 .mk-search .icon-btn.sm { width: 28px; height: 28px; box-shadow: none; }
@@ -1437,3 +1438,8 @@ svg.spin { animation: spin .8s linear infinite; }
 .small { font-size: 12px; }
 @media (max-width: 1240px) { .mk-trend-col { display: none; } }
 @media (min-width: 900px) and (max-width: 1100px) { .mk-grid { grid-template-columns: minmax(0, 1fr) 260px; } }
+.token-select .row-main, .token-opt .row-main { flex: 1; min-width: 0; }
+.token-select .row-title, .token-opt .row-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.token-opt .row-value { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chain-pill { flex: none; white-space: nowrap; }
+.token-select .row-sub { overflow: hidden; white-space: nowrap; }
