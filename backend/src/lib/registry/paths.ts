@@ -24,3 +24,8 @@ export function curatedPath() {
 export function candidatesPath() {
   return join(registryDir(), 'candidates.json');
 }
+
+/** Tokens that reliably trade; rebuilt by `npm run liquid:list`. */
+export function liquidPath() {
+  return join(registryDir(), 'liquid-assets.json');
+}

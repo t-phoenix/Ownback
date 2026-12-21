@@ -140,7 +140,7 @@ export function Markets() {
         <button className={issuer === "all" ? "on" : ""} aria-pressed={issuer === "all"} onClick={() => setIssuer("all")}>All</button>
         {liveTok.map(t => <button key={t.key} className={issuer === t.key ? "on" : ""} aria-pressed={issuer === t.key} title={t.note} onClick={() => setIssuer(t.key)}>{t.label}{m.data && <span className="mk-tab-n">{byIssuer(t.key).toLocaleString()}</span>}</button>)}
       </div>
-      {!q && chip === "all" && m.data && <label className="mk-switch"><input type="checkbox" checked={!showAll} onChange={e => setShowAll(!e.target.checked)} /><span className="mk-switch-ui" aria-hidden="true" />Only with a live price</label>}
+      {!q && chip === "all" && m.data && <label className="mk-switch"><input type="checkbox" checked={!showAll} onChange={e => setShowAll(!e.target.checked)} /><span className="mk-switch-ui" aria-hidden="true" />Only easy to trade</label>}
       {soon.length > 0 && <span className="fineprint mk-soon">Soon: {soon.map(t => t.label).join(", ")}</span>}
     </div>
   </div>;
@@ -161,7 +161,7 @@ export function Markets() {
       </button>; })}</div>
     </section>}
 
-    {m.data && <p className="fineprint mk-count">{shown.length.toLocaleString()} {shown.length === 1 ? "asset" : "assets"}{!showAll && !q && chip === "all" ? " with a live price" : ""}</p>}
+    {m.data && <p className="fineprint mk-count">{shown.length.toLocaleString()} {shown.length === 1 ? "asset" : "assets"}{!showAll && !q && chip === "all" ? " easy to trade" : ""}</p>}
     {m.data && (wide ? <div className="mk-grid">
       <div className="card mk-table-wrap" tabIndex={0} aria-label="Markets table. Arrow keys move, Enter opens."
         onKeyDown={e => {
@@ -239,7 +239,7 @@ function withLive(candles: Candle[], live: string | null | undefined): Candle[] 
 }
 
 export function MarketAsset({ id, trade, trades }: { id: string; trade?: "buy" | "sell"; trades?: boolean }) {
-  const { navigate } = useApp();
+  const { navigate, back } = useApp();
   const wide = useMedia("(min-width: 900px)");
   const d = useApi(`market:${id}`, () => api.market(id));
   const p = useApi(`mprice:${id}`, () => api.marketPrices([id]), { pollMs: 10_000 });
@@ -350,7 +350,7 @@ export function MarketAsset({ id, trade, trades }: { id: string; trade?: "buy" |
 
   return <div className={`page mk-asset ${wide ? "wide" : "flow"}`}>
     <header className="mk-head">
-      <button className="icon-btn" aria-label="Back" onClick={() => navigate("/markets", { dir: "back" })}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg></button>
+      <button className="icon-btn" aria-label="Back" onClick={() => back("/markets")}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg></button>
       <Monogram name={name} icon={md?.icon} tone={toneFor(id)} size={40} />
       <div className="row-main"><h1 className="mk-title">{name}</h1><span className="row-sub">{md ? `${md.token} · Solana` : " "}</span></div>
       {md && md.usMarket !== "open" && wide && <span className={`mk-status ${md.usMarket}`}>{usMarketCopy[md.usMarket]}</span>}

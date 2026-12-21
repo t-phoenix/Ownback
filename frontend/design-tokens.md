@@ -7,7 +7,9 @@
 
 Brand kit: https://claude.ai/artifact/2Uqk914XAsxD7aAconWDqo. A local copy is at [ownback-brand-kit.html](../ownback-brand-kit.html).
 
-All values live in `app/globals.css` as CSS variables (light on `:root`, dark under `prefers-color-scheme` unless the user picked light, and under `:root[data-theme="dark"]`). The user can pick System / Light / Dark in Settings.
+All values live in `app/globals.css` as CSS variables (light on `:root`; dark, a neutral grey and black, under `prefers-color-scheme` unless the user picked light or green, and under `:root[data-theme="dark"]`; green, the original dark green, under `:root[data-theme="green"]`). The user can match the device or pick Light / Dark / Green in Settings (`lib/theme.ts`). The Dark column below lists the **Green** values; the neutral Dark values are in the CSS.
+
+Icons: `components/color-icon.tsx` draws every coloured icon (a Lucide glyph on a gradient tile, `.ci .hue-*`). Use `ColorIcon`, `ActivityIcon` or `ProductIcon`; don't place bare glyphs in navigation, Settings, Activity or Receipts.
 
 **Rule:** every text colour is paired with the surface it sits on. Components never hard-code a colour. The only exceptions are the always-dark "vault" surfaces (balance card, capture card, share card, sign-in art), which carry their own `--on-vault*` tokens, and the QR code (always dark on white).
 

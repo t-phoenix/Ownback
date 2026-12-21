@@ -63,9 +63,9 @@ const send = <T,>(method: string, p: string, body?: unknown, idempotent = false)
 export type Me = { id: string; authKind: "privy" | "seed"; email?: string; displayName: string; evmAddress?: string; solAddress?: string; referralCode: string; onboarded: boolean };
 export type Balance = { totalUsd6: Usd6; byType: { stocksCommodities: Usd6; stablecoins: Usd6; crypto: Usd6 }; stale: boolean; pricesAt: string; usdc: { freeUsd6: Usd6; inJarsUsd6: Usd6; arrivingUsd6: Usd6 }; loansOwedUsd6?: Usd6 };
 export type ReceiptStatus = "bought" | "in_jar" | "needs_review" | "fallback";
-export type ReceiptRow = { id: string; shop: string; item: string; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6; icon?: string };
+export type ReceiptRow = { id: string; shop: string; item: string; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6; icon?: string; category?: string };
 export type Price = { usd6PerUnit: Usd6; at: string; source: string };
-export type HoldingRow = { assetId: string; name: string; icon?: string; subtitle: string; qty?: string; token?: string; chain?: string; issuer?: string; valueUsd6: Usd6; price?: Price; lockedQty?: string };
+export type HoldingRow = { assetId: string; name: string; icon?: string; subtitle: string; qty?: string; token?: string; chain?: string; issuer?: string; valueUsd6: Usd6; price?: Price; freeQty?: string; lockedQty?: string };
 export type Home = { balance: Balance; stats: { receipts: number; spendingUsd6: Usd6; inJarsUsd6: Usd6 }; topHoldings: HoldingRow[]; recentReceipts: ReceiptRow[]; nextBuy: { at: string; readyJars: number } };
 export type Holdings = { balance: Balance; sections: { key: string; totalUsd6: Usd6; rows: HoldingRow[] }[] };
 export type HoldingDetail = HoldingRow & { freeQty?: string; spentThisYearUsd6: Usd6; avgPriceUsd6: Usd6; paidTotalUsd6: Usd6; buys: { batchId: string; at: string; qty: string; priceUsd6: Usd6; amountUsd6: Usd6 }[]; proof: { batchId?: string; source?: "jar" | "market"; startedAt?: string; finishedAt?: string; qty?: string; spentUsd6?: Usd6; fillPriceUsd6?: Usd6; receipts?: { count: number; lastAt?: string; lastId?: string }; arkiv?: { key: string; url: string }; arcTx?: string; venueTx?: string; links: Record<string, string> }; issuerNote: string };
@@ -103,13 +103,13 @@ export type BuyStart = { batchId: string; action?: Extract<SignableAction, { kin
 export type SolAction = Extract<SignableAction, { kind: "sol_tx" }>;
 export type EvmAction = Extract<SignableAction, { kind: "evm_calls" }>;
 /** What each wallet can send (GET /wallet/assets). Arc `maxUsd6` already leaves the gas for one transfer. */
-export type WalletAssets = { arc: { usdcUsd6: Usd6; vaultFreeUsd6: Usd6; reserveUsd6: Usd6; maxUsd6: Usd6 }; solana: { usdcUsd6: Usd6; tokens: { assetId: string; name: string; icon?: string; token: string; decimals: number; raw: string; qty: string; valueUsd6: Usd6 }[] }; stale: boolean };
+export type WalletAssets = { arc: { usdcUsd6: Usd6; vaultFreeUsd6: Usd6; reserveUsd6: Usd6; maxUsd6: Usd6 }; solana: { usdcUsd6: Usd6; sol?: { lamports: string; valueUsd6: Usd6 }; tokens: { assetId: string; name: string; icon?: string; token: string; decimals: number; raw: string; qty: string; valueUsd6: Usd6 }[] }; stale: boolean };
 export type WalletClose = { arc?: { to: string; amountUsd6: Usd6; reserveUsd6: Usd6; action: EvmAction }; solana?: { to: string; sendId: string; more: boolean; action: SolAction } };
 export type SellReview = { assetId: string; name: string; icon?: string; token: string; mint: string; decimals: number; heldQty: string; qty: string; amountRaw: string; estUsdcUsd6: Usd6; minUsdcUsd6?: Usd6; priceUsd6: Usd6; execPriceUsd6?: Usd6; fees: Fees; destination: string; costBasisUsd6?: Usd6; pnlUsd6?: string; request?: { qty: string | null; usd6: string | null; pct: string | null }; network?: NetworkFees };
 /* Markets (docs/12-markets.md) */
 export type UsMarket = "open" | "closed" | "pre" | "post";
 export type MarketClass = "stock" | "index" | "commodity";
-export type MarketItem = { assetId: string; name: string; ticker: string; token: string; icon?: string; class: MarketClass; chain: "solana"; issuer?: string; venue?: string; priceUsd6: Usd6 | null; priceAt: string | null; change24hBps: number | null; liquidityUsd6: Usd6 | null; volume24hUsd6?: Usd6; exchanges?: number; thin?: boolean; spark: Usd6[]; held: boolean; positionUsd6?: Usd6 };
+export type MarketItem = { assetId: string; name: string; ticker: string; token: string; icon?: string; class: MarketClass; chain: "solana"; liquid?: boolean; issuer?: string; venue?: string; priceUsd6: Usd6 | null; priceAt: string | null; change24hBps: number | null; liquidityUsd6: Usd6 | null; volume24hUsd6?: Usd6; exchanges?: number; thin?: boolean; spark: Usd6[]; held: boolean; positionUsd6?: Usd6 };
 export type Markets = { pricesAt: string; usMarket: UsMarket; items: MarketItem[] };
 export type MarketPrices = { at: string; prices: Record<string, { priceUsd6: Usd6 | null; priceAt: string | null; change24hBps: number | null }> };
 export type MarketTrade = { kind: "buy" | "sell"; source: "jar" | "market" | "holding"; at: string; doneAt?: string; qty: string; amountUsd6: Usd6; priceUsd6?: Usd6; link: string; exchange?: string; txs?: { arc?: string; solana?: string } };
@@ -148,7 +148,10 @@ export type JuryRow = { name: string; ticker?: string; role?: string; why: strin
 export type Analysis = { productType: "physical" | "digital" | "service" | "cpg" | null; category: string | null; parent: JuryRow | null; enablers: JuryRow[]; commodities: JuryRow[]; jurors: { model: string; persona: string; ok: boolean }[]; cached: boolean };
 export type Purchase = { id: string; status: PurchaseStatus; source: string; steps: ReadStep[]; receipt?: { shop: string; place?: string; date: string; items: string[]; local: { amount: string; currency: string }; fxRate: string; amountUsd6: Usd6 }; details?: Partial<PurchaseDetails> & { missing?: DetailField[] }; analysis?: Analysis; investUsd6?: Usd6; rateBps?: number; split?: { maker: number; behind: number; materials: number }; allocations: Allocation[]; ogRequestIds: string[]; readError?: ReadError; limit?: { usedUsd6: Usd6; capUsd6: Usd6; leftUsd6: Usd6 } };
 export type Receipts = { stats: { count: number; spentUsd6: Usd6; putToWorkUsd6: Usd6 }; groups: { month: string; rows: ReceiptRow[] }[]; nextCursor: string | null };
-export type Activity = { groups: { label: "Today" | "Earlier"; items: { id: string; kind: string; title: string; body: string; link: string; at: string }[] }[] };
+export type ActivityCategory = "receipt" | "buy" | "sell" | "funds" | "send" | "move" | "loan" | "rules" | "notice";
+/** `amountUsd6` is signed for the wallet ("-" went out); on a receipt it is the purchase price. */
+export type ActivityItem = { id: string; kind: string; category?: ActivityCategory; title: string; body: string; link: string; at: string; amountUsd6?: string; asset?: { assetId: string; name: string; icon?: string; token?: string; qty?: string }; txUrl?: string };
+export type Activity = { groups: { label: "Today" | "Earlier"; items: ActivityItem[] }[] };
 export type Rules = { rateBps: number; monthlyCapUsd6: Usd6; readyMinUsd6: Usd6; maxFeeBps: number; fallbackAsset: string; split: { maker: number; behind: number; materials: number }; buyDay: "sun"; onchainSynced: boolean };
 export type DepositAddress = { chain: string; address: string; minUsd6: Usd6; sameAddressChains: string[] };
 export type DepositWatch = { checkedAt: string; deposit?: { id: string; chain: string; amountUsd6: Usd6; status: string } };
@@ -248,6 +251,7 @@ export const api = {
   moveProgress: (moveId: string) => get<MoveProgress>(`/moves/${moveId}`),
   sellProgress: (sellId: string) => get<SellProgress>(`/sells/${sellId}`),
   receipts: (filter = "all") => get<Receipts>(`/receipts?filter=${filter}`),
+  walletSendArcSent: (txHash: string) => send<void>("POST", "/wallet/send/arc/sent", { txHash }),
   activity: () => get<Activity>("/activity"),
   rules: () => get<Rules>("/rules"),
   putRules: (patch: Partial<Rules>) => send<Rules>("PUT", "/rules", patch),

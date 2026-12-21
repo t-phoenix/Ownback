@@ -2,13 +2,12 @@
 
 import { HeaderActions } from "../header-actions";
 import { useMemo, useState } from "react";
-import { ReceiptText, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useApp } from "../app-context";
-import { Monogram } from "../ui";
+import { ProductIcon } from "../color-icon";
 import { Empty, ErrorState, SkeletonList } from "../states";
 import { api, type ReceiptRow as Row } from "../../lib/api";
 import { useApi } from "../../lib/use-api";
-import { toneFor } from "../../lib/assets";
 import { fmtLocal, fmtUsd6 } from "../../lib/money";
 
 const stateLabel: Record<Row["status"], string> = { bought: "Bought", in_jar: "In jars", needs_review: "Needs review", fallback: "Fallback" };
@@ -24,8 +23,7 @@ export function ReceiptRow({ r }: { r: Row }) {
   // Unread shops come back as "Receipt"; show the receipt icon, not "RE".
   const shop = /^receipts?$/i.test(r.shop?.trim() ?? "") ? "" : r.shop;
   return <button className={`row receipt-row ${review ? "needs" : ""}`} onClick={() => navigate(`/add/${r.id}`)}>
-    {/* The top company the AI picked for this receipt, so rows read by logo rather than "BE", "TE". */}
-    {r.icon || shop ? <Monogram name={shop} icon={r.icon} tone={toneFor(shop || r.id)} /> : <span className="mini-icon"><ReceiptText size={20} /></span>}
+    <ProductIcon category={r.category} item={r.item} shop={shop} />
     <span className="row-main"><span className="row-title">{r.item || shop || "Purchase"}</span><span className="row-sub">{[shop, shortDate(r.date), r.local.amount !== "0" ? fmtLocal(r.local.amount, r.local.currency) : ""].filter(Boolean).join(" · ")}</span></span>
     <span className="row-end"><span className="row-value">{fmtUsd6(r.investUsd6)}</span><span className={`row-sub ${review ? "warn-text" : ""}`}>{stateLabel[r.status]}</span></span>
   </button>;

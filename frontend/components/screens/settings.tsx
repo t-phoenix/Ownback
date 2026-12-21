@@ -1,66 +1,85 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronRight, Coins, Copy, Download, LifeBuoy, Monitor, Moon, Percent, PiggyBank, Plus, Send, ShieldAlert, Sun, Trash2, UserRound, WalletCards } from "lucide-react";
-import QRCode from "qrcode";
+import { Bitcoin, Check, ChevronRight, ExternalLink, Landmark, Monitor, Moon, Plus, Smartphone, Sun, VibrateOff, Vibrate, type LucideIcon } from "lucide-react";
 import { useApp } from "../app-context";
 import { useSession } from "../session-context";
-import { Monogram, Sheet, haptic } from "../ui";
-import { ErrorState, Skeleton, SkeletonList } from "../states";
+import { ColorIcon, type IconName } from "../color-icon";
+import { Monogram, haptic } from "../ui";
+import { ErrorState, SkeletonList } from "../states";
 import { api, ApiError } from "../../lib/api";
-import { useApi, refreshAll } from "../../lib/use-api";
+import { useApi } from "../../lib/use-api";
 import { errorCopy } from "../../lib/copy";
-import { assetName } from "../../lib/assets";
-import { fmtUsd6 } from "../../lib/money";
-import { FlowHead } from "./home";
+import { applyTheme, readTheme, type Theme } from "../../lib/theme";
 
-function Row({ title, value, icon, onClick }: { title: string; value?: string; icon?: React.ReactNode; onClick?: () => void }) {
+function Row({ title, value, icon, onClick, danger }: { title: string; value?: string; icon: IconName; onClick?: () => void; danger?: boolean }) {
   return <button className="row" onClick={onClick} disabled={!onClick}>
-    {icon && <span className="mini-icon sm">{icon}</span>}
-    <span className="row-main row-title">{title}</span>
+    <ColorIcon name={icon} />
+    <span className={`row-main row-title ${danger ? "bad-text" : ""}`}>{title}</span>
     {value && <span className="row-value soft">{value}</span>}
     {onClick && <ChevronRight size={16} className="row-chev" />}
   </button>;
 }
 
-type Theme = "system" | "light" | "dark";
-type SheetKind = "rate" | "fees" | "ready" | "fallback" | null;
+/** A row that leaves the app: opens a public page in a new tab, and says so. */
+function LinkRow({ title, sub, icon, href }: { title: string; sub: string; icon: IconName; href: string }) {
+  return <a className="row" href={href} target="_blank" rel="noreferrer" aria-label={`${title}, opens in a new tab`}>
+    <ColorIcon name={icon} />
+    <span className="row-main"><span className="row-title">{title}</span><span className="row-sub">{sub}</span></span>
+    <ExternalLink size={16} className="row-chev" />
+  </a>;
+}
 
-const FALLBACKS = [
-  ["idx:sp500", "S&P 500"],
-  ["idx:nasdaq100", "Nasdaq 100"],
-  ["mat:gold", "Gold"],
-  ["crypto:btc", "Bitcoin"],
-  ["crypto:eth", "Ethereum"],
-  ["idx:tbills", "T-bills"],
-] as const;
+/** The value moves with your thumb; it saves when you let go. */
+function SliderRow({ icon, title, hint, value, min, max, step = 1, show, onSave }: { icon: IconName; title: string; hint: string; value: number; min: number; max: number; step?: number; show: (v: number) => string; onSave: (v: number) => void }) {
+  const [v, setV] = useState(value);
+  const saved = useRef(value);
+  useEffect(() => { setV(value); saved.current = value; }, [value]);
+  const commit = () => { if (v !== saved.current) { saved.current = v; onSave(v); } };
+  return <div className="set-slider">
+    <div className="set-slider-head"><ColorIcon name={icon} /><span className="row-main"><span className="row-title">{title}</span><span className="row-sub wrap">{hint}</span></span><output className="set-bubble num">{show(v)}</output></div>
+    <input className="range" type="range" min={min} max={max} step={step} value={v} aria-label={title} aria-valuetext={show(v)}
+      onChange={e => { setV(Number(e.target.value)); haptic(3); }} onPointerUp={commit} onKeyUp={commit} onBlur={commit}
+      style={{ "--p": `${((v - min) / (max - min)) * 100}%` } as React.CSSProperties} />
+    <div className="range-ends"><span>{show(min)}</span><span>{show(max)}</span></div>
+  </div>;
+}
+
+/** The knob is a coin that rolls across and shows what you picked. */
+function Toggle({ on, onChange, label, On, Off }: { on: boolean; onChange: (v: boolean) => void; label: string; On: LucideIcon; Off: LucideIcon }) {
+  const I = on ? On : Off;
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} className={`roll ${on ? "on" : ""}`} onClick={() => { haptic(8); onChange(!on); }}><span className="roll-knob"><I size={14} strokeWidth={2.4} /></span></button>;
+}
+
+const token = (t: string) => `https://xstocks-metadata.backed.fi/logos/tokens/${t}.png`;
+/** `off`: no verified token to buy yet, so money sent there would only wait in its jar. */
+const FALLBACKS: { id: string; label: string; icon?: string; Icon?: LucideIcon; off?: boolean }[] = [
+  { id: "idx:sp500", label: "S&P 500", icon: token("SPYx") },
+  { id: "idx:nasdaq100", label: "Nasdaq 100", icon: token("QQQx") },
+  { id: "mat:gold", label: "Gold", icon: token("GLDx") },
+  { id: "crypto:btc", label: "Bitcoin", Icon: Bitcoin, off: true },
+  { id: "crypto:eth", label: "Ethereum", off: true },
+  { id: "idx:tbills", label: "T-bills", Icon: Landmark, off: true },
+];
+const THEMES: { id: Exclude<Theme, "system">; label: string }[] = [{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }, { id: "green", label: "Green" }];
 
 export function Settings() {
   const { navigate, notify } = useApp();
   const { me, signOut, refresh } = useSession();
   const rules = useApi("rules", api.rules);
-  const [sheet, setSheet] = useState<SheetKind>(null);
-  const [rate, setRate] = useState(5);
-  const [fees, setFees] = useState(5);
-  const [ready, setReady] = useState(5);
   const [fallback, setFallback] = useState("idx:sp500");
   const [theme, setTheme] = useState<Theme>("system");
-  useEffect(() => { try { const t = localStorage.getItem("ob-theme"); if (t === "light" || t === "dark") setTheme(t); } catch { /* ignore */ } }, []);
+  const [buzz, setBuzz] = useState<boolean | null>(null); // null = this device can't vibrate
   useEffect(() => {
-    if (!rules.data) return;
-    setRate(rules.data.rateBps / 100);
-    setFees(rules.data.maxFeeBps / 100);
-    setReady(Number(BigInt(rules.data.readyMinUsd6) / 1_000_000n) || 5);
-    setFallback(rules.data.fallbackAsset);
-  }, [rules.data]);
-  const pickTheme = (t: Theme) => {
-    setTheme(t); haptic(5);
-    if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-    try { if (t === "system") localStorage.removeItem("ob-theme"); else localStorage.setItem("ob-theme", t); } catch { /* ignore */ }
-  };
+    setTheme(readTheme());
+    if ("vibrate" in navigator && matchMedia("(pointer: coarse)").matches) { try { setBuzz(localStorage.getItem("ob-vibrate") !== "off"); } catch { setBuzz(true); } }
+  }, []);
+  useEffect(() => { if (rules.data) setFallback(rules.data.fallbackAsset); }, [rules.data]);
+  const pickTheme = (t: Theme) => { setTheme(t); haptic(5); applyTheme(t); };
+  const pickBuzz = (on: boolean) => { setBuzz(on); try { if (on) localStorage.removeItem("ob-vibrate"); else localStorage.setItem("ob-vibrate", "off"); } catch { /* storage blocked */ } };
   const save = async (patch: Parameters<typeof api.putRules>[0]) => {
-    try { await api.putRules(patch); setSheet(null); rules.reload(); await refresh(); notify("Saved"); }
-    catch (e) { notify(errorCopy(e instanceof ApiError ? e.code : undefined)); }
+    try { await api.putRules(patch); rules.reload(); await refresh(); notify("Saved"); }
+    catch (e) { rules.reload(); if (rules.data) setFallback(rules.data.fallbackAsset); notify(errorCopy(e instanceof ApiError ? e.code : undefined)); }
   };
   const download = async () => {
     try {
@@ -74,7 +93,7 @@ export function Settings() {
     <header className="page-head"><div><p className="kicker">Your rules, your data</p><h1 className="h-page">Settings</h1></div></header>
 
     <section className="card profile">
-      <Monogram tone="green" size={52}><UserRound size={24} /></Monogram>
+      <ColorIcon name="profile" size={52} />
       <div className="row-main"><strong className="h-card">{me?.displayName ?? "You"}</strong><span className="row-sub">{me?.email ?? (me?.authKind === "seed" ? "Seed phrase" : "Google")}</span></div>
       <button className="button secondary sm" onClick={() => navigate("/funds")}><Plus size={15} /> Add funds</button>
     </section>
@@ -83,122 +102,55 @@ export function Settings() {
     <div className="settings-grid">
       <div className="settings-col">
         <section className="block"><p className="micro">Investing</p>
-          {!r ? <SkeletonList rows={4} /> : <div className="card list">
-            <Row title="Purchase rate" value={`${r.rateBps / 100}%`} icon={<Percent size={17} />} onClick={() => setSheet("rate")} />
-            <Row title="Jar capacity" value={fmtUsd6(r.readyMinUsd6)} icon={<PiggyBank size={17} />} onClick={() => setSheet("ready")} />
-            <Row title="Max fees" value={`${r.maxFeeBps / 100}% of each buy`} icon={<Coins size={17} />} onClick={() => setSheet("fees")} />
-            <Row title="Fallback" value={assetName(r.fallbackAsset)} icon={<LifeBuoy size={17} />} onClick={() => setSheet("fallback")} />
+          {!r ? <SkeletonList rows={4} /> : <div className="card">
+            <SliderRow icon="rate" title="Purchase rate" hint="Set aside from each purchase" value={r.rateBps / 100} min={2} max={10} show={v => `${v}%`} onSave={v => save({ rateBps: Math.round(v * 100) })} />
+            <SliderRow icon="jars" title="Jar capacity" hint="A jar at this amount is ready to buy. Never a limit." value={Number(BigInt(r.readyMinUsd6) / 1_000_000n) || 5} min={1} max={50} show={v => `$${v}`} onSave={v => save({ readyMinUsd6: (BigInt(v) * 1_000_000n).toString() })} />
+            <SliderRow icon="fees" title="Max fees" hint="Buys that cost more than this wait" value={r.maxFeeBps / 100} min={0.5} max={10} step={0.5} show={v => `${v}%`} onSave={v => save({ maxFeeBps: Math.round(v * 100) })} />
           </div>}
         </section>
-        <section className="block"><p className="micro">Appearance</p>
-          <div className="segmented" role="radiogroup" aria-label="Theme">
-            {([["system", "System", Monitor], ["light", "Light", Sun], ["dark", "Dark", Moon]] as const).map(([k, label, I]) =>
-              <button key={k} role="radio" aria-checked={theme === k} className={theme === k ? "on" : ""} onClick={() => pickTheme(k)}><I size={16} /> {label}</button>)}
+        <section className="block"><p className="micro">When a brand isn&apos;t listed, put it in</p>
+          <div className="fb-grid" role="radiogroup" aria-label="Fallback">
+            {FALLBACKS.map(f => { const on = fallback === f.id; return <button key={f.id} role="radio" aria-checked={on} disabled={f.off && !on} className={`fb-tile ${on ? "on" : ""}`} onClick={() => { if (on) return; setFallback(f.id); haptic(6); void save({ fallbackAsset: f.id }); }}>
+              <Monogram name={f.label} icon={f.icon} tone={f.id === "mat:gold" || f.id === "crypto:btc" ? "gold" : "sky"} size={40}>{f.Icon ? <f.Icon size={20} /> : undefined}</Monogram>
+              <span className="fb-name">{f.label}</span>
+              {f.off && <span className="fb-soon">Soon</span>}
+              {on && <span className="fb-check"><Check size={12} strokeWidth={3} /></span>}
+            </button>; })}
           </div>
         </section>
       </div>
       <div className="settings-col">
+        <section className="block"><p className="micro">Appearance</p>
+          <div className="card">
+            <div className="row"><ColorIcon name="theme" /><span className="row-main"><span className="row-title">Match my device</span><span className="row-sub">Follows light or dark mode</span></span>
+              <Toggle on={theme === "system"} label="Match my device" On={Monitor} Off={theme === "light" ? Sun : Moon} onChange={v => pickTheme(v ? "system" : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")} /></div>
+            <div className="theme-pick" role="radiogroup" aria-label="Theme">
+              {THEMES.map(t => <button key={t.id} role="radio" aria-checked={theme === t.id} className={`theme-card ${theme === t.id ? "on" : ""}`} onClick={() => pickTheme(t.id)}>
+                <span className={`theme-mini mini-${t.id}`} aria-hidden="true"><i /><i /><i /></span><span>{t.label}</span></button>)}
+            </div>
+            {buzz !== null && <div className="row"><ColorIcon name="vibrate" /><span className="row-main"><span className="row-title">Vibration</span><span className="row-sub">A tick when you tap</span></span><Toggle on={buzz} label="Vibration" On={Vibrate} Off={VibrateOff} onChange={pickBuzz} /></div>}
+          </div>
+        </section>
         <section className="block"><p className="micro">Money & access</p>
           <div className="card list">
-            <Row title="Wallets and sign-in" value={me?.evmAddress ? `${me.evmAddress.slice(0, 6)}…${me.evmAddress.slice(-4)}` : undefined} icon={<WalletCards size={17} />} />
-            <Row title="Add funds" icon={<Plus size={17} />} onClick={() => navigate("/funds")} />
-            <Row title="Send" icon={<Send size={17} />} onClick={() => navigate("/send")} />
-            <Row title="Delete wallet" icon={<Trash2 size={17} />} onClick={() => navigate("/wallet/delete")} />
+            <Row title="Wallets and sign-in" value={me?.evmAddress ? `${me.evmAddress.slice(0, 6)}…${me.evmAddress.slice(-4)}` : undefined} icon="wallet" />
+            <Row title="Add funds" icon="funds" onClick={() => navigate("/funds")} />
+            <Row title="Send" icon="send" onClick={() => navigate("/send")} />
+            <Row title="Download my data" icon="download" onClick={download} />
+            <Row title="Delete wallet" icon="trash" danger onClick={() => navigate("/wallet/delete")} />
           </div>
         </section>
         <section className="block"><p className="micro">Privacy & help</p>
           <div className="card list">
-            <Row title="How Ownback works" icon={<BookOpen size={17} />} onClick={() => window.open("/how-it-works", "_blank")} />
-            <Row title="Risks" icon={<ShieldAlert size={17} />} onClick={() => window.open("/risks", "_blank")} />
-            <Row title="Download my data" icon={<Download size={17} />} onClick={download} />
+            <LinkRow title="How Ownback works" sub="From receipt to shares, step by step" icon="how" href="/how-it-works" />
+            <LinkRow title="Risks" sub="What can go wrong, plainly" icon="risks" href="/risks" />
+            <LinkRow title="Privacy" sub="What we read, keep and delete" icon="privacy" href="/privacy" />
+            <LinkRow title="Terms" sub="The rules for using Ownback" icon="terms" href="/terms" />
           </div>
         </section>
       </div>
     </div>
     <button className="button quiet full" style={{ marginTop: 28 }} onClick={async () => { await signOut(); navigate("/signin"); }}>Sign out</button>
     <p className="fineprint center">Ownback v0.1 · Built with proof, not promises.</p>
-
-    <Sheet open={sheet === "rate"} onClose={() => setSheet(null)} title="Purchase rate">
-      <div className="big-value"><span className="num">{rate}%</span><span className="sub">of each purchase</span></div>
-      <input className="range" type="range" min={2} max={10} value={rate} onChange={e => { setRate(Number(e.target.value)); haptic(3); }} aria-label="Purchase rate" style={{ "--p": `${((rate - 2) / 8) * 100}%` } as React.CSSProperties} />
-      <div className="range-ends"><span>2%</span><span>10%</span></div>
-      <button className="button primary full" onClick={() => save({ rateBps: rate * 100 })}>Save</button>
-    </Sheet>
-    <Sheet open={sheet === "fees"} onClose={() => setSheet(null)} title="Max fees">
-      <div className="big-value"><span className="num">{fees}%</span><span className="sub">of each buy</span></div>
-      <input className="range" type="range" min={0.5} max={10} step={0.5} value={fees} onChange={e => { setFees(Number(e.target.value)); haptic(3); }} aria-label="Max fees" style={{ "--p": `${((fees - 0.5) / 9.5) * 100}%` } as React.CSSProperties} />
-      <div className="range-ends"><span>0.5%</span><span>10%</span></div>
-      <button className="button primary full" onClick={() => save({ maxFeeBps: Math.round(fees * 100) })}>Save</button>
-    </Sheet>
-    <Sheet open={sheet === "ready"} onClose={() => setSheet(null)} title="Jar capacity">
-      <div className="big-value"><span className="num">${ready}</span><span className="sub">per jar</span></div>
-      <p className="sub">A jar at this amount shows <b>Ready to buy</b>, so you buy in fewer, bigger buys. It's a helper, not a limit: you can buy any jar at any amount.</p>
-      <input className="range" type="range" min={1} max={50} value={ready} onChange={e => { setReady(Number(e.target.value)); haptic(3); }} aria-label="Jar capacity" style={{ "--p": `${((ready - 1) / 49) * 100}%` } as React.CSSProperties} />
-      <div className="range-ends"><span>$1</span><span>$50</span></div>
-      <button className="button primary full" onClick={() => save({ readyMinUsd6: (BigInt(ready) * 1_000_000n).toString() })}>Save</button>
-    </Sheet>
-    <Sheet open={sheet === "fallback"} onClose={() => setSheet(null)} title="Fallback">
-      <div className="card list">
-        {FALLBACKS.map(([id, label]) =>
-          <button key={id} className={`row ${fallback === id ? "on" : ""}`} onClick={() => { setFallback(id); haptic(3); }}>
-            <span className="row-main row-title">{label}</span>
-            {fallback === id && <span className="row-value soft">Selected</span>}
-          </button>)}
-      </div>
-      <button className="button primary full" style={{ marginTop: 16 }} onClick={() => save({ fallbackAsset: fallback })}>Save</button>
-    </Sheet>
-  </div>;
-}
-
-const chains = [["arc", "Arc"], ["solana", "Solana"], ["base", "Base"], ["ethereum", "Ethereum"], ["arbitrum", "Arbitrum"]] as const;
-
-export function Qr({ value }: { value: string }) {
-  const [svg, setSvg] = useState("");
-  useEffect(() => { QRCode.toString(value, { type: "svg", margin: 1, color: { dark: "#0E2A1F", light: "#FFFFFF" } }).then(setSvg, () => setSvg("")); }, [value]);
-  // The SVG comes from the qrcode library from our own address string, never from user HTML.
-  return <div className="qr" role="img" aria-label="QR code for your address" dangerouslySetInnerHTML={{ __html: svg }} />;
-}
-
-export function Funds() {
-  const { navigate, notify } = useApp();
-  const [chain, setChain] = useState<(typeof chains)[number][0]>("arc");
-  const { me } = useSession();
-  // A brand-new Google user's wallets appear a few seconds after sign-in; fetch once the session has the address.
-  const has = chain === "solana" ? me?.solAddress : me?.evmAddress;
-  const addr = useApi(has ? `deposit:${chain}` : null, () => api.depositAddress(chain));
-  // Only deposits that land while this screen is open (2 min grace for a send made just before opening it).
-  const [since] = useState(() => new Date(Date.now() - 120_000).toISOString());
-  const watch = useApi(has ? `watch:${chain}:${since}` : null, () => api.depositWatch(chain, since), { pollMs: 5000 });
-  const [ago, setAgo] = useState(0);
-  const announced = useRef<string | null>(null);
-  useEffect(() => { const t = setInterval(() => setAgo(watch.data ? Math.max(0, Math.round((Date.now() - new Date(watch.data.checkedAt).getTime()) / 1000)) : 0), 1000); return () => clearInterval(t); }, [watch.data]);
-  useEffect(() => {
-    const d = watch.data?.deposit;
-    if (d?.status === "added" && announced.current !== d.id) { announced.current = d.id; haptic([10, 40, 10]); notify(`${fmtUsd6(d.amountUsd6)} added`); refreshAll(); }
-  }, [watch.data?.deposit, notify]);
-  const label = chains.find(c => c[0] === chain)![1];
-  const copy = async () => {
-    if (!addr.data?.address) return;
-    try { await navigator.clipboard.writeText(addr.data.address); haptic(8); notify("Address copied"); } catch { notify("Couldn't copy"); }
-  };
-  return <div className="page flow narrow">
-    <FlowHead title="Add funds" back="/" />
-    <p className="lede left">Send USDC to your wallet. Arc is the default — money lands where your jars live.</p>
-    <div className="segmented wrap" role="tablist">
-      {chains.map(([k, name]) => <button key={k} role="tab" aria-selected={chain === k} className={chain === k ? "on" : ""} onClick={() => setChain(k)}>{name}</button>)}
-    </div>
-    <ErrorState error={addr.error} onRetry={addr.reload} />
-    {(addr.loading || !has) && <Skeleton h={220} mt={16} />}
-    {!has && <p className="sub center">Setting up your wallet. The first time takes a few seconds.</p>}
-    {addr.data && <section className="card deposit">
-      <Qr value={addr.data.address} />
-      <p className="mono center break">{addr.data.address}</p>
-      <button className="button secondary full" onClick={copy}><Copy size={16} /> Copy {label} address</button>
-      <p className="fineprint center">Min {fmtUsd6(addr.data.minUsd6)} · checked {ago}s ago</p>
-      {watch.data?.deposit && <p className="sub center pos">{fmtUsd6(watch.data.deposit.amountUsd6)} {watch.data.deposit.status}</p>}
-    </section>}
-    <div className="dock">
-      <button className="button quiet full" onClick={() => navigate("/")}>Skip for now</button>
-    </div>
   </div>;
 }

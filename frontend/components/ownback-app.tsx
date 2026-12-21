@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Bell, ChartCandlestick, Home as HomeIcon, PiggyBank, Plus, ReceiptText, RefreshCw, Settings as SettingsIcon, Upload, WalletCards } from "lucide-react";
+import { Bell, Plus, RefreshCw, Upload } from "lucide-react";
+import { ColorIcon, type IconName } from "./color-icon";
 import { Logo } from "./logo";
 import { App, type Navigate } from "./app-context";
 import { haptic } from "./ui";
 import { useSession } from "./session-context";
 import { refreshAll } from "../lib/use-api";
 import { marketsOn } from "../lib/flags";
+import { replaces } from "../lib/nav";
+import { applyTheme, readTheme } from "../lib/theme";
+import { FundsSheet, type FundsChain } from "./funds";
 
 /** Privy stays out of the SSR/preload graph so next dev does not hold the whole WalletConnect tree at boot. */
 const SessionProvider = dynamic(
@@ -21,7 +25,7 @@ import { Borrow, LoanPage } from "./screens/loans";
 import { AddPurchase, Reading, ReadError, TypeIt, Confirm, Saved, startRead } from "./screens/add";
 import { Jars, BuyReview, BuyDone, SellReview, SellDone } from "./screens/buy";
 import { Receipts } from "./screens/receipts";
-import { Settings, Funds } from "./screens/settings";
+import { Settings } from "./screens/settings";
 import { DeleteWallet, Send } from "./screens/wallet";
 import { SignIn, Rules } from "./screens/onboarding";
 import { AdminDesk } from "./admin";
@@ -32,57 +36,72 @@ const Markets = dynamic(() => import("./screens/markets").then(m => m.Markets), 
 const MarketAsset = dynamic(() => import("./screens/markets").then(m => m.MarketAsset), { ssr: false, loading: () => <div className="page" aria-busy="true" /> });
 
 /* D34 · Phone: 4 tabs + centred Add. Markets, Activity and Settings live in screen headers on phone. */
-const tabs = [
-  { path: "/", label: "Home", Icon: HomeIcon, key: "H" },
-  { path: "/holdings", label: "Holdings", Icon: WalletCards, key: "O" },
-  { path: "/add", label: "Add", Icon: Plus, key: "A", add: true },
-  { path: "/receipts", label: "Receipts", Icon: ReceiptText, key: "R" },
-  { path: "/jars", label: "Jars", Icon: PiggyBank, key: "J" },
+const tabs: { path: string; label: string; icon: IconName; key: string; add?: boolean }[] = [
+  { path: "/", label: "Home", icon: "home", key: "H" },
+  { path: "/holdings", label: "Holdings", icon: "holdings", key: "O" },
+  { path: "/add", label: "Add", icon: "add", key: "A", add: true },
+  { path: "/receipts", label: "Receipts", icon: "receipts", key: "R" },
+  { path: "/jars", label: "Jars", icon: "jars", key: "J" },
 ];
 const tabPaths = tabs.map(t => t.path);
 /* D34 · Laptop sidebar: Markets after Jars, before Settings. */
 const sideItems = [
   ...tabs.filter(t => !t.add),
-  ...(marketsOn ? [{ path: "/markets", label: "Markets", Icon: ChartCandlestick, key: "M" }] : []),
-  { path: "/settings", label: "Settings", Icon: SettingsIcon, key: "S" },
+  ...(marketsOn ? [{ path: "/markets", label: "Markets", icon: "markets" as const, key: "M" }] : []),
+  { path: "/settings", label: "Settings", icon: "settings" as const, key: "S" },
+  { path: "/activity", label: "Activity", icon: "activity" as const, key: "N" },
 ];
 
 export function OwnbackApp({ initialPath = "/" }: { initialPath?: string }) {
   return <SessionProvider><Shell initialPath={initialPath} /></SessionProvider>;
 }
 
-function Shell({ initialPath }: { initialPath: string }) {
+/** How many in-app screens sit behind this one (0 = opened directly). Kept in history.state, so it survives a reload. */
+const depth = () => (history.state as { i?: number } | null)?.i ?? 0;
+
+/** Exported for /shots/app, which runs the real shell on sample data. */
+export function Shell({ initialPath }: { initialPath: string }) {
   const { me } = useSession();
   const [path, setPath] = useState(initialPath);
   const [dir, setDir] = useState<"fwd" | "back" | "left" | "right">("fwd");
+  const [funds, setFunds] = useState<FundsChain | null>(null);
+  const at = useRef(0); // this screen's place in the in-app history
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [dropping, setDropping] = useState(false);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  useEffect(() => { setPath(window.location.pathname + window.location.search); }, []);
+  useEffect(() => { at.current = depth(); setPath(window.location.pathname + window.location.search); }, []);
   useEffect(() => {
-    const onPop = () => { setDir("back"); setPath(window.location.pathname + window.location.search); };
+    const onPop = () => { const i = depth(); setDir(i >= at.current ? "fwd" : "back"); at.current = i; setFunds(null); setPath(window.location.pathname + window.location.search); };
     addEventListener("popstate", onPop); return () => removeEventListener("popstate", onPop);
   }, []);
-  useEffect(() => {
-    try { const t = localStorage.getItem("ob-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch { /* storage blocked */ }
-  }, []);
+  useEffect(() => applyTheme(readTheme()), []);
 
   const navigate: Navigate = useCallback((next, opts) => {
-    if (next === window.location.pathname + window.location.search) return;
+    // Add funds is a sheet over whatever screen you're on, never a page of its own.
+    if (next.split("?")[0] === "/funds") { setFunds(next.includes("chain=solana") ? "solana" : "arc"); return; }
+    const here = window.location.pathname + window.location.search;
+    if (next === here) return;
     const from = tabPaths.indexOf(window.location.pathname), to = tabPaths.indexOf(next.split("?")[0]);
     setDir(opts?.dir ?? (from > -1 && to > -1 ? (to > from ? "left" : "right") : "fwd"));
-    history.pushState({}, "", next); setPath(next);
+    if (replaces(here, next)) history.replaceState({ i: depth() }, "", next);
+    else { at.current = depth() + 1; history.pushState({ i: at.current }, "", next); }
+    setFunds(null); setPath(next);
     scrollTo({ top: 0 });
   }, []);
+  const back = useCallback((fallback: string) => {
+    if (depth() > 0) { history.back(); return; }
+    setDir("back"); history.replaceState({ i: 0 }, "", fallback); setPath(fallback); scrollTo({ top: 0 });
+  }, []);
+  const closeFunds = useCallback(() => setFunds(null), []);
   const notify = useCallback((text: string) => {
     clearTimeout(toastTimer.current);
     setToast({ id: Date.now(), text });
     toastTimer.current = setTimeout(() => setToast(null), 2400);
   }, []);
-  const ctx = useMemo(() => ({ navigate, notify, path }), [navigate, notify, path]);
+  const ctx = useMemo(() => ({ navigate, back, notify, path }), [navigate, back, notify, path]);
 
   const [route, query] = path.split("?");
   const isTab = tabPaths.includes(route);
@@ -92,12 +111,13 @@ function Shell({ initialPath }: { initialPath: string }) {
   /* Session gate: signed out → Sign in; signed in on Sign in → rules (first time) or Home. */
   useEffect(() => {
     if (me === undefined || isAdmin) return; // the desk has its own auth and works while the DB is down
-    if (me === null && route !== "/signin") { history.replaceState({}, "", "/signin"); setPath("/signin"); }
+    if (me === null && route !== "/signin") { history.replaceState({ i: depth() }, "", "/signin"); setPath("/signin"); }
     if (!me) return;
     // Rules are set once; after that they live in Settings. Onboarded users never see the rules screen again.
-    const to = !me.onboarded ? (route === "/onboarding/rules" || route === "/funds" ? null : "/onboarding/rules")
-      : route === "/signin" || route === "/onboarding/rules" ? "/" : null;
-    if (to) { history.replaceState({}, "", to); setPath(to); }
+    const to = !me.onboarded ? (route === "/onboarding/rules" ? null : "/onboarding/rules")
+      : route === "/signin" || route === "/onboarding/rules" || route === "/funds" ? "/" : null;
+    if (to && route === "/funds") setFunds("arc"); // old links to the page open the sheet over Home
+    if (to) { history.replaceState({ i: depth() }, "", to); setPath(to); }
   }, [me, route, isAdmin]);
 
   /* Desktop: single-key shortcuts. Reaching for the keyboard is faster than the mouse for regulars. */
@@ -169,7 +189,6 @@ function Shell({ initialPath }: { initialPath: string }) {
   else if (me === undefined) screen = <div className="splash" aria-busy="true"><Logo /></div>;
   else if (route === "/signin" || me === null) screen = <SignIn />;
   else if (route === "/onboarding/rules") screen = <Rules />;
-  else if (route === "/funds") screen = <Funds />;
   else if (route === "/send") screen = <Send asset={new URLSearchParams(query ?? "").get("asset") ?? undefined} />;
   else if (route === "/wallet/delete") screen = <DeleteWallet />;
   else if (route === "/activity") screen = <Activity />;
@@ -206,6 +225,7 @@ function Shell({ initialPath }: { initialPath: string }) {
         </div>
       </main>
       {isTab && me && <TabBar path={route} navigate={navigate} />}
+      {me && <FundsSheet chain={funds} onClose={closeFunds} />}
       {toast && <div key={toast.id} className="toast" role="status">{toast.text}</div>}
       {dropping && <div className="drop-veil" aria-hidden="true"><div className="drop-card"><Upload size={28} /><strong>Drop your receipt</strong><span>Read by a private AI model on 0G. The photo is deleted after reading.</span></div></div>}
     </div>
@@ -214,11 +234,11 @@ function Shell({ initialPath }: { initialPath: string }) {
 
 function TabBar({ path, navigate }: { path: string; navigate: Navigate }) {
   return <nav className="tabbar" aria-label="Main navigation">
-    {tabs.map(({ path: p, label, Icon, add }) => {
+    {tabs.map(({ path: p, label, icon, add }) => {
       const active = path === p;
       return <button key={p} className={`tab ${active ? "active" : ""} ${add ? "tab-add" : ""}`} aria-current={active ? "page" : undefined}
         onClick={() => { haptic(5); navigate(p); }}>
-        {add ? <span className="tab-add-disc"><Icon size={24} strokeWidth={2.4} /></span> : <Icon size={22} strokeWidth={active ? 2.3 : 1.75} />}
+        {add ? <span className="tab-add-disc"><Plus size={24} strokeWidth={2.4} /></span> : <ColorIcon name={icon} size={27} />}
         <span className="tab-label">{label}</span>
       </button>;
     })}
@@ -229,15 +249,14 @@ function Sidebar({ path, navigate }: { path: string; navigate: Navigate }) {
   return <aside className="sidebar" aria-label="Main navigation">
     <button className="sidebar-logo" onClick={() => navigate("/")} aria-label="Ownback home"><Logo /></button>
     <button className="button primary full sidebar-add" onClick={() => navigate("/add")}><Plus size={18} strokeWidth={2.4} /> Add a purchase <kbd>A</kbd></button>
-    <button className="button secondary full sidebar-funds" onClick={() => navigate("/funds")}><WalletCards size={18} /> Add funds</button>
+    <button className="button secondary full sidebar-funds" onClick={() => navigate("/funds")}><ColorIcon name="funds" size={22} /> Add funds</button>
     <nav className="side-nav">
-      {sideItems.map(({ path: p, label, Icon, key }) => {
+      {sideItems.map(({ path: p, label, icon, key }) => {
         const active = p === "/" ? path === "/" : path.startsWith(p);
         return <button key={p} className={`side-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => navigate(p)}>
-          <Icon size={19} strokeWidth={active ? 2.2 : 1.75} /><span>{label}</span><kbd>{key}</kbd>
+          <ColorIcon name={icon} size={27} /><span>{label}</span><kbd>{key}</kbd>
         </button>;
       })}
-      <button className={`side-item ${path === "/activity" ? "active" : ""}`} onClick={() => navigate("/activity")}><Bell size={19} strokeWidth={1.75} /><span>Activity</span><kbd>N</kbd></button>
     </nav>
     <div className="side-ritual">
       <span className="ritual-icon"><Bell size={18} /></span>

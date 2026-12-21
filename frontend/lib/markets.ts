@@ -115,11 +115,11 @@ export const isThin = (i: { priceUsd6: Usd6 | null; liquidityUsd6: Usd6 | null }
 
 export function filterMarkets(items: MarketItem[], q: string, chip: string, starred: Set<string>, issuer = "all", showAll = false): MarketItem[] {
   const t = q.trim().toLowerCase();
-  // Most verified tokens have no on-chain liquidity (Jupiter returns no price). Browse shows priced ones unless
-  // "Show all" is on; search, Yours and Starred always find the rest (marked "No live price").
+  // Most verified tokens barely trade. Browse shows the ones on the server's liquid list unless "Show all" is on
+  // (an older server without the flag: the priced ones); search, Yours and Starred always find the rest.
   const browse = !showAll && !t && chip !== "yours" && chip !== "starred";
   return items.filter(i => {
-    if (browse && i.priceUsd6 == null) return false;
+    if (browse && !(i.liquid ?? i.priceUsd6 != null)) return false;
     if (issuer !== "all" && (i.issuer ?? "").toLowerCase() !== issuer.toLowerCase()) return false; // D46
     if (chip === "yours" && !i.held) return false;
     if (chip === "starred" && !starred.has(i.assetId)) return false;

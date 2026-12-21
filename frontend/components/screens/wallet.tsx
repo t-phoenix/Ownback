@@ -16,7 +16,7 @@ import { FlowHead } from "./home";
 
 /** Send USDC or a share token from the user's own wallet to any address on the same network. */
 export function Send({ asset }: { asset?: string } = {}) {
-  const { navigate, notify } = useApp();
+  const { navigate, back: goBack, notify } = useApp();
   const w = useApi("wallet:assets", api.walletAssets);
   const picks = useMemo(() => sendPicks(w.data), [w.data]);
   const [key, setKey] = useState<string | null>(asset ?? null);
@@ -24,7 +24,7 @@ export function Send({ asset }: { asset?: string } = {}) {
   const pick = picks.find(p => p.key === key) ?? picks[0];
   // From an asset page: show just that asset, with Change to pick another.
   const shown = asset && !showAll && picks.some(p => p.key === asset) ? picks.filter(p => p.key === pick?.key) : picks;
-  const back = asset ? `/holdings/${encodeURIComponent(asset)}` : "/";
+  const back = asset?.includes(":") ? `/holdings/${encodeURIComponent(asset)}` : asset ? "/holdings" : "/";
   const [to, setTo] = useState("");
   const [amt, setAmt] = useState("");
   const [phase, setPhase] = useState<"idle" | "building" | "signing" | "sending">("idle");
@@ -60,7 +60,7 @@ export function Send({ asset }: { asset?: string } = {}) {
         <p className="sub">To {to.trim().slice(0, 6)}…{to.trim().slice(-4)}</p>
         <a className="button secondary" href={done.url} target="_blank" rel="noreferrer"><ExternalLink size={16} /> View on explorer</a>
       </div>
-      <div className="dock"><button className="button primary full lg" onClick={() => navigate(back)}>Done</button></div>
+      <div className="dock"><button className="button primary full lg" onClick={() => goBack(back)}>Done</button></div>
     </> : <>
       <p className="lede left">Send from your own wallet to any address on the same network. Sends can&apos;t be undone.</p>
       <ErrorState error={w.error} onRetry={w.reload} />

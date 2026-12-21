@@ -12,7 +12,7 @@ import { mockChain } from './env.js';
 import { jupiterPricesUsd6, rawToQty, valueUsd6 } from './jupiter-price.js';
 import { solRpc } from './jupiter-swap.js';
 
-const WSOL = 'So11111111111111111111111111111111111111112';
+export const WSOL = 'So11111111111111111111111111111111111111112';
 import { freeByChain } from './wallet-sync.js';
 import { qtyToRaw } from './qty.js';
 import { lockedByAsset, positionsOf } from './lend/loans.js';

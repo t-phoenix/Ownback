@@ -38,6 +38,10 @@ export type CuratedFile = {
   assets: CuratedAsset[];
 };
 
+/** One token that passed the liquidity check, with what it measured then (never used for money). */
+export type LiquidAsset = { assetId: string; symbol: string; feeBps: number; liquidityUsd: number };
+export type LiquidFile = { checkedAt: string; rule: string; assets: LiquidAsset[] };
+
 export type AssetCandidate = {
   id: string;
   assetId: string;

@@ -9,7 +9,7 @@ import {
 import { Logo } from "./logo";
 import { useApp } from "./app-context";
 import { useSession } from "./session-context";
-import { Qr } from "./screens/settings";
+import { Qr } from "./funds";
 import { Skeleton } from "./states";
 import { useApi } from "../lib/use-api";
 import { api, ApiError, type AdminCard, type AdminCell, type AdminDetails } from "../lib/api";

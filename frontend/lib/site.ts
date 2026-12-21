@@ -22,7 +22,7 @@ export const site = {
   description:
     "Ownback turns a small share of every purchase into ownership of the companies behind it. Snap a receipt, and a private AI model finds the maker, its suppliers and materials. Your share waits in US-dollar jars in your own vault, and nothing buys without your OK.",
   themeLight: "#F6F8F5",
-  themeDark: "#0B2219",
+  themeDark: "#0E0E10",
   brand: "#0F7B4F",
   ogImage: { url: "/brand/og.png", width: 1200, height: 630, alt: "Ownback: own a piece of what you buy." },
   /** Pages search engines and answer engines may index. Everything else is the signed-in app. */

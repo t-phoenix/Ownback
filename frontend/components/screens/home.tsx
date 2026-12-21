@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Bell, BellRing, CheckCircle2, ChevronRight, CircleDollarSign, Gauge, Inbox, Mail, Plus, ReceiptText, Send, Zap } from "lucide-react";
+import { ArrowUpRight, BellRing, CheckCircle2, ChevronRight, CircleDollarSign, ExternalLink, Inbox, Mail, Plus, ReceiptText, Send, Zap } from "lucide-react";
 import { useApp } from "../app-context";
 import { useSession } from "../session-context";
 import { Logo } from "../logo";
 import { CountUp, Creative, GlassJar, Monogram, SwipeDeck, Tilt } from "../ui";
 import { Empty, ErrorState, Skeleton, SkeletonList } from "../states";
-import { api, type ReceiptRow as Row } from "../../lib/api";
+import { api, type ActivityCategory, type ActivityItem, type ReceiptRow as Row } from "../../lib/api";
+import { ACTIVITY_LABEL, byDay, chipsOf } from "../../lib/activity";
+import { ActivityIcon } from "../color-icon";
 import { useApi } from "../../lib/use-api";
 import { activityTitle } from "../../lib/copy";
 import { assetName, toneFor } from "../../lib/assets";
@@ -189,37 +191,51 @@ export function Home() {
   </div>;
 }
 
-const activityIcon: Record<string, React.ReactNode> = {
-  jar_ready: <Zap size={17} />, receipt_matched: <ReceiptText size={17} />, needs_review: <Inbox size={17} />,
-  deposit_added: <CircleDollarSign size={17} />, buy_done: <CheckCircle2 size={17} />, limit_warning: <Gauge size={17} />,
-};
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+function ActivityRow({ it }: { it: ActivityItem }) {
+  const { navigate } = useApp();
+  const usd = it.amountUsd6 && it.amountUsd6 !== "0" ? BigInt(it.amountUsd6) : null;
+  const price = it.category === "receipt"; // what the thing cost, not money leaving this wallet
+  return <div className="row act-row">
+    <button className="act-main" onClick={() => navigate(it.link || "/")}>
+      <ActivityIcon category={it.category} />
+      <span className="row-main"><span className="row-title">{it.category ? it.title : activityTitle[it.kind] ?? it.title}</span>
+        <span className="row-sub wrap"><time dateTime={it.at} title={new Date(it.at).toLocaleString()}>{timeOf(it.at)}</time>{it.body && !it.body.startsWith("http") ? ` · ${it.body}` : ""}</span></span>
+      <span className="row-end">{usd != null && <span className={`row-value num ${!price && usd > 0n ? "pos" : ""}`}>{price ? "" : usd > 0n ? "+" : "−"}{fmtUsd6(usd < 0n ? -usd : usd)}</span>}
+        {it.asset?.qty && <span className="row-sub num">{it.asset.qty} {it.asset.token}</span>}</span>
+    </button>
+    {it.txUrl && <a className="act-tx" href={it.txUrl} target="_blank" rel="noreferrer" aria-label="View on explorer" title="View on explorer"><ExternalLink size={16} /></a>}
+  </div>;
+}
 
 export function Activity() {
-  const { navigate } = useApp();
   const a = useApi("activity", api.activity);
+  const [cat, setCat] = useState<ActivityCategory | "all">("all");
   useEffect(() => { if (a.data) markActivitySeen(); }, [a.data]);
+  const items = useMemo(() => a.data?.groups.flatMap(g => g.items) ?? [], [a.data]);
+  const chips = chipsOf(items);
+  const days = byDay(cat === "all" ? items : items.filter(i => (i.category ?? "notice") === cat));
   return <div className="page flow">
     <FlowHead title="Activity" back="/" />
     <ErrorState error={a.error} onRetry={a.reload} />
-    {a.loading && <SkeletonList rows={4} />}
-    {a.data && !a.data.groups.length && <Empty title="Nothing here yet" body="Receipts, jars and buys show up here as they happen." />}
-    {a.data?.groups.map(g => <section key={g.label} className="block">
+    {a.loading && <SkeletonList rows={6} />}
+    {a.data && !items.length && <Empty title="Nothing here yet" body="Receipts, buys, sells and money you add show up here as they happen." />}
+    {chips.length > 1 && <div className="act-chips h-scroll" role="group" aria-label="Show">
+      <button className={`chip ${cat === "all" ? "on" : ""}`} aria-pressed={cat === "all"} onClick={() => setCat("all")}>All</button>
+      {chips.map(k => <button key={k} className={`chip ${cat === k ? "on" : ""}`} aria-pressed={cat === k} onClick={() => setCat(k)}><ActivityIcon category={k} size={20} /> {ACTIVITY_LABEL[k]}</button>)}
+    </div>}
+    {days.map(g => <section key={g.label} className="block">
       <p className="micro">{g.label}</p>
-      <div className="card list">
-        {g.items.map(it => <button key={it.id} className={`row act-${it.kind}`} onClick={() => navigate(it.link || "/")}>
-          <span className="act-icon">{activityIcon[it.kind] ?? <Bell size={17} />}</span>
-          <span className="row-main"><span className="row-title">{activityTitle[it.kind] ?? it.title}</span>{it.body && <span className="row-sub wrap">{it.body}</span>}</span>
-          <span className="row-end"><span className="row-sub">{new Date(it.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></span>
-        </button>)}
-      </div>
+      <div className="card list">{g.items.map(it => <ActivityRow key={`${it.kind}:${it.id}`} it={it} />)}</div>
     </section>)}
   </div>;
 }
 
 export function FlowHead({ title, back, kicker }: { title: string; back: string; kicker?: string }) {
-  const { navigate } = useApp();
+  const { back: goBack } = useApp();
   return <header className="flow-head">
-    <button className="icon-btn" aria-label="Back" onClick={() => navigate(back, { dir: "back" })}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg></button>
+    <button className="icon-btn" aria-label="Back" onClick={() => goBack(back)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg></button>
     <div className="flow-title">{kicker && <span className="micro">{kicker}</span>}<h1>{title}</h1></div>
     <span className="flow-spacer" />
   </header>;

@@ -17,7 +17,11 @@ export function installShotApi() {
   api.receipts = async () => f.receipts;
   api.gmailState = async () => f.gmail;
   api.rules = async () => f.rules;
-  api.activity = async () => ({ groups: [] });
+  api.activity = async () => f.activity;
+  api.depositAddress = async (chain) => ({ chain, address: (chain === "solana" ? f.me.solAddress : f.me.evmAddress)!, minUsd6: "1000000", sameAddressChains: [] });
+  api.depositWatch = async () => ({ checkedAt: new Date().toISOString() });
+  api.walletSendArcSent = async () => {};
+  api.holding = async (id) => { const row = f.holdings.sections.flatMap(s => s.rows).find(r => r.assetId === id)!; return { ...row, freeQty: row.lockedQty ? "0" : row.qty, spentThisYearUsd6: "0", avgPriceUsd6: "0", paidTotalUsd6: "0", buys: [], proof: { links: {} }, issuerNote: "Sample data." }; };
   api.purchase = async () => f.purchase;
   api.buysReview = async () => ({ ...f.buyReview, expiresAt: new Date(Date.now() + 28_000).toISOString() });
   api.buyProgress = async () => f.buyDone;

@@ -13,7 +13,8 @@
     "db:migrate": "tsx --env-file=.env ../scripts/apply-migrations.mjs",
     "db:seed-analyses": "tsx --env-file=.env scripts/seed-product-analyses.ts",
     "jury:live": "tsx --env-file=.env scripts/jury-live.ts",
-    "registry:icons": "tsx scripts/registry-icons.ts"
+    "registry:icons": "tsx scripts/registry-icons.ts",
+    "liquid:list": "tsx --env-file=.env scripts/liquid-list.ts"
   },
   "engines": {
     "node": ">=20"

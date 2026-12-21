@@ -2,7 +2,7 @@
  * Wireframe demo numbers (docs/03). Used only by /shots for presentable screenshots.
  * shortcut: fixture-only, replace with live seed when demo user has real data
  */
-import type {
+import type { Activity,
   SellSize,
   Balance, Loan, LoanDetail, LoanMarkets, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailState, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
 } from "./api";
@@ -45,8 +45,8 @@ export const home: Home = {
     { assetId: "mat:gold", name: "Gold", icon: "https://xstocks-metadata.backed.fi/logos/tokens/GLDx.png", subtitle: "Material", qty: "0.002", token: "GLDx", chain: "solana", valueUsd6: u(5.1), price: { usd6PerUnit: u(2551.3), at: "2026-11-09T10:00:00Z", source: "jupiter" } },
   ],
   recentReceipts: [
-    { id: SHOT_IDS.purchase, shop: "Croma", item: "iPhone 16 Pro", local: { amount: "79900", currency: "INR" }, amountUsd6: u(955), date: "2026-11-06", status: "in_jar", investUsd6: u(47.75), icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png" },
-    { id: "airpods", shop: "Apple Store", item: "AirPods Pro", local: { amount: "24900", currency: "INR" }, amountUsd6: u(297.63), date: "2026-11-05", status: "bought", investUsd6: u(14.88), icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png" },
+    { id: SHOT_IDS.purchase, shop: "Croma", item: "iPhone 16 Pro", local: { amount: "79900", currency: "INR" }, amountUsd6: u(955), date: "2026-11-06", status: "in_jar", investUsd6: u(47.75) },
+    { id: "airpods", shop: "Apple Store", item: "AirPods Pro", local: { amount: "24900", currency: "INR" }, amountUsd6: u(297.63), date: "2026-11-05", status: "bought", investUsd6: u(14.88) },
   ],
   nextBuy: { at: "2026-11-09T04:30:00.000Z", readyJars: 2 },
 };
@@ -156,7 +156,7 @@ export const holdings: Holdings = {
   sections: [
     {
       key: "makers", totalUsd6: u(133.7),
-      rows: [{ assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, subtitle: "NVDAx · Solana", qty: "0.5", token: "NVDAx", chain: "solana", valueUsd6: u(91.2), lockedQty: "0.5", price: { usd6PerUnit: u(182.4), at: "2026-11-09T10:00:00Z", source: "jupiter" } }, { assetId: "co:apple", name: "Apple", icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png", subtitle: "AAPLx · Solana", qty: "0.18", token: "AAPLx", chain: "solana", valueUsd6: u(42.5), price: { usd6PerUnit: u(236.41), at: "2026-11-09T10:00:00Z", source: "jupiter" } }],
+      rows: [{ assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, subtitle: "NVDAx · Solana", qty: "0.5", token: "NVDAx", chain: "solana", valueUsd6: u(91.2), freeQty: "0", lockedQty: "0.5", price: { usd6PerUnit: u(182.4), at: "2026-11-09T10:00:00Z", source: "jupiter" } }, { assetId: "co:apple", name: "Apple", icon: "https://xstocks-metadata.backed.fi/logos/tokens/AAPLx.png", subtitle: "AAPLx · Solana", qty: "0.18", token: "AAPLx", chain: "solana", valueUsd6: u(42.5), price: { usd6PerUnit: u(236.41), at: "2026-11-09T10:00:00Z", source: "jupiter" } }],
     },
     {
       key: "behind", totalUsd6: u(11.5),
@@ -171,8 +171,9 @@ export const holdings: Holdings = {
     },
     {
       key: "stablecoins", totalUsd6: u(175.1),
-      rows: [{ assetId: "usdc", name: "USDC", subtitle: "Free $131.50 · in jars $43.60", valueUsd6: u(175.1) }],
+      rows: [{ assetId: "usdc", name: "USDC", subtitle: "Arc · free $128.40 · in jars $43.60", valueUsd6: u(172) }, { assetId: "usdc-sol", name: "USDC on Solana", subtitle: "Solana", valueUsd6: u(3.1) }],
     },
+    { key: "crypto", totalUsd6: u(4.2), rows: [{ assetId: "sol", name: "SOL", subtitle: "Solana · pays gas", qty: "0.0214", token: "SOL", chain: "solana", valueUsd6: u(4.2) }] },
   ],
 };
 
@@ -180,7 +181,12 @@ export const receipts: Receipts = {
   stats: { count: 6, spentUsd6: u(1842), putToWorkUsd6: u(92.1) },
   groups: [{
     month: "November 2026",
-    rows: home.recentReceipts,
+    rows: [...home.recentReceipts,
+      { id: "gpu", shop: "Best Buy", item: "NVIDIA GeForce RTX 5090", category: "graphics processing unit", local: { amount: "2376.13", currency: "USD" }, amountUsd6: u(2376.13), date: "2026-11-04", status: "needs_review", investUsd6: u(118.81) },
+      { id: "shoe", shop: "Nike", item: "Air Max 90", category: "air cushioned sneaker", local: { amount: "130", currency: "USD" }, amountUsd6: u(130), date: "2026-11-03", status: "bought", investUsd6: u(6.5) },
+      { id: "cloud", shop: "AWS", item: "AWS EC2 + S3", category: "cloud computing infrastructure", local: { amount: "42", currency: "USD" }, amountUsd6: u(42), date: "2026-11-02", status: "in_jar", investUsd6: u(2.1) },
+      { id: "battery", shop: "Tesla", item: "Tesla Powerwall 3", category: "home battery storage", local: { amount: "9300", currency: "USD" }, amountUsd6: u(9300), date: "2026-11-01", status: "in_jar", investUsd6: u(465) },
+    ],
   }],
   nextCursor: null,
 };
@@ -191,7 +197,7 @@ export const rules: Rules = {
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "loan", "loan-wide", "admin-wide", "admin-service-wide"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {
@@ -200,6 +206,20 @@ export const walletAssets = {
   stale: false,
 };
 export type ShotScreen = (typeof SCREENS)[number];
+
+/** Example activity: one of each category, on purpose out of order (the screen sorts it). */
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+export const activity: Activity = { groups: [{ label: "Earlier", items: [
+  { id: "ac-dep", kind: "deposit_added", category: "funds", title: "Funds added", body: "USDC on Arc", link: "/holdings", at: hoursAgo(75), amountUsd6: "50000000", txUrl: "https://explorer.arc.io" },
+  { id: "ac-buy", kind: "buy_done", category: "buy", title: "Bought NVIDIA", body: "Markets · Raydium", link: `/buy/${SHOT_IDS.batch}`, at: hoursAgo(1), amountUsd6: "-3000000", asset: { assetId: "co:nvidia", name: "NVIDIA", token: "NVDAx", qty: "0.01642" }, txUrl: "https://solscan.io" },
+  { id: "ac-rec", kind: "receipt_added", category: "receipt", title: "NVIDIA GeForce RTX 5090", body: "Best Buy · $118.81 set aside", link: `/add/${SHOT_IDS.purchase}`, at: hoursAgo(2), amountUsd6: "2376130000" },
+  { id: "ac-sell", kind: "sell_done", category: "sell", title: "Sold Apple", body: "For USDC on Solana · Orca", link: "/sell/x", at: hoursAgo(26), amountUsd6: "12500000", asset: { assetId: "co:apple", name: "Apple", token: "AAPLx", qty: "0.0529" }, txUrl: "https://solscan.io" },
+  { id: "ac-send", kind: "withdraw_sent", category: "send", title: "Sent USDC", body: "Arc network", link: "/holdings", at: hoursAgo(28), amountUsd6: "-5000000", txUrl: "https://explorer.arc.io" },
+  { id: "ac-rule", kind: "rules_changed", category: "rules", title: "Rules changed", body: "Purchase rate 5% → 7% · Jar capacity $5.00 → $10.00", link: "/settings", at: hoursAgo(50) },
+  { id: "ac-move", kind: "move_to_arc", category: "move", title: "Moved USDC to Arc", body: "Solana → Arc", link: "/holdings", at: hoursAgo(52), amountUsd6: "8000000", txUrl: "https://solscan.io" },
+  { id: "ac-loan", kind: "loan_opened", category: "loan", title: "Borrowed $20.00 against NVIDIA", body: "NVIDIA", link: "/holdings", at: hoursAgo(53), amountUsd6: "20000000", asset: { assetId: "co:nvidia", name: "NVIDIA", token: "NVDAx" } },
+  { id: "ac-rem", kind: "buy_reminder", category: "notice", title: "Jars are waiting for your OK", body: "", link: "/jars", at: hoursAgo(900) },
+] }] };
 
 /* ───── Markets (docs/12-markets.md). Example prices only; never shown as live quotes. ───── */
 const logo = (t: string) => `https://xstocks-metadata.backed.fi/logos/tokens/${t}.png`;

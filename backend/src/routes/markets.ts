@@ -7,6 +7,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { getSql } from '../db/client.js';
+import { isLiquid } from '../lib/registry/store.js';
 import { ApiError } from '../shared/errors.js';
 import { toUsd6 } from '../shared/money.js';
 import { CENT_USD6 } from '../shared/timing.js';
@@ -75,7 +76,7 @@ marketRoutes.get('/markets', async (c) => {
       usMarket: usMarketState(),
       items: sortMarkets(rows, sort).map((r) => ({
         assetId: r.a.assetId, name: r.a.name, ticker: r.a.ticker, token: r.a.token, ...(r.a.icon ? { icon: r.a.icon } : {}),
-        class: r.a.class, chain: r.a.chain,
+        class: r.a.class, chain: r.a.chain, liquid: isLiquid(r.a.assetId),
         // D46: who tokenized it and where it trades (Markets tag bar).
         issuer: r.a.issuer, venue: 'jupiter' as const,
         priceUsd6: r.priceUsd6 != null ? toUsd6(r.priceUsd6) : null,

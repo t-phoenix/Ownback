@@ -8,6 +8,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { site } from "../lib/site";
+import { THEME_BOOT } from "../lib/theme";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -61,6 +62,7 @@ const jsonLd = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // suppressHydrationWarning: browser extensions (e.g. ColorZilla) inject attrs like cz-shortcut-listen on <body>
   return <html lang="en" suppressHydrationWarning>
+    <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /></head>
     <body suppressHydrationWarning>
       {children}
       <Analytics />

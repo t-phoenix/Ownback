@@ -17,6 +17,8 @@ export async function runSend(r: { to: string; sendId?: string; action: Signable
   if (r.action.kind === "evm_calls") {
     if (!isArcSendCalls(r.action.calls, to, amount)) throw refuse();
     const s = await signAction(r.action);
+    // Only for Activity: the money has already moved, so a missed log never fails the send.
+    void api.walletSendArcSent(s.txHash!).catch(() => {});
     return ARC_TX_URL(s.txHash!);
   }
   if (r.action.kind !== "sol_tx" || !r.sendId || r.to !== to) throw refuse();
@@ -30,6 +32,8 @@ export function sendErrorCopy(e: unknown): string {
   const code = e instanceof ApiError ? e.code : (e as { code?: string })?.code;
   const reason = e instanceof ApiError ? (e.details as { reason?: string } | undefined)?.reason : undefined;
   if (reason === "bad_address") return "That address isn't valid for this network. Check it and try again.";
+  if (reason === "sol_leftover") return "Send all your SOL, or leave at least 0.0009 SOL: Solana doesn't allow a smaller balance.";
+  if (reason === "sol_too_small") return "That wallet holds no SOL yet, so its first transfer must be at least 0.0009 SOL.";
   if (reason === "self_send") return "That's your own Ownback wallet. Paste the address you want to send to.";
   if (reason === "busy") return "A buy or sell is still running. Try again when it finishes.";
   if (code === "INSUFFICIENT_FREE") return "Not enough for this amount. Lower it or tap Max.";
@@ -50,6 +54,7 @@ export function sendPicks(w?: WalletAssets): SendPick[] {
   return ([
     { key: "arc", chain: "arc", asset: "usdc", label: "USDC on Arc", unit: "USDC", decimals: 6, maxRaw: BigInt(w.arc.maxUsd6) },
     { key: "sol", chain: "solana", asset: "usdc", label: "USDC on Solana", unit: "USDC", decimals: 6, maxRaw: BigInt(w.solana.usdcUsd6) },
+    ...(w.solana.sol ? [{ key: "sol-native", chain: "solana", asset: "sol", label: "SOL", unit: "SOL", decimals: 9, maxRaw: BigInt(w.solana.sol.lamports), valueUsd6: w.solana.sol.valueUsd6 }] : []),
     ...w.solana.tokens.map(t => ({ key: t.assetId, chain: "solana", asset: t.assetId, label: t.name, unit: t.token, decimals: t.decimals, maxRaw: BigInt(t.raw), valueUsd6: t.valueUsd6, icon: t.icon })),
   ] as SendPick[]).filter(p => p.maxRaw > 0n);
 }

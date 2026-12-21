@@ -183,6 +183,8 @@ Move to Arc (D31, `chain = 'arc'`): **signing** (Solana burn built, relay-signed
 
 ## Activity event kinds (`events.kind`)
 
+Activity categories (`ActivityCategory`): `receipt`, `buy`, `sell`, `funds`, `send`, `move`, `loan`, `rules`, `notice`. `rules_changed` stores `{ changes: { field, from, to }[] }`; `withdraw_sent` stores `{ chain, token, qty, amountUsd6?, assetId?, tx }`, never the recipient.
+
 `deposit_added`, `rules_changed` (A22), `fees_high`, `buy_reminder`, `approval_expired`, `solana_recipient_changing` (A6), `receipt_matched`, `needs_review`, `jar_ready`, `fallback_used`, `limit_warning` (80%), `limit_reached`, `buy_done`, `sell_done` (D31), `loan_opened`, `loan_borrowed`, `loan_repaid`, `loan_collateral_added`, `loan_collateral_withdrawn`, `loan_closed` (D49), `buy_partial`, `buy_returned`, `buy_paused`, `withdraw_sent`, `gmail_found`, `gmail_revoked`, `rest_ready` (Q7).
 
 Each kind has a copy template in [frontend/copy-and-errors.md](../frontend/copy-and-errors.md) and a push on/off flag that follows the three Settings toggles (buy done · receipt needs review · near monthly limit).

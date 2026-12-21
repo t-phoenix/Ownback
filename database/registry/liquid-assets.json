@@ -1,0 +1,240 @@
+{
+ "checkedAt": "2026-12-21T12:46:00.915Z",
+ "rule": "$50 buy within the 5% fee cap on Jupiter",
+ "assets": [
+  {
+   "assetId": "idx:sp500",
+   "symbol": "SPYx",
+   "feeBps": 99,
+   "liquidityUsd": 2807753
+  },
+  {
+   "assetId": "co:nvidia",
+   "symbol": "NVDAx",
+   "feeBps": 46,
+   "liquidityUsd": 2660392
+  },
+  {
+   "assetId": "co:spcx",
+   "symbol": "SPCXx",
+   "feeBps": 5,
+   "liquidityUsd": 2316598
+  },
+  {
+   "assetId": "co:crcl",
+   "symbol": "CRCLx",
+   "feeBps": 2,
+   "liquidityUsd": 2188786
+  },
+  {
+   "assetId": "idx:nasdaq100",
+   "symbol": "QQQx",
+   "feeBps": 45,
+   "liquidityUsd": 1631712
+  },
+  {
+   "assetId": "co:tesla",
+   "symbol": "TSLAx",
+   "feeBps": 0,
+   "liquidityUsd": 1464642
+  },
+  {
+   "assetId": "co:meta",
+   "symbol": "METAx",
+   "feeBps": 57,
+   "liquidityUsd": 849036
+  },
+  {
+   "assetId": "co:googl",
+   "symbol": "GOOGLx",
+   "feeBps": 26,
+   "liquidityUsd": 822062
+  },
+  {
+   "assetId": "co:mstr",
+   "symbol": "MSTRx",
+   "feeBps": 42,
+   "liquidityUsd": 639632
+  },
+  {
+   "assetId": "mat:gold",
+   "symbol": "GLDx",
+   "feeBps": 2,
+   "liquidityUsd": 513367
+  },
+  {
+   "assetId": "co:mcdonalds",
+   "symbol": "MCDx",
+   "feeBps": 250,
+   "liquidityUsd": 512766
+  },
+  {
+   "assetId": "co:apple",
+   "symbol": "AAPLx",
+   "feeBps": 41,
+   "liquidityUsd": 484922
+  },
+  {
+   "assetId": "co:amazon",
+   "symbol": "AMZNx",
+   "feeBps": 26,
+   "liquidityUsd": 449487
+  },
+  {
+   "assetId": "co:microsoft",
+   "symbol": "MSFTx",
+   "feeBps": 93,
+   "liquidityUsd": 423203
+  },
+  {
+   "assetId": "co:gme",
+   "symbol": "GMEx",
+   "feeBps": 59,
+   "liquidityUsd": 341018
+  },
+  {
+   "assetId": "co:robinhood",
+   "symbol": "HOODx",
+   "feeBps": 144,
+   "liquidityUsd": 286881
+  },
+  {
+   "assetId": "co:coinbase",
+   "symbol": "COINx",
+   "feeBps": 0,
+   "liquidityUsd": 253958
+  },
+  {
+   "assetId": "co:pltr",
+   "symbol": "PLTRx",
+   "feeBps": 16,
+   "liquidityUsd": 235396
+  },
+  {
+   "assetId": "co:avgo",
+   "symbol": "AVGOx",
+   "feeBps": 123,
+   "liquidityUsd": 220313
+  },
+  {
+   "assetId": "co:brkb",
+   "symbol": "BRK.Bx",
+   "feeBps": 11,
+   "liquidityUsd": 130033
+  },
+  {
+   "assetId": "co:intc",
+   "symbol": "INTCx",
+   "feeBps": 4,
+   "liquidityUsd": 82619
+  },
+  {
+   "assetId": "co:cocacola",
+   "symbol": "KOx",
+   "feeBps": 262,
+   "liquidityUsd": 74025
+  },
+  {
+   "assetId": "co:tsmc",
+   "symbol": "TSMx",
+   "feeBps": 454,
+   "liquidityUsd": 31851
+  },
+  {
+   "assetId": "co:dfdv",
+   "symbol": "DFDVx",
+   "feeBps": 182,
+   "liquidityUsd": 30969
+  },
+  {
+   "assetId": "tok:usoon",
+   "symbol": "USOon",
+   "feeBps": 417,
+   "liquidityUsd": 27778
+  },
+  {
+   "assetId": "co:pepsico",
+   "symbol": "PEPx",
+   "feeBps": 435,
+   "liquidityUsd": 7850
+  },
+  {
+   "assetId": "co:xom",
+   "symbol": "XOMx",
+   "feeBps": 239,
+   "liquidityUsd": 6713
+  },
+  {
+   "assetId": "co:vida",
+   "symbol": "VIDAx",
+   "feeBps": 0,
+   "liquidityUsd": 5941
+  },
+  {
+   "assetId": "co:bmnr",
+   "symbol": "BMNRx",
+   "feeBps": 235,
+   "liquidityUsd": 5387
+  },
+  {
+   "assetId": "co:chad",
+   "symbol": "CHADx",
+   "feeBps": 223,
+   "liquidityUsd": 5344
+  },
+  {
+   "assetId": "co:wmt",
+   "symbol": "WMTx",
+   "feeBps": 306,
+   "liquidityUsd": 4354
+  },
+  {
+   "assetId": "co:unh",
+   "symbol": "UNHx",
+   "feeBps": 325,
+   "liquidityUsd": 4343
+  },
+  {
+   "assetId": "co:orcl",
+   "symbol": "ORCLx",
+   "feeBps": 153,
+   "liquidityUsd": 3282
+  },
+  {
+   "assetId": "co:ibm",
+   "symbol": "IBMx",
+   "feeBps": 422,
+   "liquidityUsd": 2885
+  },
+  {
+   "assetId": "co:lly",
+   "symbol": "LLYx",
+   "feeBps": 109,
+   "liquidityUsd": 2433
+  },
+  {
+   "assetId": "co:pg",
+   "symbol": "PGx",
+   "feeBps": 430,
+   "liquidityUsd": 2409
+  },
+  {
+   "assetId": "co:skhy",
+   "symbol": "SKHYx",
+   "feeBps": 197,
+   "liquidityUsd": 2310
+  },
+  {
+   "assetId": "co:amd",
+   "symbol": "AMDx",
+   "feeBps": 0,
+   "liquidityUsd": 2161
+  },
+  {
+   "assetId": "co:astrazeneca",
+   "symbol": "AZNx",
+   "feeBps": 0,
+   "liquidityUsd": 1763
+  }
+ ]
+}

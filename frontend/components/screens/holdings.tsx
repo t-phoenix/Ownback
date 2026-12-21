@@ -1,17 +1,15 @@
 "use client";
 
 import { IssuerTag } from "../venue-tags";
-import { useState } from "react";
-import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Lock, Send as SendIcon, Share2 } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Lock, Share2 } from "lucide-react";
 import { useApp } from "../app-context";
 import { Logo } from "../logo";
-import { Creative, Money, Monogram, PriceTag, Sheet, Spinner, StepIcon, Tilt } from "../ui";
+import { Creative, Money, Monogram, PriceTag, Tilt } from "../ui";
 import { Empty, ErrorState, Skeleton, SkeletonList } from "../states";
-import { api, ApiError, type HoldingRow as Row, type MoveProgress } from "../../lib/api";
-import { signAction } from "../../lib/sign-action";
-import { errorCopy } from "../../lib/copy";
-import { dollarsToUsd6, usd6ToDollarsInput } from "./buy";
-import { useApi, refreshAll } from "../../lib/use-api";
+import { api, type HoldingRow as Row } from "../../lib/api";
+import { AssetActions, AssetSheet, holdingName } from "../asset-actions";
+import { useApi } from "../../lib/use-api";
 import { assetName, toneFor } from "../../lib/assets";
 import { centsOf, fmtUsd6, pct } from "../../lib/money";
 import { FlowHead } from "./home";
@@ -19,15 +17,13 @@ import { HeaderActions } from "../header-actions";
 import { marketsOn } from "../../lib/flags";
 import { BorrowCard, LoansSection } from "./loans";
 
+const MONEY = ["stablecoins", "crypto"];
 const sectionTitle: Record<string, string> = { stocksCommodities: "What you own", stablecoins: "Your dollars", makers: "Makers", behind: "Behind the product", commodities: "Materials", index: "Index", crypto: "Crypto" };
 
-export function HoldingRow({ h, onSolUsdc }: { h: Row; onSolUsdc?: (h: Row) => void }) {
-  const { navigate } = useApp();
+export function HoldingRow({ h, onOpen }: { h: Row; onOpen: (h: Row) => void }) {
   const isUsd = h.assetId === "usdc" || h.assetId === "usdc-sol";
-  const name = isUsd ? h.name : assetName(h.assetId, h.name);
-  // D50: SOL (for paying gas yourself) has no stock page; Settings shows the Solana address to add more.
-  const open = () => h.assetId === "usdc-sol" ? onSolUsdc?.(h) : navigate(isUsd ? "/funds" : h.assetId === "sol" ? "/settings" : `/holdings/${encodeURIComponent(h.assetId)}`);
-  return <button className="row" onClick={open}>
+  const name = holdingName(h);
+  return <button className="row" onClick={() => onOpen(h)} aria-haspopup="dialog">
     <Monogram name={isUsd ? undefined : name} icon={h.icon} tone={isUsd ? "green" : toneFor(h.assetId)}>{isUsd ? "$" : undefined}</Monogram>
     <span className="row-main"><span className="row-title">{name} <IssuerTag issuer={h.issuer} />{h.lockedQty && <span className="lock-tag" title={`${h.lockedQty} ${h.token ?? ""} in a loan`}><Lock size={11} /> {h.lockedQty} locked</span>}</span><span className="row-sub">{h.qty && h.token ? `${h.qty} ${h.token}` : h.subtitle}</span></span>
     <span className="row-end"><span className="row-value">{fmtUsd6(h.valueUsd6)}</span><PriceTag token={h.token} usd6={h.price?.usd6PerUnit} /></span>
@@ -41,7 +37,8 @@ export function Holdings() {
   const b = h.data?.balance;
   const owned = centsOf(b?.byType.stocksCommodities), total = centsOf(b?.totalUsd6);
   const sections = h.data?.sections ?? [];
-  const [move, setMove] = useState<Row | null>(null);
+  const [open, setOpen] = useState<Row | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   return <div className="page">
     <header className="page-head">
       <div><p className="kicker">Your portfolio</p><h1 className="h-page">Holdings</h1></div>
@@ -76,12 +73,15 @@ export function Holdings() {
     <LoansSection />
 
     <div className="two-col">
-      {sections.filter(s => s.rows.length).map(s => <section key={s.key} className="block">
-        <div className="block-head"><h2 className="h-section">{sectionTitle[s.key] ?? s.key}</h2><span className="sub">{fmtUsd6(s.totalUsd6)}</span></div>
-        <div className="card list">{s.rows.map(r => <HoldingRow key={r.assetId} h={r} onSolUsdc={setMove} />)}</div>
-      </section>)}
+      {/* What you own on the left; money on the right: dollars, then crypto. */}
+      {[sections.filter(s => !MONEY.includes(s.key)), sections.filter(s => MONEY.includes(s.key))].map((col, i) => <div key={i}>
+        {col.filter(s => s.rows.length).map(s => <section key={s.key} className="block">
+          <div className="block-head"><h2 className="h-section">{sectionTitle[s.key] ?? s.key}</h2><span className="sub">{fmtUsd6(s.totalUsd6)}</span></div>
+          <div className="card list">{s.rows.map(r => <HoldingRow key={r.assetId} h={r} onOpen={setOpen} />)}</div>
+        </section>)}
+      </div>)}
     </div>
-    <MoveToArc row={move} onClose={() => { setMove(null); h.reload(); }} />
+    <AssetSheet row={open} onClose={close} />
   </div>;
 }
 
@@ -111,8 +111,6 @@ export function Holding({ id }: { id: string }) {
   ];
   const shareText = `I bought something I love. Now I own a piece of ${name}.`;
   const free = d.data?.freeQty ?? d.data?.qty;
-  const hasFree = !!free && !/^0*\.?0*$/.test(free);
-  const canSell = hasFree && BigInt(d.data?.valueUsd6 || "0") > 0n;
   return <div className="page flow wide">
     <FlowHead title={name} kicker={d.data?.token} back="/holdings" />
     <ErrorState error={d.error} onRetry={d.reload} />
@@ -123,11 +121,7 @@ export function Holding({ id }: { id: string }) {
           <div><p className="micro">{name}{d.data?.token ? ` · ${d.data.token}` : ""}</p><Money cents={centsOf(d.data?.valueUsd6)} className="holding-num" /><p className="sub">{!d.data?.qty ? "Nothing bought yet" : d.data.lockedQty ? `${free} ${d.data.token ?? ""} in your wallet · ${d.data.lockedQty} in a loan` : `${d.data.qty} ${d.data.token ?? ""} in your wallet`}</p>
             <div className="hero-tags"><PriceTag token={d.data?.token} usd6={d.data?.price?.usd6PerUnit} />{d.data && BigInt(d.data.avgPriceUsd6 || "0") > 0n && <span className="sub">You paid {fmtUsd6(d.data.avgPriceUsd6)} avg</span>}</div></div>
         </section>}
-        {d.data?.token && <div className="dock-row holding-actions">
-          {canSell && <button className="button secondary" onClick={() => navigate(marketsOn ? `/markets/${encodeURIComponent(id)}?trade=sell` : `/sell/review/${encodeURIComponent(id)}`)}>Sell</button>}
-          {hasFree && <button className="button secondary" onClick={() => navigate(`/send?asset=${encodeURIComponent(id)}`)}><SendIcon size={16} /> Send</button>}
-          <button className="button primary" onClick={() => navigate(marketsOn ? `/markets/${encodeURIComponent(id)}?trade=buy` : `/buy/review?asset=${encodeURIComponent(id)}`)}>Buy more {d.data.token}</button>
-        </div>}
+        {d.data?.token && <section className="card holding-acts"><AssetActions h={d.data} /></section>}
         {d.data?.token && d.data.qty && <BorrowCard assetId={id} token={d.data.token} />}
 
         {d.data && BigInt(d.data.spentThisYearUsd6 || "0") > 0n && <section className="card versus" aria-label="Spent versus owned">
@@ -173,44 +167,4 @@ export function Holding({ id }: { id: string }) {
       </div>
     </div>
   </div>;
-}
-
-/** Solana USDC → CCTP → your Arc wallet. You sign on Solana; Ownback pays SOL and the Arc mint gas. */
-function MoveToArc({ row, onClose }: { row: Row | null; onClose: () => void }) {
-  const [amt, setAmt] = useState("");
-  const [phase, setPhase] = useState<"idle" | "building" | "signing" | "sending">("idle");
-  const [err, setErr] = useState<string | null>(null);
-  const [moveId, setMoveId] = useState<string | null>(null);
-  const m = useApi<MoveProgress | null>(moveId ? `move:${moveId}` : null, () => api.moveProgress(moveId!), { pollMs: 3000 });
-  const max = row?.valueUsd6 ?? "0";
-  const go = async () => {
-    const usd6 = dollarsToUsd6(amt || usd6ToDollarsInput(max));
-    if (!usd6 || BigInt(usd6) > BigInt(max)) { setErr("Enter an amount up to your Solana USDC"); return; }
-    setErr(null); setPhase("building");
-    try {
-      const { moveId: id, action } = await api.moveToArc(usd6);
-      setPhase("signing");
-      const signed = await signAction(action);
-      setPhase("sending");
-      await api.moveSubmit(id, signed.signedTx!);
-      setMoveId(id); refreshAll();
-    } catch (e) { setErr(errorCopy(e instanceof ApiError ? e.code : (e as { code?: string }).code)); }
-    finally { setPhase("idle"); }
-  };
-  const st = m.data;
-  const label = phase === "building" ? "Preparing…" : phase === "signing" ? "Approve in wallet…" : phase === "sending" ? "Burning on Solana…" : null;
-  return <Sheet open={!!row} onClose={() => { setMoveId(null); setAmt(""); onClose(); }} title="Move USDC to Arc">
-    {!moveId ? <>
-      <p className="sub">You have {fmtUsd6(max)} USDC on Solana. It moves through Circle CCTP to your Arc wallet, usually in a minute.</p>
-      <label className="field" htmlFor="move-amt">Amount (USD)
-        <div className="btn-row"><input id="move-amt" inputMode="decimal" value={amt} placeholder={usd6ToDollarsInput(max)} onChange={e => setAmt(e.target.value)} disabled={!!label} />
-          <button type="button" className="chip" onClick={() => setAmt(usd6ToDollarsInput(max))}>Max</button></div>
-      </label>
-      {err && <p className="error" role="alert">{err}</p>}
-      <button className="button primary full" disabled={!!label} onClick={go}>{label ? <><Spinner /> {label}</> : "Move to Arc"}</button>
-    </> : <ol className="card list track" aria-live="polite">
-      <li className="row done"><StepIcon state="done" /><span className="row-main"><span className="row-title">Burned on Solana</span></span>{st?.links.sol && <a className="fineprint" href={st.links.sol} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Solscan</a>}</li>
-      <li className={`row ${st?.status === "sent" ? "done" : "active"}`}><StepIcon state={st?.status === "sent" ? "done" : "active"} /><span className="row-main"><span className="row-title">{st?.status === "sent" ? "Arrived on Arc" : "Circle attests, then we mint on Arc"}</span>{st?.error && <span className="row-sub">Retrying: {st.error}</span>}</span>{st?.links.arc && <a className="fineprint" href={st.links.arc} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Arc</a>}</li>
-    </ol>}
-  </Sheet>;
 }

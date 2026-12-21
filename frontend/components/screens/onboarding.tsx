@@ -76,7 +76,8 @@ export function Rules() {
       const free = BigInt(home?.balance.usdc.freeUsd6 ?? "0");
       const jars = BigInt(home?.balance.usdc.inJarsUsd6 ?? "0");
       const owned = BigInt(home?.balance.byType.stocksCommodities ?? "0");
-      navigate(free + jars + owned > 0n ? "/" : "/funds");
+      navigate("/");
+      if (free + jars + owned === 0n) navigate("/funds");
     } catch (e) { setErr(errorCopy(e instanceof ApiError ? e.code : undefined)); setBusy(false); }
   };
   const r = rules.data;

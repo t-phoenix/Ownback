@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import { ApiError } from '../src/shared/errors.js';
-import { evmRecipient, rememberSend, solRecipient, takeSend } from '../src/lib/wallet-send.js';
+import { evmRecipient, rememberSend, solAmountProblem, solRecipient, takeSend } from '../src/lib/wallet-send.js';
 
 const reason = (f: () => unknown) => { try { f(); } catch (e) { return e instanceof ApiError ? (e.details as { reason?: string })?.reason ?? e.code : String(e); } return 'ok'; };
 
@@ -25,11 +25,22 @@ describe('send recipients', () => {
   });
 });
 
+describe('sending SOL', () => {
+  it('sends all or leaves both wallets above the rent minimum', () => {
+    expect(solAmountProblem(5_000_000n, 5_000_000n, 0n)).toBeNull(); // everything
+    expect(solAmountProblem(1_000_000n, 5_000_000n, 0n)).toBeNull();
+    expect(solAmountProblem(6_000_000n, 5_000_000n, 0n)).toBe('not_enough');
+    expect(solAmountProblem(4_900_000n, 5_000_000n, 0n)).toBe('sol_leftover');
+    expect(solAmountProblem(100_000n, 5_000_000n, 0n)).toBe('sol_too_small');
+    expect(solAmountProblem(100_000n, 5_000_000n, 10_000_000n)).toBeNull(); // they already hold SOL
+  });
+});
+
 describe('pending sends', () => {
   it('hands the built message back once, only to the user it was built for', () => {
     const id = rememberSend('u1', 'hash1');
     expect(reason(() => takeSend(id, 'u2'))).toBe('NOT_FOUND');
-    expect(takeSend(id, 'u1')).toBe('hash1');
+    expect(takeSend(id, 'u1')).toEqual({ hash: 'hash1' });
     expect(reason(() => takeSend(id, 'u1'))).toBe('NOT_FOUND');
   });
 });

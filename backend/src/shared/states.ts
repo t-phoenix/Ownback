@@ -100,6 +100,10 @@ export const EventKinds = [
 ] as const;
 export type EventKind = (typeof EventKinds)[number];
 
+/** Activity feed groups: each has its own icon, colour and filter chip (docs/04). */
+export const ActivityCategories = ['receipt', 'buy', 'sell', 'funds', 'send', 'move', 'loan', 'rules', 'notice'] as const;
+export type ActivityCategory = (typeof ActivityCategories)[number];
+
 export const AllocationRoles = ['maker', 'supplier', 'material', 'fallback'] as const;
 export type AllocationRole = (typeof AllocationRoles)[number];
 

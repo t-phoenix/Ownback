@@ -1,6 +1,6 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { candidatesPath, curatedPath } from './paths.js';
-import type { AssetCandidate, CandidatesFile, CuratedAsset, CuratedFile } from './types.js';
+import { candidatesPath, curatedPath, liquidPath } from './paths.js';
+import type { AssetCandidate, CandidatesFile, CuratedAsset, CuratedFile, LiquidFile } from './types.js';
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -54,6 +54,13 @@ export function assetsOfCompany(companyId: string): CuratedAsset[] {
 
 export function listVerifiedAssets(): CuratedAsset[] {
   return curatedCached().file.assets.filter((a) => a.mints.some((m) => m.verified));
+}
+
+let liquidIds: Set<string> | null = null;
+/** On the liquid list: a $50 buy cleared the fee cap when it was built. Jars trust it when a live quote is missing. */
+export function isLiquid(assetId: string): boolean {
+  liquidIds ??= new Set((JSON.parse(readFileSync(liquidPath(), 'utf8')) as LiquidFile).assets.map((a) => a.assetId));
+  return liquidIds.has(assetId);
 }
 
 export function upsertCandidate(c: AssetCandidate): AssetCandidate {

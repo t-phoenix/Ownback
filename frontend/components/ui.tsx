@@ -11,7 +11,7 @@ import { fmtUsd6, splitUsd } from "../lib/money";
 
 /** Light haptic tick where the platform allows it (Android Chrome). Silent elsewhere. */
 export function haptic(pattern: number | number[] = 8) {
-  try { if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(pattern); } catch { /* ignore */ }
+  try { if (localStorage.getItem("ob-vibrate") === "off") return; if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(pattern); } catch { /* ignore */ }
 }
 
 export function useMedia(query: string, fallback = false) {

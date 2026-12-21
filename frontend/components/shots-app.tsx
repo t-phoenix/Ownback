@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Home as HomeIcon, PiggyBank, Plus, ReceiptText, WalletCards } from "lucide-react";
+import { Plus } from "lucide-react";
+import { ColorIcon } from "./color-icon";
+import { Shell } from "./ownback-app";
 import { App } from "./app-context";
 import { MockSessionProvider } from "./session-context";
-import { Home } from "./screens/home";
+import { Activity, Home } from "./screens/home";
 import { Holdings } from "./screens/holdings";
 import { Confirm, TypeIt } from "./screens/add";
 import { Receipts } from "./screens/receipts";
@@ -19,11 +21,11 @@ import { AdminDesk } from "./admin";
 import { me, SHOT_IDS, type ShotScreen } from "../lib/shot-fixtures";
 
 const tabs = [
-  { path: "/", label: "Home", Icon: HomeIcon },
-  { path: "/holdings", label: "Holdings", Icon: WalletCards },
-  { path: "/add", label: "Add", Icon: Plus, add: true },
-  { path: "/receipts", label: "Receipts", Icon: ReceiptText },
-  { path: "/jars", label: "Jars", Icon: PiggyBank },
+  { path: "/", label: "Home", icon: "home" as const },
+  { path: "/holdings", label: "Holdings", icon: "holdings" as const },
+  { path: "/add", label: "Add", icon: "add" as const, add: true },
+  { path: "/receipts", label: "Receipts", icon: "receipts" as const },
+  { path: "/jars", label: "Jars", icon: "jars" as const },
 ];
 
 const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> = {
@@ -49,6 +51,10 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   borrow: { path: "/borrow?asset=co:nvidia" },
   loan: { path: "/loans/loan-nvda" },
   "loan-wide": { path: "/loans/loan-nvda" },
+  activity: { path: "/activity" },
+  "holdings-wide": { path: "/holdings", tab: "/holdings" },
+  "settings-wide": { path: "/settings" },
+  app: { path: "/" },
   "admin-wide": { path: "/admin", bare: true },
   "admin-service-wide": { path: "/admin/gas", bare: true },
 };
@@ -59,10 +65,10 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   const [ready, setReady] = useState(false);
   const cfg = meta[screen];
   const navigate = () => {};
-  const ctx = useMemo(() => ({ navigate, notify: () => {}, path: cfg.path }), [cfg.path]);
+  const ctx = useMemo(() => ({ navigate, back: navigate, notify: () => {}, path: cfg.path }), [cfg.path]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = "light";
+    if (screen !== "app") document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light"; // ?theme=dark|green to check the others
     // Let CountUp / fonts settle before Playwright snaps.
     const t = setTimeout(() => setReady(true), 600);
     return () => clearTimeout(t);
@@ -74,9 +80,10 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "confirm" || screen === "confirm-wide") body = <Confirm id={SHOT_IDS.purchase} />;
   else if (screen === "jars" || screen === "jars-wide") body = <Jars />;
   else if (screen === "buy-review") body = <BuyReview />;
-  else if (screen === "holdings") body = <Holdings />;
+  else if (screen === "activity") body = <Activity />;
+  else if (screen === "holdings" || screen === "holdings-wide") body = <Holdings />;
   else if (screen === "receipts") body = <Receipts />;
-  else if (screen === "settings") body = <Settings />;
+  else if (screen === "settings" || screen === "settings-wide") body = <Settings />;
   else if (screen === "send") body = <Send />;
   else if (screen === "send-asset") body = <Send asset="co:apple" />;
   else if (screen === "delete-wallet") body = <DeleteWallet />;
@@ -90,6 +97,7 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else body = <BuyDone batchId={SHOT_IDS.batch} />;
 
   const showTabs = !!cfg.tab;
+  if (screen === "app") return <MockSessionProvider me={me}><Shell initialPath="/" /></MockSessionProvider>;
 
   return <MockSessionProvider me={cfg.bare ? null : me} admin={screen.startsWith("admin")}>
     <App.Provider value={ctx}>
@@ -99,10 +107,10 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
           <div className={`shell ${cfg.bare ? "bare" : ""} ${showTabs ? "has-tabs" : ""}`}>
             <main className="stage"><div className="screen">{body}</div></main>
             {showTabs && <nav className="tabbar" aria-hidden="true">
-              {tabs.map(({ path, label, Icon, add }) => {
+              {tabs.map(({ path, label, icon, add }) => {
                 const active = cfg.tab === path;
                 return <button key={path} className={`tab ${active ? "active" : ""} ${add ? "tab-add" : ""}`} tabIndex={-1}>
-                  {add ? <span className="tab-add-disc"><Icon size={24} strokeWidth={2.4} /></span> : <Icon size={22} strokeWidth={active ? 2.3 : 1.75} />}
+                  {add ? <span className="tab-add-disc"><Plus size={24} strokeWidth={2.4} /></span> : <ColorIcon name={icon} size={27} />}
                   <span className="tab-label">{label}</span>
                 </button>;
               })}
@@ -139,6 +147,10 @@ function labelFor(s: ShotScreen) {
     borrow: "19 · Borrow — USDC against your stock",
     loan: "20 · Loan — owed, health, repay",
     "loan-wide": "20b · Loan on laptop",
+    activity: "22 · Activity — everything that happened",
+    "holdings-wide": "7b · Holdings on laptop",
+    "settings-wide": "9b · Settings on laptop",
+    app: "The whole app on sample data",
     "admin-wide": "21 · Admin desk — every service",
     "admin-service-wide": "21b · Admin desk — gas wallet top-up",
   } as const)[s];

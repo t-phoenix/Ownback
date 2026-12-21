@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, ChartCandlestick, PiggyBank, Plus, Settings } from "lucide-react";
+import { Plus } from "lucide-react";
+import { ColorIcon } from "./color-icon";
 import { useApp } from "./app-context";
 import { useApi } from "../lib/use-api";
 import { api } from "../lib/api";
@@ -28,7 +29,7 @@ function ActivityBell() {
   const { navigate } = useApp();
   const unseen = useUnseenActivity();
   return <button className="icon-btn" aria-label={unseen ? `Activity, ${unseen} new` : "Activity"} onClick={() => navigate("/activity")}>
-    <Bell size={20} strokeWidth={1.75} />{unseen > 0 && <span className="dot" />}
+    <ColorIcon name="activity" size={27} />{unseen > 0 && <span className="dot" />}
   </button>;
 }
 
@@ -39,10 +40,8 @@ export function HeaderActions({ items }: { items: HeaderAction[] }) {
       if (k === "activity") return <ActivityBell key={k} />;
       if (k === "funds") return <button key={k} className="funds-pill" onClick={() => navigate("/funds")}><Plus size={16} strokeWidth={2.4} /> Add funds</button>;
       if (k === "markets" && !marketsOn) return null;
-      const [label, to, Icon] = k === "jars" ? ["Jars", "/jars", PiggyBank] as const
-        : k === "markets" ? ["Markets", "/markets", ChartCandlestick] as const
-        : ["Settings", "/settings", Settings] as const;
-      return <button key={k} className={`icon-btn ${k === "markets" ? "tint" : ""}`} aria-label={label} onClick={() => navigate(to)}><Icon size={20} strokeWidth={1.75} /></button>;
+      const [label, to] = k === "jars" ? ["Jars", "/jars"] as const : k === "markets" ? ["Markets", "/markets"] as const : ["Settings", "/settings"] as const;
+      return <button key={k} className="icon-btn" aria-label={label} onClick={() => navigate(to)}><ColorIcon name={k} size={27} /></button>;
     })}
   </div>;
 }

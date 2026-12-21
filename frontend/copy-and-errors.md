@@ -204,7 +204,7 @@ Strings live in `frontend/lib/copy.ts` → `marketCopy`. Up/down always carries 
 | Thin market (D39) | list row "{token} · Thin market" · preview and asset page: "Thin market. Very little trades in this pool, so this price can be far from the real share price. Your quote shows the real cost before you buy." |
 | Exchanges (D47) | asset page section *Exchanges*: one row per exchange "{exchange} · {n} pools · Liquidity {liq} · 24h vol {vol}" ("· best route only" when too shallow to quote alone); footnote "Liquidity and volume count pools paired with USDC, USDT or SOL holding at least $1,000. Buys use the best price across all of them unless you pick one." · list row "{token} · {n} exchanges" |
 | Compare exchanges (D47) | quote line "Best price · via {exchanges}" or "On {exchange} only · ≈ {amount}" + link "Compare exchanges" · sheet: "What {amount} buys on each exchange right now, Ownback fee included. Prices are checked again when you sign." · rows: Best price ("Any exchange · now via …"), each exchange with amount, "−{x}% vs best", price impact, liquidity, volume, pools; **Recommended** on the most out; over 5% worse: "{amount} · too costly" / "over the 5% limit, so it can't be picked" |
-| Browse count | "{n} with a live price · search to find all {total}" |
+| Browse count | "{n} easy to trade · search to find all {total}" |
 | No match | "No asset called "{q}". Try the ticker, like AAPL, or the company name." |
 | Chart | "Not enough trading history yet" · "Longer history is unavailable right now" / "1D and 1W still work. Your trades aren't affected." · "Showing the last saved chart." |
 | Section error | "This part didn't load" + "Retry" |
@@ -219,6 +219,20 @@ Strings live in `frontend/lib/copy.ts` → `marketCopy`. Up/down always carries 
 | Done (market) | "Bought" / "Bought {qty} {token}" · "View in Holdings" · "Back to {asset}" · failed after bridge: "Your {amount} is safe as USDC in your Solana wallet. Retry the swap, or keep it for your next trade." |
 | Holdings | "In jars {amount}" / "Saved for your next buys" / "Go to Jars" · empty: "You don't own anything yet" + "Browse Markets" · "Go to Jars" |
 | Legal footer | "xStocks are tokens issued by Backed that track a share price. They aren't shares and don't carry voting rights. Not available to US persons. Not investment advice." |
+
+## Activity
+
+Each item has a category with its own icon and colour: receipt (amber), buy (green), sell (blue), funds (teal), send (violet), move (sky), loan (pink), rules (slate), notice (orange). Money rows show the dollar value (signed) and, when an asset moved, its quantity. Days read "Today", "Yesterday", "Sat, 20 Dec"; every row shows its time.
+
+| Category | Title | Body |
+|---|---|---|
+| receipt | item name | "{shop} · {invest} set aside" or "Waiting for your OK" |
+| buy | "Bought {asset}" | "From your jar" or "Markets", then the exchange |
+| sell | "Sold {asset}" | "For USDC on Solana", then the exchange |
+| funds | "Funds added" | "USDC on {chain}" |
+| send | "Sent {asset}" | "{chain} network" (never the recipient) |
+| move | "Moved USDC to Arc" | "Solana → Arc" |
+| rules | "Rules changed" | "Purchase rate 5% → 7%" |
 
 ## Activity titles (`events.kind`)
 
@@ -262,7 +276,7 @@ Strings live in `frontend/lib/copy.ts` → `marketCopy`. Up/down always carries 
 |---|---|
 | Buy screen, per company jar with 2+ tokens | radio cards "{token} · {issuer tag} {venue tag} {chain tag} · Recommended (the default) · {estQty} {token}" and "Cost {usd} ({pct}) · {price} each · Liquidity {x} · 24h vol {x} · Market cap {x} · {±gap} vs the share"; a token that can't be bought: "Fees too high ({pct})" / "No route right now" (disabled) |
 | Buy screen quote grid | "Your price" · "You get" · "At least" · "Route cost" |
-| Markets | issuer bar "Tokenized by" · "All" · "xStocks · {n}" · "Ondo · {n}" · "Robinhood · Soon" · "Hyperliquid · Soon"; count line "{n} with a live price · Show all {total}" / "Showing all {n} · Only priced" |
+| Markets | issuer bar "Tokenized by" · "All" · "xStocks · {n}" · "Ondo · {n}" · "Robinhood · Soon" · "Hyperliquid · Soon"; count line "{n} easy to trade · Show all {total}" / "Showing all {n} · Only easy to trade" |
 | Tag legend | "Tokenizer" (violet) · "Trading venue" (teal) · "Chain" (blue) |
 | Errors | `VALIDATION token_not_offered` (stale pick): the existing VALIDATION copy; the screen reloads quotes |
 

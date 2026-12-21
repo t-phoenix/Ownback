@@ -1,10 +1,11 @@
 import { freeByChain } from '../lib/wallet-sync.js';
+import { activityFeed } from '../lib/activity-feed.js';
 import { assetDisplayName } from '../lib/asset-name.js';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { getSql } from '../db/client.js';
 import { ApiError } from '../shared/errors.js';
-import { formatUsd, toUsd6 } from '../shared/money.js';
+import { toUsd6 } from '../shared/money.js';
 import { envFlag } from '../lib/env.js';
 import {
   assertIdempotencyKey,
@@ -25,59 +26,17 @@ import { iconField, jarIdsOf, verifiedMint } from '../shared/assets.js';
 
 export const activityRoutes = new Hono();
 
-/** copy-and-errors.md § Activity titles (D49). `usd6` is signed: + borrowed, − repaid. */
-function loanTitle(kind: string, p: Record<string, unknown> | null): string {
-  const u = typeof p?.usd6 === 'string' && /^-?\d+$/.test(p.usd6) ? BigInt(p.usd6) : 0n;
-  const amt = formatUsd(String(u < 0n ? -u : u));
-  const asset = typeof p?.assetId === 'string' ? assetDisplayName(p.assetId) : 'your stock';
-  switch (kind) {
-    case 'loan_opened': return u > 0n ? `Borrowed ${amt} against ${asset}` : 'Loan opened';
-    case 'loan_borrowed': return `Borrowed ${amt} more`;
-    case 'loan_repaid': return `Repaid ${amt}`;
-    case 'loan_collateral_added': return `Added ${asset} to your loan`;
-    case 'loan_collateral_withdrawn': return `Took ${asset} back from your loan`;
-    case 'loan_closed': return 'Loan closed';
-    default: return kind;
-  }
-}
-
 activityRoutes.get('/activity', async (c) => {
   try {
     const user = await requireUser(c);
-    const sql = getSql();
-    const rows = await sql<{ id: string; kind: string; payload: Record<string, unknown>; link: string | null; created_at: Date }[]>`
-      SELECT id, kind, payload, link, created_at FROM events
-      WHERE user_id = ${user.id}::uuid
-      ORDER BY created_at DESC LIMIT 50
-    `;
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const todayItems = [];
-    const earlierItems = [];
-    for (const r of rows) {
-      // copy-and-errors.md § Activity titles: deposit_added → "{amount} added" · "From {chain}"
-      const amt = typeof r.payload?.amountUsd6 === 'string' ? formatUsd(r.payload.amountUsd6) : null;
-      const chainName = r.payload?.chain === 'arc' ? 'Arc' : typeof r.payload?.chain === 'string' ? r.payload.chain : null;
-      const item = {
-        id: r.id,
-        kind: r.kind,
-        title: r.kind === 'deposit_added' && amt ? `${amt} added`
-          : r.kind === 'buy_done' && amt ? `Bought ${amt} of ${assetDisplayName(String(r.payload.assetId))}`
-          : r.kind === 'sell_done' && amt ? `Sold ${assetDisplayName(String(r.payload.assetId))} for ${amt}`
-          : r.kind.startsWith('loan_') ? loanTitle(r.kind, r.payload)
-          : r.kind,
-        body: r.kind === 'deposit_added' && chainName ? `From ${chainName}`
-          : (r.kind === 'buy_done' || r.kind === 'sell_done' || r.kind.startsWith('loan_')) && typeof r.payload?.tx === 'string' ? EXPLORER.solTx(r.payload.tx) : '',
-        link: r.link ?? '/',
-        at: r.created_at.toISOString(),
-      };
-      if (r.created_at >= today) todayItems.push(item);
-      else earlierItems.push(item);
-    }
-    const groups = [];
-    if (todayItems.length) groups.push({ label: 'Today' as const, items: todayItems });
-    if (earlierItems.length) groups.push({ label: 'Earlier' as const, items: earlierItems });
-    return c.json({ groups });
+    const items = await activityFeed(user.id);
+    const day = new Date().toISOString().slice(0, 10); // UTC; the app regroups by the reader's own day
+    const today = items.filter((i) => i.at.slice(0, 10) === day);
+    const earlier = items.filter((i) => i.at.slice(0, 10) !== day);
+    return c.json({ groups: [
+      ...(today.length ? [{ label: 'Today' as const, items: today }] : []),
+      ...(earlier.length ? [{ label: 'Earlier' as const, items: earlier }] : []),
+    ] });
   } catch (e) {
     return jsonError(c, e);
   }
@@ -99,12 +58,10 @@ activityRoutes.get('/receipts', async (c) => {
         items: unknown;
         currency: string | null;
         amount_local: string | null;
-        top_asset: string | null;
+        category: string | null;
       }[]
     >`
-      SELECT id, shop, amount_usd6, invest_usd6, purchased_on::text, status, items, currency, amount_local::text,
-        (SELECT a.asset_id FROM allocations a WHERE a.purchase_id = purchases.id AND a.selected
-        ORDER BY (a.role = 'fallback'), (a.role = 'maker') DESC, a.amount_usd6 DESC LIMIT 1) AS top_asset
+      SELECT id, shop, amount_usd6, invest_usd6, purchased_on::text, status, items, currency, amount_local::text, analysis->>'category' AS category
       FROM purchases
       WHERE user_id = ${user.id}::uuid AND status NOT IN ('deleted', 'read_failed', 'skipped', 'reading')
       ORDER BY created_at DESC LIMIT 50
@@ -124,7 +81,7 @@ activityRoutes.get('/receipts', async (c) => {
           date: r.purchased_on ?? '',
           status,
           investUsd6: toUsd6(r.invest_usd6 ?? 0n),
-          ...(r.top_asset ? iconField(r.top_asset) : {}),
+          ...(r.category ? { category: r.category } : {}),
           month: (r.purchased_on ?? '').slice(0, 7),
         };
       })
@@ -242,7 +199,7 @@ const issuerField = (assetId: string) => { const i = verifiedMint(assetId, 'sola
 
 export function heldRow(h: Held) {
   const lockedQty = h.lockedRaw > 0n ? rawToQty(h.lockedRaw, h.decimals) : null;
-  return { assetId: h.assetId, name: h.name, ...iconField(h.assetId), subtitle: `${h.qty} ${h.token} · ${lockedQty ? `${lockedQty} in a loan` : 'Solana'}`, qty: h.qty, ...(lockedQty ? { lockedQty } : {}), token: h.token, chain: 'solana', ...issuerField(h.assetId), valueUsd6: toUsd6(h.valueUsd6), ...(h.priceUsd6 > 0n ? { price: { usd6PerUnit: toUsd6(h.priceUsd6), at: new Date().toISOString(), source: 'jupiter' as const } } : {}) };
+  return { assetId: h.assetId, name: h.name, ...iconField(h.assetId), subtitle: `${h.qty} ${h.token} · ${lockedQty ? `${lockedQty} in a loan` : 'Solana'}`, qty: h.qty, freeQty: h.freeQty, ...(lockedQty ? { lockedQty } : {}), token: h.token, chain: 'solana', ...issuerField(h.assetId), valueUsd6: toUsd6(h.valueUsd6), ...(h.priceUsd6 > 0n ? { price: { usd6PerUnit: toUsd6(h.priceUsd6), at: new Date().toISOString(), source: 'jupiter' as const } } : {}) };
 }
 
 export async function jarsTotal(userId: string): Promise<bigint> {

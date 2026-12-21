@@ -2,7 +2,6 @@ import { portfolio } from '../lib/portfolio.js';
 import { balanceJson, heldRow, jarsTotal } from './activity.js';
 import { freeByChain } from '../lib/wallet-sync.js';
 import { assetDisplayName } from '../lib/asset-name.js';
-import { iconField } from '../shared/assets.js';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { getSql } from '../db/client.js';
@@ -15,7 +14,8 @@ import {
   requireCsrf,
   requireUser,
 } from '../lib/http.js';
-import { newId } from '../lib/ids.js';
+import { logEvent } from '../lib/buy-pipeline.js';
+import type { RuleChange } from '../lib/activity-feed.js';
 
 export const meRulesHomeRoutes = new Hono();
 
@@ -144,10 +144,16 @@ meRulesHomeRoutes.put('/rules', async (c) => {
         updated_at = now()
       WHERE user_id = ${user.id}::uuid
     `;
-    await sql`
-      INSERT INTO events (id, user_id, kind, payload, link, created_at)
-      VALUES (${newId()}::uuid, ${user.id}::uuid, 'rules_changed', '{}'::jsonb, '/settings', now())
-    `;
+    const old = cur[0];
+    const changes = ([
+      { field: 'rateBps', from: String(old.rate_bps), to: String(rate) },
+      { field: 'readyMinUsd6', from: String(old.ready_min_usd6), to: ready.toString() },
+      { field: 'maxFeeBps', from: String(old.max_fee_bps), to: String(fee) },
+      { field: 'fallbackAsset', from: String(old.fallback_asset), to: fallback },
+      { field: 'split', from: `${old.split_maker}/${old.split_behind}/${old.split_materials}`, to: `${sm}/${sb}/${smat}` },
+    ] satisfies RuleChange[]).filter((x) => x.from !== x.to);
+    // Saving the same values again isn't a change (the first save still counts: it sets the rules).
+    if (changes.length || !old.onboarded_at) await logEvent(user.id, 'rules_changed', { changes }, '/settings');
     const rows = await sql<Parameters<typeof rulesJson>[0][]>`
       SELECT * FROM rules WHERE user_id = ${user.id}::uuid
     `;
@@ -195,12 +201,10 @@ meRulesHomeRoutes.get('/home', async (c) => {
         purchased_on: string | null;
         status: string;
         items: unknown;
-        top_asset: string | null;
+        category: string | null;
       }[]
     >`
-      SELECT id, shop, amount_usd6, amount_local::text AS local_amount, currency AS local_currency, invest_usd6, purchased_on::text, status, items,
-        (SELECT a.asset_id FROM allocations a WHERE a.purchase_id = purchases.id AND a.selected
-        ORDER BY (a.role = 'fallback'), (a.role = 'maker') DESC, a.amount_usd6 DESC LIMIT 1) AS top_asset
+      SELECT id, shop, amount_usd6, amount_local::text AS local_amount, currency AS local_currency, invest_usd6, purchased_on::text, status, items, analysis->>'category' AS category
       FROM purchases
       WHERE user_id = ${user.id}::uuid AND status NOT IN ('deleted', 'read_failed')
       ORDER BY created_at DESC LIMIT 2
@@ -225,7 +229,7 @@ meRulesHomeRoutes.get('/home', async (c) => {
           date: r.purchased_on ?? '',
           status: r.status === 'needs_review' ? 'needs_review' : r.status === 'saved' ? 'in_jar' : 'needs_review',
           investUsd6: toUsd6(BigInt(r.invest_usd6 ?? 0)),
-          ...(r.top_asset ? iconField(r.top_asset) : {}),
+          ...(r.category ? { category: r.category } : {}),
         };
       }),
       nextBuy: {

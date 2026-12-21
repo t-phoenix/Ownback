@@ -71,7 +71,7 @@ export function Markets() {
         <Row title={i.token} sub={fmtUsd6(i.positionUsd6)} end={ch ? <T v="small" bold color={col(ch.cls)}>{ch.text}</T> : undefined} onPress={() => navigate(open(i.assetId))} />
       </Card>; })}</Chips>
     </Section>}
-    {m.data && !q && chip === 'all' && <T v="small">{showAll ? `Showing all ${shown.length}` : `${shown.length} with a live price`} · <LinkText label={showAll ? 'Only priced' : `Show all ${items.length}`} onPress={() => setShowAll(v => !v)} /></T>}
+    {m.data && !q && chip === 'all' && <T v="small">{showAll ? `Showing all ${shown.length}` : `${shown.length} easy to trade`} · <LinkText label={showAll ? 'Only easy to trade' : `Show all ${items.length}`} onPress={() => setShowAll(v => !v)} /></T>}
     {m.data && (shown.length ? <Card pad={false}>{shown.map(i => {
       const name = assetName(i.assetId, i.name);
       const sub = `${i.token}${i.priceUsd6 == null ? ' · No live price' : isThin(i) ? ` · ${copy.thin}` : isStale(i.priceAt) ? ` · ${ago(i.priceAt)}` : i.exchanges ? ` · ${i.exchanges} exchange${i.exchanges === 1 ? '' : 's'}` : ''}`;

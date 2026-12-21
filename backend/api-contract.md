@@ -266,7 +266,7 @@ Off unless `LOANS_ENABLED` (then `GET /api/loans` answers `{ enabled: false }`; 
 
 `Loan` = `{ loanId; venue: jupiter|kamino; venueLabel; account?; explorerUrl?; collateral: { assetId; name; icon?; token; qty; raw; decimals; valueUsd6; priceUsd6; withdrawableRaw }[]; collateralUsd6; owedUsd6; principalUsd6; interestUsd6; rateBps; ltvBps; maxLtvBps; liqLtvBps; health: safe|watch|at_risk; dropToLiqBps; borrowRoomUsd6; liqPriceUsd6? /* one stock */; openedAt? }`.
 
-Holdings (D49): rows add `lockedQty` when part is in a loan; `GET /api/holdings/:assetId` adds `freeQty` (sell/send use this) and `lockedQty`; `balance.totalUsd6` is net of loans and `balance.loansOwedUsd6` appears when something is owed. `GET /api/wallet/assets` lists only free tokens. `POST /api/wallet/close` and `DELETE /api/account` answer `VALIDATION open_loans` while a loan is open.
+Holdings (D49): rows add `freeQty` (what can be sent or sold) and `lockedQty` when part is in a loan; `GET /api/holdings/:assetId` adds `freeQty` (sell/send use this) and `lockedQty`; `balance.totalUsd6` is net of loans and `balance.loansOwedUsd6` appears when something is owed. `GET /api/wallet/assets` lists only free tokens. `POST /api/wallet/close` and `DELETE /api/account` answer `VALIDATION open_loans` while a loan is open.
 
 ### Receipts and activity
 
@@ -276,9 +276,15 @@ Holdings (D49): rows add `lockedQty` when part is in a loan; `GET /api/holdings/
 | GET | `/api/receipts/:id` | `{ receipt; investUsd6; where: { label; detail; amountUsd6; assetIds }[]; proof: ProofTrail; stored: 'fields_only' }` |
 | DELETE | `/api/receipts/:id` | `204`: fields wiped, amounts kept for limits |
 | DELETE | `/api/receipts` | `204`: same for all |
-| GET | `/api/activity?cursor=` | `{ groups: { label: 'Today' \| 'Earlier'; items: { id; kind: EventKind; title; body; link: string; at }[] }[] }` |
+| GET | `/api/activity` | `{ groups: { label: 'Today' \| 'Earlier'; items: ActivityItem[] }[] }`, newest first, at most 200 |
 
-`ReceiptRow = { id; shop; item; local; amountUsd6; date; status: 'bought' | 'in_jar' | 'needs_review' | 'fallback'; investUsd6; icon? }`. `icon` is the token logo of the receipt's top pick (maker first, then the largest non-fallback jar).
+`ActivityItem = { id; kind; category: ActivityCategory; title; body; link; at; amountUsd6?; asset?: { assetId; name; icon?; token?; qty? }; txUrl? }`. `amountUsd6` is signed for the wallet (`-` went out) except on receipts, where it is the purchase price. Receipts, buys, sells, deposits and moves are read from their own tables; `events` adds rules, sends, loans and notices.
+
+`ReceiptRow = { id; shop; item; local; amountUsd6; date; status: 'bought' | 'in_jar' | 'needs_review' | 'fallback'; investUsd6; category? }`. `category` is what the AI called the product ("graphics processing unit"); the app picks a product icon from it. No token logo on receipts.
+
+`POST /api/wallet/send/arc/sent { txHash }` → `204`: logs an Arc send after the server reads the amount from its receipt (`TX_NOT_FOUND` if it holds no USDC transfer from the user). `/api/wallet/send` also takes `asset: 'sol'` (amount in lamports; `VALIDATION sol_leftover | sol_too_small`), and `/api/wallet/assets` returns `solana.sol?: { lamports; valueUsd6 }`.
+
+`/api/markets` items carry `liquid: boolean`: the token is on `database/registry/liquid-assets.json` (a $50 buy cleared the 5% fee cap when the list was built by `npm run liquid:list`). A listed token is always buyable for a jar, even when Jupiter doesn't answer; the buy screen still checks the live price and fee cap.
 
 ### Wallet, withdraw, settings
 
