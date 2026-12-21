@@ -97,11 +97,17 @@ export const EventKinds = [
   'gmail_found',
   'gmail_revoked',
   'rest_ready',
+  'reward_earned',
+  'reward_hold_low',
+  'reward_hold_reset',
+  'reward_ready',
+  'reward_paid',
+  'reward_rejected',
 ] as const;
 export type EventKind = (typeof EventKinds)[number];
 
 /** Activity feed groups: each has its own icon, colour and filter chip (docs/04). */
-export const ActivityCategories = ['receipt', 'buy', 'sell', 'funds', 'send', 'move', 'loan', 'rules', 'notice'] as const;
+export const ActivityCategories = ['receipt', 'buy', 'sell', 'funds', 'send', 'move', 'loan', 'rules', 'reward', 'notice'] as const;
 export type ActivityCategory = (typeof ActivityCategories)[number];
 
 export const AllocationRoles = ['maker', 'supplier', 'material', 'fallback'] as const;
@@ -116,3 +122,12 @@ export type ReadStepState = (typeof ReadStepStates)[number];
 /** Jury row status (D30). Only `buyable` rows get money. */
 export const JuryRowStatuses = ['buyable', 'tokenized_unverified', 'not_onchain', 'private'] as const;
 export type JuryRowStatus = (typeof JuryRowStatuses)[number];
+
+/** Rewards (docs/20). */
+export const RewardKinds = ['x_connect', 'x_follow', 'x_engage', 'receipt_add', 'hold', 'buy_keep', 'referral', 'link_review'] as const;
+export type RewardKind = (typeof RewardKinds)[number];
+export const RewardStatuses = ['draft', 'live', 'paused', 'ended'] as const;
+export type RewardStatus = (typeof RewardStatuses)[number];
+export type RewardClaimState = 'pending' | 'review' | 'approved' | 'rejected';
+export type RewardHoldState = 'waiting' | 'active' | 'below' | 'matured' | 'failed';
+export type RedemptionState = 'review' | 'claimable' | 'sending' | 'claimed' | 'rejected';

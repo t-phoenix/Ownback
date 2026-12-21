@@ -4,13 +4,14 @@ import { useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRight, Boxes, Brain, ChartLine, Cloud, Copy, Database, ExternalLink, Fuel, Github, KeyRound, Landmark,
-  LayoutGrid, Lock, Mail, Network, PiggyBank, RefreshCw, Repeat, Rocket, Server, Triangle, Zap,
+  Gift, LayoutGrid, Lock, Mail, Network, PiggyBank, RefreshCw, Repeat, Rocket, Server, Triangle, Zap,
 } from "lucide-react";
 import { Logo } from "./logo";
 import { useApp } from "./app-context";
 import { useSession } from "./session-context";
 import { Qr } from "./funds";
 import { Skeleton } from "./states";
+import { AdminRewards } from "./admin-rewards";
 import { useApi } from "../lib/use-api";
 import { api, ApiError, type AdminCard, type AdminCell, type AdminDetails } from "../lib/api";
 
@@ -29,7 +30,7 @@ const HAS_DETAILS = new Set(["render", "neon", "privy", "gas"]);
  * services only swaps the page body, and Refresh reloads only the page you're on.
  * Auth is a Privy token checked by the server; anyone else sees Not found.
  */
-export function AdminDesk({ serviceId }: { serviceId?: string }) {
+export function AdminDesk({ serviceId, sub }: { serviceId?: string; sub?: string }) {
   const { navigate } = useApp();
   const { privyAuthed, privyLogin, privyToken, configured } = useSession();
   const fresh = useRef({ list: false, detail: false });
@@ -74,6 +75,7 @@ export function AdminDesk({ serviceId }: { serviceId?: string }) {
     <aside className="admin-nav" aria-label="Services">
       <div className="admin-brand"><Logo /><span className="admin-tag">Admin</span></div>
       <button className={`admin-item ${!serviceId ? "active" : ""}`} onClick={() => navigate("/admin")}><LayoutGrid size={18} /><span>Overview</span></button>
+      <button className={`admin-item ${serviceId === "rewards" ? "active" : ""}`} aria-current={serviceId === "rewards" ? "page" : undefined} onClick={() => navigate("/admin/rewards")}><Gift size={18} /><span>Rewards</span></button>
       {!cards && <div className="admin-group" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} h={34} r={10} mt={6} />)}</div>}
       {groups.map(g => <div key={g} className="admin-group">
         <p className="admin-group-label">{g}</p>
@@ -85,7 +87,7 @@ export function AdminDesk({ serviceId }: { serviceId?: string }) {
         })}
       </div>)}
     </aside>
-    <main className="admin-main">
+    {serviceId === "rewards" ? <main className="admin-main"><AdminRewards token={token} ready={!!privyAuthed} tab={sub} /></main> : <main className="admin-main">
       <header className="admin-head">
         <div>
           <p className="kicker">{current ? current.group : serviceId ? "\u00a0" : "Ownback services"}</p>
@@ -98,7 +100,7 @@ export function AdminDesk({ serviceId }: { serviceId?: string }) {
         : serviceId
           ? <ServicePage key={serviceId} card={current} details={detailId ? detail : null} onDeploy={serviceId === "render" ? deploy : undefined} deploying={deploying} />
           : <Overview cards={cards} navigate={navigate} />}
-    </main>
+    </main>}
   </div>;
 }
 

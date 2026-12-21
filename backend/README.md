@@ -56,6 +56,8 @@ SESSION_SECRET TOKEN_ENC_KEY CRON_SECRET
 # Admin desk (docs/14). ADMIN_USER_IDS: Privy user ids or Google emails, comma-separated. ADMIN_SERVICE_EMAILS: JSON {serviceId: account email}, shown only to admins. NEON_API_KEY + NEON_PROJECT_ID: read-only Neon usage. RENDER_DEPLOY_HOOK: Render deploy hook (also the GitHub secret for deploy-backend.yml). RENDER_API_KEY: deploy history and CPU/memory/request charts (Render sets RENDER_SERVICE_ID itself)
 ADMIN_USER_IDS ADMIN_SERVICE_EMAILS NEON_API_KEY NEON_PROJECT_ID RENDER_DEPLOY_HOOK RENDER_API_KEY
 KEEPER_ENABLED GMAIL_ENABLED AUTO_ADD_EVM VENUE_BASE VENUE_ETHEREUM VENUE_ARBITRUM VENUE_BNB OG_SIGNIN MOCK_CHAIN MARKETS_ENABLED LOANS_ENABLED KAMINO_LOANS_ENABLED
+# Rewards (docs/20): off unless REWARDS_ENABLED=1. X_*: the owner's X app keys; unset = X claims go to review. REWARDS_POOL_ADDRESS + REWARDS_POOL_BLOCK (deploy block) + REWARDS_SIGNER_KEY: payouts; unset = redeeming stays closed. ALERT_WEBHOOK_URL: Slack/Discord-style webhook for low pool balance
+REWARDS_ENABLED X_API_KEY X_API_SECRET X_ACCESS_TOKEN X_ACCESS_SECRET REWARDS_POOL_ADDRESS REWARDS_POOL_BLOCK REWARDS_SIGNER_KEY ALERT_WEBHOOK_URL
 # optional Circle Console (Q9 — not required)
 CIRCLE_API_KEY CIRCLE_ENTITY_SECRET CIRCLE_APP_ID
 # public (bundled into the PWA; nothing secret)

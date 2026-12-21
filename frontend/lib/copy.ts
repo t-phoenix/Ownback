@@ -27,7 +27,22 @@ const errors: Record<string, string> = {
   DEPOSIT_NOT_READY: "That buy isn't ready to swap yet. Wait a moment and try again.",
   INTERNAL: "Something broke on our side. Your money isn't affected — try again.",
   UNAUTHENTICATED: "That didn't work. Try signing in again.",
+  FEATURE_OFF: "This isn't open yet.",
+  X_NOT_LINKED: "Connect your X account first.",
+  X_ALREADY_USED: "That X account is already used by another Ownback account.",
+  REWARD_UNAVAILABLE: "You can't start this one right now.",
+  REDEEM_CLOSED: "Redeeming is closed right now. Your points are safe.",
+  POINTS_TOO_LOW: "You don't have enough points for that.",
   NOT_FOUND: "We couldn't find that buy. Start again from your jars.",
+};
+
+/** Rewards: the server says why in `details.reason` (copy-and-errors.md § Rewards). */
+export const rewardReason: Record<string, string> = {
+  paused: "This one is paused. Try again later.", ended: "This one has ended.", not_started: "This one hasn't started yet.", full: "All spots are taken.", limit: "You've done this as often as it counts for now.",
+  budget: "All the points for this one are given out.", blocked: "Rewards are paused on your account. Email contact@ownback.tech and we'll look.", invite_only: "This one is by invitation.", duplicate: "Someone already sent that link.",
+  off: "Redeeming opens soon. Your points are safe.", pool_low: "The rewards pool is being topped up. Your points are safe, try again later.", daily_limit: "That's over today's limit. Try a smaller amount or come back tomorrow.",
+  account_new: "New accounts wait a few days before the first redemption.", wallet: "Your wallet doesn't match your sign-in. Sign out, sign in and try again.",
+  not_reached: "The minimum wasn't reached in 30 days.", sold_early: "Sold before the time was up.", not_approved: "This wasn't approved.", x_not_found: "We couldn't see it on X yet, so a person will check.", no_x_keys: "A person will check this one.", same_receipt: "This looks like a receipt we already have. A person will check.",
 };
 
 /** Maps buy_batches.error / buy_entries.error (short codes from the API) to calm copy. */
@@ -55,8 +70,9 @@ export function pipelineCopy(raw?: string | null): string {
   return s.length > 140 ? "Something went wrong. Your money is safe — tap Retry." : s;
 }
 
-export function errorCopy(code: string | undefined, details?: { freeUsd6?: string; shortUsd6?: string; leftUsd6?: string }): string {
+export function errorCopy(code: string | undefined, details?: { freeUsd6?: string; shortUsd6?: string; leftUsd6?: string; reason?: string }): string {
   if (code === "OFFLINE") return "You're offline · showing what we had";
+  if ((code === "REWARD_UNAVAILABLE" || code === "REDEEM_CLOSED") && details?.reason && rewardReason[details.reason]) return rewardReason[details.reason];
   if (code === "INSUFFICIENT_FREE" && details?.freeUsd6 && details?.shortUsd6) {
     return `You have ${fmtUsd6(details.freeUsd6)} free. Add ${fmtUsd6(details.shortUsd6)} or save ${fmtUsd6(details.freeUsd6)} now and the rest later.`;
   }
@@ -75,6 +91,7 @@ export const activityTitle: Record<string, string> = {
   gmail_found: "New invoices in Gmail", buy_returned: "Back in its jar", buy_paused: "Buy paused", buy_partial: "Partly bought",
   loan_opened: "Loan opened", loan_borrowed: "Borrowed more", loan_repaid: "Loan repaid", loan_collateral_added: "Collateral added",
   loan_collateral_withdrawn: "Collateral taken back", loan_closed: "Loan closed",
+  reward_earned: "Points earned", reward_hold_low: "Top up to keep your reward", reward_hold_reset: "Reward started over", reward_ready: "USDC ready to claim", reward_paid: "Rewards claimed", reward_rejected: "Reward not approved",
 };
 
 export const readErrorCopy = "We couldn't find a total or a product name. Nothing was saved.";

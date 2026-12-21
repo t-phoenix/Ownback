@@ -7,12 +7,13 @@ import { useApp } from "./app-context";
 import { useApi } from "../lib/use-api";
 import { api } from "../lib/api";
 import { marketsOn } from "../lib/flags";
+import { useSession } from "./session-context";
 
 /**
  * D34 · Phone header icons. The phone tab bar holds only Home · Holdings · Add · Receipts · Jars,
  * so Markets, Activity, Jars (on Holdings) and Settings live here. Hidden from 900 px, where the sidebar has them.
  */
-export type HeaderAction = "funds" | "jars" | "markets" | "activity" | "settings";
+export type HeaderAction = "funds" | "jars" | "markets" | "activity" | "rewards" | "settings";
 
 const SEEN = "ob:activity-seen";
 export function markActivitySeen() { try { localStorage.setItem(SEEN, new Date().toISOString()); } catch { /* blocked */ } }
@@ -35,12 +36,13 @@ function ActivityBell() {
 
 export function HeaderActions({ items }: { items: HeaderAction[] }) {
   const { navigate } = useApp();
+  const { me } = useSession();
   return <div className="header-actions only-mobile">
     {items.map(k => {
       if (k === "activity") return <ActivityBell key={k} />;
       if (k === "funds") return <button key={k} className="funds-pill" onClick={() => navigate("/funds")}><Plus size={16} strokeWidth={2.4} /> Add funds</button>;
-      if (k === "markets" && !marketsOn) return null;
-      const [label, to] = k === "jars" ? ["Jars", "/jars"] as const : k === "markets" ? ["Markets", "/markets"] as const : ["Settings", "/settings"] as const;
+      if (k === "markets" && !marketsOn || k === "rewards" && !me?.rewards) return null;
+      const [label, to] = k === "jars" ? ["Jars", "/jars"] as const : k === "markets" ? ["Markets", "/markets"] as const : k === "rewards" ? ["Rewards", "/rewards"] as const : ["Settings", "/settings"] as const;
       return <button key={k} className="icon-btn" aria-label={label} onClick={() => navigate(to)}><ColorIcon name={k} size={27} /></button>;
     })}
   </div>;

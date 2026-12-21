@@ -61,6 +61,23 @@ const NOTICE: Record<string, string> = {
   limit_warning: '80% of monthly limit used', limit_reached: 'Monthly limit reached', solana_recipient_changing: 'Your Solana withdraw address is changing',
 };
 
+const pts = (v: unknown) => `${Number(v ?? 0).toLocaleString('en-US')} points`;
+const REJECTED: Record<string, string> = { returned: 'Your points are back', sold_early: 'Sold before the time was up', not_reached: 'The minimum was not reached in 30 days' };
+/** copy-and-errors.md § Rewards. */
+function rewardText(kind: string, p: Record<string, unknown>): { title: string; body: string } {
+  const name = typeof p.title === 'string' ? p.title : 'Reward';
+  const usd = digits(p.usd6);
+  switch (kind) {
+    case 'reward_earned': return { title: `Earned ${pts(p.points)}`, body: name };
+    case 'reward_hold_low': return p.sold ? { title: `${name} is paused`, body: `You hold less than you bought. Buy it back within ${p.graceHours} hours to keep it.` }
+      : { title: `Top up to keep "${name}"`, body: `${digits(p.addUsd6) ? `Add ${formatUsd(digits(p.addUsd6)!)}` : 'Add funds'} within ${p.graceHours} hours. Your progress is paused, not lost.` };
+    case 'reward_hold_reset': return { title: `"${name}" starts over`, body: 'Your balance stayed under the minimum. It starts again when you top up.' };
+    case 'reward_ready': return { title: 'Your USDC is ready to claim', body: usd != null ? formatUsd(usd) : '' };
+    case 'reward_paid': return { title: 'Rewards claimed', body: 'USDC on Arc' };
+    default: return { title: `${name} wasn't approved`, body: REJECTED[String(p.reason)] ?? 'Open Rewards for details' };
+  }
+}
+
 /** One `events` row → a feed item. Pure. */
 export function eventItem(r: { id: string; kind: string; payload: Record<string, unknown> | null; link: string | null; created_at: Date }): FeedItem {
   const p = r.payload ?? {};
@@ -83,6 +100,10 @@ export function eventItem(r: { id: string; kind: string; payload: Record<string,
     const usd = digits(p.usd6) ?? 0n;
     return { ...base, category: 'loan', title: loanTitle(r.kind, usd, assetId ? assetDisplayName(assetId) : 'your stock'), body: assetId ? assetDisplayName(assetId) : '',
       ...(usd !== 0n ? { amountUsd6: String(usd) } : {}), ...(assetId ? { asset: feedAsset(assetId) } : {}), ...(typeof p.tx === 'string' ? { txUrl: EXPLORER.solTx(p.tx) } : {}) };
+  }
+  if (r.kind.startsWith('reward_')) {
+    const usd = r.kind === 'reward_paid' ? digits(p.usd6) : null;
+    return { ...base, category: 'reward', ...rewardText(r.kind, p), ...(usd != null ? { amountUsd6: String(usd) } : {}), ...(typeof p.tx === 'string' ? { txUrl: EXPLORER.arcTx(p.tx) } : {}) };
   }
   // `/purchases/:id` links were written by an old job; the screen is /add/:id.
   return { ...base, category: 'notice', title: NOTICE[r.kind] ?? 'Update', body: '', link: base.link.replace(/^\/purchases\//, '/add/') };

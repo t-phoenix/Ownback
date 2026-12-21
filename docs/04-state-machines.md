@@ -181,9 +181,16 @@ Move to Arc (D31, `chain = 'arc'`): **signing** (Solana burn built, relay-signed
 | signed_out | 401 | Sign in, then return |
 | empty | No data | One line + one button, for example "Your receipts show up here · Add a purchase" |
 
+## Rewards ([docs/20](20-rewards.md))
+
+- `reward_campaigns.status`: `draft`, `live`, `paused`, `ended` · `reward_claims.state`: `pending`, `review`, `approved`, `rejected`
+- `reward_holds.state`: `waiting`, `active`, `below`, `matured`, `failed` · `reward_redemptions.state`: `review`, `claimable`, `sending`, `claimed`, `rejected`
+- `reward_ledger.kind`: `earn`, `adjust`, `redeem`, `refund`
+- Event kinds: `reward_earned`, `reward_hold_low`, `reward_hold_reset`, `reward_ready`, `reward_paid`, `reward_rejected`
+
 ## Activity event kinds (`events.kind`)
 
-Activity categories (`ActivityCategory`): `receipt`, `buy`, `sell`, `funds`, `send`, `move`, `loan`, `rules`, `notice`. `rules_changed` stores `{ changes: { field, from, to }[] }`; `withdraw_sent` stores `{ chain, token, qty, amountUsd6?, assetId?, tx }`, never the recipient.
+Activity categories (`ActivityCategory`): `receipt`, `buy`, `sell`, `funds`, `send`, `move`, `loan`, `rules`, `reward`, `notice`. `rules_changed` stores `{ changes: { field, from, to }[] }`; `withdraw_sent` stores `{ chain, token, qty, amountUsd6?, assetId?, tx }`, never the recipient.
 
 `deposit_added`, `rules_changed` (A22), `fees_high`, `buy_reminder`, `approval_expired`, `solana_recipient_changing` (A6), `receipt_matched`, `needs_review`, `jar_ready`, `fallback_used`, `limit_warning` (80%), `limit_reached`, `buy_done`, `sell_done` (D31), `loan_opened`, `loan_borrowed`, `loan_repaid`, `loan_collateral_added`, `loan_collateral_withdrawn`, `loan_closed` (D49), `buy_partial`, `buy_returned`, `buy_paused`, `withdraw_sent`, `gmail_found`, `gmail_revoked`, `rest_ready` (Q7).
 

@@ -19,6 +19,8 @@ import { arcUsdcBalance, logEvent } from '../lib/buy-pipeline.js';
 import { solRpc, submitSigned, tokenBalanceRaw } from '../lib/jupiter-swap.js';
 import { arcReserveUsd6, arcSentUsd6, arcTransferCall, arcVaultFree, arcVaultWithdrawCall, buildSolSend, evmRecipient, rememberSend, solRecipient, solAmountProblem, takeSend, type ArcCall, type SolItem } from '../lib/wallet-send.js';
 
+import { rewardsEnabled } from '../lib/rewards/config.js';
+
 export const walletRoutes = new Hono();
 const SOL_USDC = USDC.solana.value;
 type User = Awaited<ReturnType<typeof requireUser>>;
@@ -227,6 +229,11 @@ walletRoutes.delete('/account', async (c) => {
     if ((await positionsOf(user)).length) throw new ApiError('VALIDATION', { reason: 'open_loans' });
     const sql = getSql();
     await sql.begin(async (tx) => {
+      if (rewardsEnabled()) {
+        // Money already on its way must land first; anything not claimed is given up with the points (docs/20).
+        if ((await tx`SELECT 1 FROM reward_redemptions WHERE user_id = ${user.id}::uuid AND state = 'sending'`).length) throw new ApiError('VALIDATION', { reason: 'busy' });
+        await tx`UPDATE reward_redemptions SET state = 'rejected', reason = 'account_deleted' WHERE user_id = ${user.id}::uuid AND state IN ('review', 'claimable')`;
+      }
       await tx`UPDATE users SET referred_by = NULL WHERE referred_by = ${user.id}::uuid`;
       await tx`DELETE FROM users WHERE id = ${user.id}::uuid`;
     });

@@ -77,6 +77,8 @@ authRoutes.post('/auth/privy', async (c) => {
         solAddress: z.string().min(32).optional(),
         email: z.string().email().optional(),
         client: z.literal('native').optional(),
+        // Invite code from /r/<code>. Only counts for a new account.
+        ref: z.string().regex(/^[A-Za-z0-9]{4,16}$/).optional().catch(undefined),
       })
       .parse(await c.req.json());
 
@@ -119,12 +121,12 @@ authRoutes.post('/auth/privy', async (c) => {
       await sql`
         INSERT INTO users (
           id, auth_kind, privy_did, circle_user_id, email, display_name,
-          evm_address, sol_address, sol_usdc_ata, referral_code, country, created_at
+          evm_address, sol_address, sol_usdc_ata, referral_code, referred_by, country, created_at
         ) VALUES (
           ${userId}::uuid, 'privy', ${identity.did}, ${identity.did},
           ${identity.email}, ${name},
           ${identity.evmAddress}, ${identity.solAddress}, ${ata},
-          ${referralCode(name)}, ${country ?? null}, now()
+          ${referralCode(name)}, (SELECT id FROM users WHERE referral_code = ${body.ref?.toUpperCase() ?? null}), ${country ?? null}, now()
         )
       `;
       await sql`INSERT INTO rules (user_id, updated_at) VALUES (${userId}::uuid, now())`;

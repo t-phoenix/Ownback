@@ -8,6 +8,8 @@ export type PrivyIdentity = {
   displayName: string;
   evmAddress: string | null;
   solAddress: string | null;
+  /** Linked X account (rewards, docs/20). `subject` is X's permanent user id; the username can change. */
+  x?: { subject: string; username: string } | null;
 };
 
 function mockIdentity(accessToken: string, extras?: {
@@ -29,6 +31,7 @@ function mockIdentity(accessToken: string, extras?: {
     displayName: extras?.email?.split('@')[0] || 'You',
     evmAddress: evm,
     solAddress: sol,
+    x: { subject: String(BigInt(`0x${dig.slice(0, 12)}`)), username: `mock_${dig.slice(0, 6)}` },
   };
 }
 
@@ -65,7 +68,7 @@ export async function resolvePrivyIdentity(
       id?: string;
       email?: { address?: string } | null;
       wallet?: { address?: string };
-      linked_accounts?: Array<{ type?: string; address?: string; chain_type?: string; email?: string }>;
+      linked_accounts?: Array<{ type?: string; address?: string; chain_type?: string; email?: string; subject?: string; username?: string | null }>;
     };
 
     const did = u.id || userId;
@@ -85,12 +88,14 @@ export async function resolvePrivyIdentity(
       if (!solAddress && !addr.startsWith('0x') && addr.length >= 32) solAddress = addr;
     }
 
+    const tw = u.linked_accounts?.find((a) => a.type === 'twitter_oauth' && a.subject);
     return {
       did,
       email,
       displayName: email?.split('@')[0] || 'You',
       evmAddress,
       solAddress,
+      x: tw ? { subject: tw.subject!, username: tw.username ?? '' } : null,
     };
   } catch (e) {
     console.error('privy verify failed', e);

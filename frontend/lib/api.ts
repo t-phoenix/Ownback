@@ -60,7 +60,7 @@ const send = <T,>(method: string, p: string, body?: unknown, idempotent = false)
 
 /* ───────── Types (subset of api-contract.md the UI reads) ───────── */
 
-export type Me = { id: string; authKind: "privy" | "seed"; email?: string; displayName: string; evmAddress?: string; solAddress?: string; referralCode: string; onboarded: boolean };
+export type Me = { id: string; authKind: "privy" | "seed"; email?: string; displayName: string; evmAddress?: string; solAddress?: string; referralCode: string; onboarded: boolean; rewards?: boolean };
 export type Balance = { totalUsd6: Usd6; byType: { stocksCommodities: Usd6; stablecoins: Usd6; crypto: Usd6 }; stale: boolean; pricesAt: string; usdc: { freeUsd6: Usd6; inJarsUsd6: Usd6; arrivingUsd6: Usd6 }; loansOwedUsd6?: Usd6 };
 export type ReceiptStatus = "bought" | "in_jar" | "needs_review" | "fallback";
 export type ReceiptRow = { id: string; shop: string; item: string; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6; icon?: string; category?: string };
@@ -148,7 +148,7 @@ export type JuryRow = { name: string; ticker?: string; role?: string; why: strin
 export type Analysis = { productType: "physical" | "digital" | "service" | "cpg" | null; category: string | null; parent: JuryRow | null; enablers: JuryRow[]; commodities: JuryRow[]; jurors: { model: string; persona: string; ok: boolean }[]; cached: boolean };
 export type Purchase = { id: string; status: PurchaseStatus; source: string; steps: ReadStep[]; receipt?: { shop: string; place?: string; date: string; items: string[]; local: { amount: string; currency: string }; fxRate: string; amountUsd6: Usd6 }; details?: Partial<PurchaseDetails> & { missing?: DetailField[] }; analysis?: Analysis; investUsd6?: Usd6; rateBps?: number; split?: { maker: number; behind: number; materials: number }; allocations: Allocation[]; ogRequestIds: string[]; readError?: ReadError; limit?: { usedUsd6: Usd6; capUsd6: Usd6; leftUsd6: Usd6 } };
 export type Receipts = { stats: { count: number; spentUsd6: Usd6; putToWorkUsd6: Usd6 }; groups: { month: string; rows: ReceiptRow[] }[]; nextCursor: string | null };
-export type ActivityCategory = "receipt" | "buy" | "sell" | "funds" | "send" | "move" | "loan" | "rules" | "notice";
+export type ActivityCategory = "receipt" | "buy" | "sell" | "funds" | "send" | "move" | "loan" | "reward" | "rules" | "notice";
 /** `amountUsd6` is signed for the wallet ("-" went out); on a receipt it is the purchase price. */
 export type ActivityItem = { id: string; kind: string; category?: ActivityCategory; title: string; body: string; link: string; at: string; amountUsd6?: string; asset?: { assetId: string; name: string; icon?: string; token?: string; qty?: string }; txUrl?: string };
 export type Activity = { groups: { label: "Today" | "Earlier"; items: ActivityItem[] }[] };
@@ -171,6 +171,47 @@ export type LoanOpKind = "open" | "borrow" | "repay" | "add" | "withdraw" | "clo
 export type LoanOpBody = { kind: LoanOpKind; venue?: LoanVenue; assetId?: string; loanId?: string; colQty?: string; usd6?: Usd6; all?: boolean; maxFeeUsd6?: Usd6 };
 export type LoanOpStart = { opId: string; status?: "done"; loanId?: string; step: number; steps: number; feeUsd6?: Usd6; action?: SolAction };
 export type LoanOpSubmit = { status: "done"; loanId: string; explorerUrl: string; usdcDeltaUsd6: string } | { status: "next"; step: number; steps: number; explorerUrl: string; action: SolAction };
+
+/* Rewards (docs/20-rewards.md): points as digit strings, 1,000 points = $1. */
+export type RewardKind = "x_connect" | "x_follow" | "x_engage" | "receipt_add" | "hold" | "buy_keep" | "referral" | "link_review";
+export type RewardClaimState = "pending" | "review" | "approved" | "rejected";
+export type RewardHold = { claimId: string; state: "waiting" | "active" | "below" | "matured" | "failed"; okSeconds: number; needSeconds: number; finishAt?: string; topUpBy?: string; checkedAt?: string; asset?: string; minUsd6?: Usd6; valueUsd6?: Usd6; addUsd6?: Usd6 };
+export type RewardStep = { action: "like" | "repost" | "reply"; points: string; state?: RewardClaimState };
+export type RewardCampaign = {
+  id: string; kind: RewardKind; title: string; body: string; points: string; status: "live" | "paused" | "ended" | "soon" | "full"; tierBonus: boolean; inviteOnly: boolean;
+  spots?: { max: number; left: number }; startsAt?: string; endsAt?: string; limit: { max: number; per: "once" | "day" | "week" | "month"; used: number };
+  handle?: string; postUrl?: string; minUsd6?: Usd6; days?: number; steps?: RewardStep[]; mine?: { state: RewardClaimState; reason?: string }; holds: RewardHold[]; doneCount: number;
+};
+export type RewardRedemption = { id: string; points: string; usd6: Usd6; state: "review" | "claimable" | "sending" | "claimed" | "rejected"; at: string; claimedAt?: string; txUrl?: string; reason?: string };
+export type RewardTier = { name: string; minUsd6: Usd6; days: number; multBps: number };
+export type RewardBoard = { total: number; rows: { rank: number; name: string; points: string; me?: true }[]; me?: { rank: number; points: string } };
+export type RewardTotals = { earnedPoints: string; balancePoints: string; redeemablePoints: string; pendingPoints: string; redeemedPoints: string; reviewUsd6: Usd6; toClaimUsd6: Usd6; claimedUsd6: Usd6 };
+export type Rewards = {
+  totals: RewardTotals; minRedeemPoints: string; pointsPerUsd: string; redeemOpen: boolean; blocked: boolean; tier: { name: string; multBps: number } | null; tiers: RewardTier[]; valueUsd6: Usd6 | null; readAt?: string;
+  x: { username: string } | null; inviteCode: string; friends: number; campaigns: RewardCampaign[]; redemptions: RewardRedemption[]; leaderboard: RewardBoard | null;
+};
+export type RewardEntry = { id: string; at: string; kind: "earn" | "adjust" | "redeem" | "refund" | "claimed"; points?: string; usd6?: Usd6; title?: string; note?: string; txUrl?: string };
+export type RewardHistory = { items: RewardEntry[]; nextCursor: string | null };
+
+export type AdminRewardSettings = { redeemOpen: boolean; minRedeemPoints: number; autoApproveUsd6: Usd6; userDailyUsd6: Usd6; totalDailyUsd6: Usd6; poolWarnUsd6: Usd6; minAccountAgeDays: number; checksPerDay: number; graceHours: number; leaderboardOn: boolean; tiers: RewardTier[] };
+export type AdminCampaignInput = { title: string; body: string; status: "draft" | "live" | "paused" | "ended"; hidden: boolean; points: number; maxUsers: number | null; maxPoints: number | null; perUser: number; per: "once" | "day" | "week" | "month"; inviteOnly: boolean; tierBonus: boolean; params: Record<string, unknown>; startsAt: string; endsAt: string | null; sort: number };
+export type AdminCampaign = AdminCampaignInput & { id: string; kind: RewardKind; users: number; done: number; pointsOut: string };
+export type AdminPool = { level: "off" | "unknown" | "ok" | "low" | "urgent" | "mismatch"; balanceUsd6?: Usd6; promisedUsd6: Usd6; freeUsd6?: string; daysLeft?: number | null; owedPointsUsd6: Usd6; address?: string; signerGasUsd6?: Usd6; signerOk?: boolean; paused?: boolean };
+export type AdminRewards = {
+  settings: AdminRewardSettings; pool: AdminPool; x: { configured: boolean; lastError: { at: string; message: string } | null }; alertsSet: boolean;
+  counts: { people: number; earned: string; balance: string; claimed: Usd6; claims: number; redemptions: number; holds: number; below: number; stuck: number };
+  campaigns: AdminCampaign[]; log: { action: string; target: string | null; at: string }[];
+};
+export type AdminReviewClaim = { id: string; userId: string; title: string; kind: RewardKind; action: string; points: string; reason: string | null; evidence: { url?: string; x?: string }; at: string; name: string; email: string | null; xUsername: string | null; postUrl: string | null; handle: string | null };
+export type AdminReviewMoney = { id: string; userId: string | null; points: string; usd6: Usd6; state: RewardRedemption["state"]; checks: { key: string; ok: boolean }[]; error: string | null; at: string; name: string | null; email: string | null; joinedAt: string | null; doneCount: number };
+export type AdminReview = { claims: AdminReviewClaim[]; redemptions: AdminReviewMoney[] };
+export type AdminPerson = { id: string; name: string; email: string | null; xUsername: string | null; blocked: boolean; blockedReason: string | null; valueUsd6: Usd6 | null; joinedAt: string; earnedPoints: string; balancePoints: string; toClaimUsd6: Usd6; claimedUsd6: Usd6 };
+export type AdminPersonDetail = {
+  who: { id: string; name: string; email: string | null; login: string | null; wallet: string | null; joinedAt: string; blocked: boolean; blockedReason: string | null; xUsername: string | null; valueUsd6: Usd6 | null; readAt: string | null; friends: number };
+  totals: RewardTotals; history: RewardHistory; invitedTo: string[];
+  claims: { id: string; title: string; action: string; state: RewardClaimState; points: string; reason: string | null; evidence: { url?: string }; at: string; holdState: string | null; okSeconds: string | null; needSeconds: string | null }[];
+  redemptions: (RewardRedemption & { checks: { key: string; ok: boolean }[]; error: string | null })[];
+};
 
 /* ───────── Endpoints ───────── */
 
@@ -199,7 +240,7 @@ export const api = {
   adminServices: (token: string, fresh = false) => apiJson<{ services: AdminCard[] }>(`/admin/services${fresh ? "?fresh=1" : ""}`, admin(token)),
   adminDetails: (token: string, id: string, fresh = false) => apiJson<AdminDetails>(`/admin/services/${encodeURIComponent(id)}/details${fresh ? "?fresh=1" : ""}`, admin(token)),
   adminDeploy: (token: string) => apiJson<{ ok: true }>("/admin/render/deploy", admin(token, { method: "POST" })),
-  authPrivy: (accessToken: string, client?: "native") => send<{ user: Me; sessionToken?: string }>("POST", "/auth/privy", { accessToken, client }),
+  authPrivy: (accessToken: string, client?: "native", ref?: string) => send<{ user: Me; sessionToken?: string }>("POST", "/auth/privy", { accessToken, client, ref }),
   logout: () => send<void>("POST", "/auth/logout", {}),
   me: () => get<Me>("/me"),
   home: () => get<Home>("/home"),
@@ -274,5 +315,20 @@ export const api = {
   loanMarkets: (assetId: string) => get<LoanMarkets>(`/loans/markets?assetId=${encodeURIComponent(assetId)}`),
   loan: (loanId: string) => get<LoanDetail>(`/loans/${encodeURIComponent(loanId)}`),
   loanOp: (b: LoanOpBody) => send<LoanOpStart>("POST", "/loans/ops", b, true),
+  rewards: () => get<Rewards>("/rewards"),
+  rewardsRefresh: () => send<{ changed: boolean }>("POST", "/rewards/refresh", {}),
+  rewardsHistory: (cursor?: string) => get<RewardHistory>(`/rewards/history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+  rewardsBoard: () => get<RewardBoard>("/rewards/leaderboard"),
+  rewardsLinkX: (accessToken: string) => send<{ username: string }>("POST", "/rewards/x/link", { accessToken }),
+  rewardsClaim: (id: string, b: { action?: string; url?: string } = {}) => send<{ state: RewardClaimState }>("POST", `/rewards/campaigns/${id}/claim`, b),
+  /** `key` stays the same when the same request is sent again, so a lost answer can't redeem twice. */
+  rewardsRedeem: (points: number, accessToken: string, key: string) => apiJson<RewardRedemption>("/rewards/redeem", { method: "POST", body: JSON.stringify({ points, accessToken }), headers: { "Idempotency-Key": key } }),
+  rewardsCollect: (id: string, accessToken: string) => send<RewardRedemption>("POST", `/rewards/redemptions/${id}/claim`, { accessToken }),
+  adminRewards: (token: string) => apiJson<AdminRewards>("/admin/rewards", admin(token)),
+  adminRewardsReview: (token: string) => apiJson<AdminReview>("/admin/rewards/review", admin(token)),
+  adminRewardsPeople: (token: string, q: string) => apiJson<{ people: AdminPerson[] }>(`/admin/rewards/people?q=${encodeURIComponent(q)}`, admin(token)),
+  adminRewardsPerson: (token: string, id: string, cursor?: string) => apiJson<AdminPersonDetail>(`/admin/rewards/people/${id}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, admin(token)),
+  /** Every admin change: settings, campaigns, claims, redemptions, people, run, reconcile. */
+  adminRewardsSend: <T = { ok: true }>(token: string, method: "POST" | "PUT", path: string, body: unknown = {}) => apiJson<T>(`/admin/rewards/${path}`, admin(token, { method, body: JSON.stringify(body) })),
   loanOpSubmit: (opId: string, signedTx: string) => send<LoanOpSubmit>("POST", `/loans/ops/${opId}/submit`, { signedTx }),
 };

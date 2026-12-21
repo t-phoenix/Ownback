@@ -234,6 +234,26 @@ Each item has a category with its own icon and colour: receipt (amber), buy (gre
 | move | "Moved USDC to Arc" | "Solana → Arc" |
 | rules | "Rules changed" | "Purchase rate 5% → 7%" |
 
+## Rewards (docs/20)
+
+Points are always "points" or "pts". 1,000 points = $1.
+
+| Code or reason | Copy |
+|---|---|
+| `X_NOT_LINKED` | "Connect your X account first." |
+| `X_ALREADY_USED` | "That X account is already used by another Ownback account." |
+| `POINTS_TOO_LOW` | "You don't have enough points for that." |
+| `REWARD_UNAVAILABLE` paused / ended / not_started | "This one is paused. Try again later." / "This one has ended." / "This one hasn't started yet." |
+| `REWARD_UNAVAILABLE` full / limit / budget | "All spots are taken." / "You've done this as often as it counts for now." / "All the points for this one are given out." |
+| `REWARD_UNAVAILABLE` blocked / invite_only / duplicate | "Rewards are paused on your account. Email contact@ownback.tech and we'll look." / "This one is by invitation." / "Someone already sent that link." |
+| `REDEEM_CLOSED` off / pool_low | "Redeeming opens soon. Your points are safe." / "The rewards pool is being topped up. Your points are safe, try again later." |
+| `REDEEM_CLOSED` daily_limit / account_new / wallet | "That's over today's limit. Try a smaller amount or come back tomorrow." / "New accounts wait a few days before the first redemption." / "Your wallet doesn't match your sign-in. Sign out, sign in and try again." |
+| Hold, one low reading | "You're {add} under the minimum. We look again within 30 minutes, then the clock pauses." · Top up |
+| Hold, below | "Add {add} by {time} to keep your progress." · Top up |
+| Hold, waiting | "Add {add} and the clock starts." · Top up |
+
+The rest of the reasons are in `rewardReason` in [lib/copy.ts](lib/copy.ts).
+
 ## Activity titles (`events.kind`)
 
 | Kind | Title · body |
@@ -244,6 +264,12 @@ Each item has a category with its own icon and colour: receipt (amber), buy (gre
 | loan_collateral_added | "Added {asset} to your loan" · explorer link |
 | loan_collateral_withdrawn | "Took {asset} back from your loan" · explorer link |
 | loan_closed | "Loan closed" · explorer link |
+| reward_earned | "Earned {points} points" · task or reason |
+| reward_hold_low | "Top up to keep your reward" · amount and hours left |
+| reward_hold_reset | "Reward started over" |
+| reward_ready | "Your USDC is ready to claim" · {amount} |
+| reward_paid | "Rewards claimed" · explorer link |
+| reward_rejected | "Reward not approved" |
 | buy_done | "Buy done" · "{asset1} at {price1}, {asset2}, {asset3} · {total} · fees {fee}" |
 | receipt_matched | "Receipt matched" · "{shop} {item} → {invest} across {n}" |
 | needs_review | "Needs your review" · "{shop} receipt · {n} brands we're not sure about" |

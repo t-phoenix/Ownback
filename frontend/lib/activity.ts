@@ -2,7 +2,7 @@
 import type { ActivityCategory, ActivityItem } from "./api";
 
 export const ACTIVITY_LABEL: Record<ActivityCategory, string> = {
-  receipt: "Receipts", buy: "Buys", sell: "Sells", funds: "Funds added", send: "Sent", move: "Moves", loan: "Loans", rules: "Rules", notice: "Reminders",
+  receipt: "Receipts", buy: "Buys", sell: "Sells", funds: "Funds added", send: "Sent", move: "Moves", loan: "Loans", reward: "Rewards", rules: "Rules", notice: "Reminders",
 };
 const ORDER = Object.keys(ACTIVITY_LABEL) as ActivityCategory[];
 

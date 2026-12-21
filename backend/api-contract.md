@@ -348,6 +348,7 @@ Sells (D31, extended): `GET /api/sells/review` also takes `usd6=` (sized from wh
 | POST | `/api/jobs/prices/refresh` | cron or on demand | Price cache |
 | POST | `/api/jobs/rest-pending` | cron, 1st of month | Q7 notifications |
 | POST | `/api/jobs/arkiv/refresh` | weekly | Extend Arkiv entities with < 30 days left (A17) |
+| POST | `/api/jobs/rewards/run` | cron | Reward checks and unfinished payouts (docs/20); the server also runs them itself |
 | POST | `/api/jobs/relay/watch` | every 1 min | Alert on stuck/suspicious relay outflows (A3) |
 | POST | `/api/jobs/registry/scrape-xstocks` | cron | See asset catalog above |
 | GET | `/api/status` | public | Service check before sign-in (docs/14 § Service check): `{ ok, checkedAt, services: [{ id, name, tier: 'required'\|'partial', ok, affects? }] }`. `ok` = every `required` service is up. No balances or hosts. Cached 20 s |
@@ -362,6 +363,36 @@ Auth: header `x-privy-token: <Privy access token>`; the server verifies it with 
 | GET | `/api/admin/services/:id/details` | Charts and tables for one service, loaded when its page opens: `{ metrics: [{ label, value }], charts: [{ title, unit, kind: 'bar'\|'line', points: [{ t, v }] }], tables: [{ title, columns, rows: (string \| { text, url })[][], note? }], access? }`. Ids with a page: `render`, `neon`, `privy` (users), `gas` (sponsored transactions). Others return empty lists. Cached 60 s |
 | POST | `/api/admin/render/deploy` | Calls `RENDER_DEPLOY_HOOK` → `{ ok }` |
 
+
+### Rewards ([docs/20](../docs/20-rewards.md))
+
+Off (`404 FEATURE_OFF`) unless `REWARDS_ENABLED=1`; `GET /me` carries `rewards: true` when on. `accessToken` = a fresh Privy token for the same user.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/rewards` | Totals, tier, X link, campaigns with my progress and spots left, open redemptions, leaderboard top 5 and my rank |
+| POST | `/api/rewards/refresh` | Takes a balance reading (at most hourly) and books new receipts and buys → `{ changed }` |
+| GET | `/api/rewards/history?cursor=` | Every point earned, redeemed, returned and claimed, newest first, 30 a page |
+| GET | `/api/rewards/leaderboard` | Top 100, names masked |
+| POST | `/api/rewards/x/link` | `{ accessToken }` → `{ username }`. Reads the X account from Privy |
+| POST | `/api/rewards/campaigns/:id/claim` | `{ action?, url? }` → `{ state }`. Starts a hold, files an X claim, or sends a link to review |
+| POST | `/api/rewards/redeem` | `Idempotency-Key`. `{ points, accessToken }` → redemption |
+| POST | `/api/rewards/redemptions/:id/claim` | `{ accessToken }` → redemption (`sending` or `claimed`) |
+
+Admin (same auth as the desk; every write is logged in `reward_admin_log`):
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/admin/rewards` | Settings, pool, totals, warnings, campaigns with counts, review counts |
+| PUT | `/api/admin/rewards/settings` | Any subset of the settings |
+| POST / PUT | `/api/admin/rewards/campaigns[/:id]` | Create / edit (status, hidden, points, limits, everything) |
+| GET | `/api/admin/rewards/review` | Claims and redemptions waiting for a person |
+| POST | `/api/admin/rewards/claims/:id` | `{ approve, reason? }` |
+| POST | `/api/admin/rewards/redemptions/:id` | `{ approve, reason? }` |
+| GET | `/api/admin/rewards/people?q=` · `/people/:id` | List with totals · one person's identities, holds, claims, full history |
+| POST | `/api/admin/rewards/people/:id` | `{ blocked?, adjustPoints?, note?, inviteTo? }` |
+| POST | `/api/admin/rewards/run` | Run the checks now |
+| POST | `/api/admin/rewards/reconcile` | Book pool payments our database doesn't know |
 
 ## Errors
 
@@ -399,6 +430,11 @@ Auth: header `x-privy-token: <Privy access token>`; the server verifies it with 
 | `KEEPER_DISABLED` | 503 | yes | Kill switch on |
 | `GMAIL_DISABLED` / `GMAIL_REVOKED` | 503 / 409 | no | |
 | `FEATURE_OFF` | 404 | no | |
+| `REWARD_UNAVAILABLE` | 409 | no | Rewards: this can't be claimed now. `details.reason`: `paused`, `ended`, `not_started`, `full`, `limit`, `budget`, `blocked`, `invite_only`, `duplicate` |
+| `X_NOT_LINKED` | 409 | no | Rewards: connect X first |
+| `X_ALREADY_USED` | 409 | no | Rewards: that X account already earned for another Ownback account |
+| `POINTS_TOO_LOW` | 409 | no | Rewards: under the minimum or more than the balance. `details: { balance, min }` |
+| `REDEEM_CLOSED` | 503 | yes | Rewards: redeeming is off, over today's limit, or the pool can't cover it. `details.reason`: `off`, `pool_low`, `daily_limit`, `account_new`, `wallet`; when an admin opens redeeming: `no_pool`, `paused`, `mismatch`. Points stay |
 | `UPSTREAM` | 502 | yes | Privy, 0G, Jupiter, Arkiv, Iris/CCTP or RPC failed |
 | `INTERNAL` | 500 | yes | |
 

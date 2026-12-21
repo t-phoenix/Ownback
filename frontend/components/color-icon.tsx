@@ -2,10 +2,10 @@
 
 import type { CSSProperties } from "react";
 import {
-  ArrowLeftRight, BatteryCharging, BedDouble, Bell, Book, BookOpen, Car, Camera, ChartCandlestick, CircleDollarSign, Clapperboard, Cloud, Code, Coffee, Coins, Cpu, Download, Dumbbell,
-  FileText, Footprints, Fuel, Gamepad2, Gem, Glasses, HandCoins, Headphones, Home, Laptop, Landmark, LifeBuoy, LogOut, Package, Palette, PawPrint, Percent, PiggyBank, Pill, Plane, Plus,
+  ArrowLeftRight, AtSign, BatteryCharging, BedDouble, Bell, Book, BookOpen, Car, Camera, ChartCandlestick, CircleDollarSign, Clapperboard, Cloud, Code, Coffee, Coins, Cpu, Download, Dumbbell,
+  FileText, Footprints, Fuel, Gamepad2, Gem, Gift, Glasses, HandCoins, Headphones, Home, Hourglass, Laptop, Landmark, LifeBuoy, Link2, LogOut, Package, Palette, PawPrint, Percent, PiggyBank, Pill, Plane, Plus,
   QrCode, ReceiptText, Send, Settings, ShieldAlert, ShieldCheck, Shirt, ShoppingBag, ShoppingBasket, ShoppingCart, SlidersHorizontal, Smartphone, Sofa, Sparkles, Tablet, ToyBrick,
-  Trash2, Tv, UserRound, UtensilsCrossed, Vibrate, WalletCards, Watch, type LucideIcon,
+  Trash2, Tv, UserPlus, UserRound, UtensilsCrossed, Vibrate, WalletCards, Watch, type LucideIcon,
 } from "lucide-react";
 import type { ActivityCategory } from "../lib/api";
 import { productKind, type ProductKind } from "../lib/product-kind";
@@ -20,13 +20,14 @@ const ICONS = {
   home: [Home, "green"], holdings: [WalletCards, "blue"], add: [Plus, "green"], receipts: [ReceiptText, "amber"], jars: [PiggyBank, "pink"],
   markets: [ChartCandlestick, "violet"], settings: [Settings, "slate"], activity: [Bell, "red"],
   funds: [Plus, "teal"], send: [Send, "violet"], receive: [QrCode, "teal"], bridge: [ArrowLeftRight, "sky"], buy: [ShoppingCart, "green"], sell: [CircleDollarSign, "blue"], borrow: [HandCoins, "pink"],
+  rewards: [Gift, "orange"], x: [AtSign, "slate"], keep: [Hourglass, "teal"], invite: [UserPlus, "sky"], link: [Link2, "violet"],
   rate: [Percent, "green"], fees: [Coins, "orange"], fallback: [LifeBuoy, "sky"], theme: [Palette, "violet"], vibrate: [Vibrate, "pink"], wallet: [WalletCards, "blue"], profile: [UserRound, "green"],
   how: [BookOpen, "teal"], risks: [ShieldAlert, "orange"], privacy: [ShieldCheck, "green"], terms: [FileText, "slate"], download: [Download, "sky"], trash: [Trash2, "red"], signout: [LogOut, "slate"], rules: [SlidersHorizontal, "slate"],
 } as const satisfies Record<string, readonly [LucideIcon, Hue]>;
 export type IconName = keyof typeof ICONS;
 
 const ACTIVITY: Record<ActivityCategory, readonly [LucideIcon, Hue]> = {
-  receipt: ICONS.receipts, buy: ICONS.buy, sell: ICONS.sell, funds: ICONS.funds, send: ICONS.send, move: ICONS.bridge, loan: [Landmark, "pink"], rules: ICONS.rules, notice: [Bell, "orange"],
+  receipt: ICONS.receipts, buy: ICONS.buy, sell: ICONS.sell, funds: ICONS.funds, send: ICONS.send, move: ICONS.bridge, loan: [Landmark, "pink"], reward: ICONS.rewards, rules: ICONS.rules, notice: [Bell, "orange"],
 };
 
 const PRODUCT: Record<ProductKind, readonly [LucideIcon, Hue]> = {

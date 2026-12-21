@@ -136,6 +136,7 @@ export function Settings() {
             <Row title="Wallets and sign-in" value={me?.evmAddress ? `${me.evmAddress.slice(0, 6)}…${me.evmAddress.slice(-4)}` : undefined} icon="wallet" />
             <Row title="Add funds" icon="funds" onClick={() => navigate("/funds")} />
             <Row title="Send" icon="send" onClick={() => navigate("/send")} />
+            {me?.rewards && <Row title="Rewards" icon="rewards" onClick={() => navigate("/rewards")} />}
             <Row title="Download my data" icon="download" onClick={download} />
             <Row title="Delete wallet" icon="trash" danger onClick={() => navigate("/wallet/delete")} />
           </div>

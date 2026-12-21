@@ -2,7 +2,7 @@
  * Wireframe demo numbers (docs/03). Used only by /shots for presentable screenshots.
  * shortcut: fixture-only, replace with live seed when demo user has real data
  */
-import type { Activity,
+import type { AdminCampaign, AdminRewards, RewardCampaign, RewardHistory, Rewards, Activity,
   SellSize,
   Balance, Loan, LoanDetail, LoanMarkets, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailState, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
 } from "./api";
@@ -33,7 +33,7 @@ export const me: Me = {
   evmAddress: "0xAbHi0000000000000000000000000000000Own1",
   solAddress: "AbhiSo1111111111111111111111111111111",
   referralCode: "ABHI",
-  onboarded: true,
+  onboarded: true, rewards: true,
 };
 
 export const home: Home = {
@@ -197,7 +197,7 @@ export const rules: Rules = {
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {
@@ -220,6 +220,41 @@ export const activity: Activity = { groups: [{ label: "Earlier", items: [
   { id: "ac-loan", kind: "loan_opened", category: "loan", title: "Borrowed $20.00 against NVIDIA", body: "NVIDIA", link: "/holdings", at: hoursAgo(53), amountUsd6: "20000000", asset: { assetId: "co:nvidia", name: "NVIDIA", token: "NVDAx" } },
   { id: "ac-rem", kind: "buy_reminder", category: "notice", title: "Jars are waiting for your OK", body: "", link: "/jars", at: hoursAgo(900) },
 ] }] };
+
+/* ───── Rewards (docs/20). Example numbers only. ───── */
+const DAY_S = 86_400;
+const limit = (max = 1, per: "once" | "day" | "week" | "month" = "once", used = 0) => ({ max, per, used });
+const task = (id: string, kind: RewardCampaign["kind"], title: string, body: string, points: string, o: Partial<RewardCampaign> = {}): RewardCampaign => ({ id, kind, title, body, points, status: "live", tierBonus: false, inviteOnly: false, limit: limit(), holds: [], doneCount: 0, ...o });
+export const rewards: Rewards = {
+  totals: { earnedPoints: "3450", balancePoints: "2450", redeemablePoints: "2450", pendingPoints: "350", redeemedPoints: "1000", reviewUsd6: "0", toClaimUsd6: "1000000", claimedUsd6: "0" },
+  minRedeemPoints: "1000", pointsPerUsd: "1000", redeemOpen: true, blocked: false, tier: { name: "Silver", multBps: 11_000 }, valueUsd6: "8250000", readAt: hoursAgo(1),
+  tiers: [{ name: "Silver", minUsd6: "50000000", days: 30, multBps: 11_000 }, { name: "Gold", minUsd6: "250000000", days: 30, multBps: 12_500 }],
+  x: { username: "abhi_example" }, inviteCode: "ABHI2X7KQP", friends: 2,
+  campaigns: [
+    task("hold", "hold", "Keep $10 for 14 days", "", "500", { minUsd6: "10000000", days: 14, holds: [{ claimId: "h1", state: "below", okSeconds: 5.5 * DAY_S, needSeconds: 14 * DAY_S, minUsd6: "10000000", valueUsd6: "8250000", addUsd6: "1750000", topUpBy: hoursAgo(-40), checkedAt: hoursAgo(1) }] }),
+    task("keep", "buy_keep", "Buy and keep for 7 days", "", "300", { minUsd6: "5000000", days: 7, limit: limit(3, "month", 1), holds: [{ claimId: "h2", state: "active", okSeconds: 3 * DAY_S, needSeconds: 7 * DAY_S, asset: "NVDAx", finishAt: hoursAgo(-96), checkedAt: hoursAgo(3) }] }),
+    task("post", "x_engage", "Our Diwali post", "Like, repost or comment. Each one counts.", "60", { spots: { max: 500, left: 143 }, postUrl: "https://x.com/ownbacktech", endsAt: hoursAgo(-120), steps: [{ action: "like", points: "10", state: "approved" }, { action: "repost", points: "20", state: "pending" }, { action: "reply", points: "30" }] }),
+    task("follow", "x_follow", "Follow @ownbacktech", "See new brands and campaigns first.", "150", { handle: "ownbacktech", mine: { state: "review", reason: "x_not_found" }, limit: limit(1, "once", 1) }),
+    task("rec", "receipt_add", "Add a receipt", "From a photo or a screenshot.", "20", { limit: limit(5, "week", 2), tierBonus: true, doneCount: 2 }),
+    task("inv", "referral", "Invite a friend", "You earn once they add a receipt and keep $10 for 14 days.", "2000", { limit: limit(10, "month"), minUsd6: "10000000", days: 14 }),
+    task("reel", "link_review", "Make a reel", "Post it, then send us the link.", "5000", { inviteOnly: true, spots: { max: 20, left: 6 } }),
+    task("old", "x_engage", "Launch post", "", "60", { status: "paused", steps: [{ action: "like", points: "10" }] }),
+    task("x", "x_connect", "Connect your X account", "", "100", { mine: { state: "approved" }, limit: limit(1, "once", 1), doneCount: 1 }),
+  ],
+  redemptions: [{ id: "r1", points: "1000", usd6: "1000000", state: "claimable", at: hoursAgo(20) }],
+  leaderboard: { total: 212, rows: [["A••••", "48200"], ["R••••", "31950"], ["S••••", "20400"], ["M••••", "18150"], ["K••••", "9800"]].map(([name, points], i) => ({ rank: i + 1, name: name!, points: points! })), me: { rank: 37, points: "3450" } },
+};
+export const rewardHistory: RewardHistory = { nextCursor: null, items: [
+  { id: "1", at: hoursAgo(20), kind: "redeem", points: "-1000", usd6: "1000000" }, { id: "2", at: hoursAgo(30), kind: "earn", points: "2000", title: "Invite a friend" },
+  { id: "3", at: hoursAgo(50), kind: "adjust", points: "50", note: "Thanks for the bug report" }, { id: "4", at: hoursAgo(80), kind: "earn", points: "100", title: "Connect your X account" },
+] };
+const desk = (c: RewardCampaign, users: number, done: number, pointsOut: string): AdminCampaign => ({ id: c.id, kind: c.kind, title: c.title, body: c.body, status: c.status === "paused" ? "paused" : "live", hidden: false, points: Number(c.points), maxUsers: c.spots?.max ?? null, maxPoints: null, perUser: c.limit.max, per: c.limit.per, inviteOnly: c.inviteOnly, tierBonus: c.tierBonus, params: c.steps ? { postUrl: c.postUrl, actions: Object.fromEntries(c.steps.map(s => [s.action, Number(s.points)])) } : { minUsd6: c.minUsd6, days: c.days }, startsAt: hoursAgo(300), endsAt: c.endsAt ?? null, sort: 10, users, done, pointsOut });
+export const adminRewards: AdminRewards = {
+  settings: { redeemOpen: true, minRedeemPoints: 1000, autoApproveUsd6: "0", userDailyUsd6: "25000000", totalDailyUsd6: "100000000", poolWarnUsd6: "20000000", minAccountAgeDays: 3, checksPerDay: 3, graceHours: 48, leaderboardOn: true, tiers: rewards.tiers },
+  pool: { level: "low", balanceUsd6: "31500000", promisedUsd6: "14000000", freeUsd6: "17500000", daysLeft: 6, owedPointsUsd6: "88400000", address: "0x0000000000000000000000000000000000000000", signerGasUsd6: "1200000", signerOk: true, paused: false },
+  x: { configured: false, lastError: null }, alertsSet: false, counts: { people: 212, earned: "412300", balance: "88400", claimed: "310000000", claims: 1, redemptions: 1, holds: 41, below: 3, stuck: 0 },
+  campaigns: rewards.campaigns.map((c, i) => desk(c, c.spots ? c.spots.max - c.spots.left : 12 * i, 14 * i, String(800 * i))), log: [{ action: "campaign_updated", target: "old", at: hoursAgo(5) }],
+};
 
 /* ───── Markets (docs/12-markets.md). Example prices only; never shown as live quotes. ───── */
 const logo = (t: string) => `https://xstocks-metadata.backed.fi/logos/tokens/${t}.png`;

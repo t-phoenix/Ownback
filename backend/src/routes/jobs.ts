@@ -4,6 +4,8 @@ import { ApiError } from '../shared/errors.js';
 import { envFlag, requireCron } from '../lib/env.js';
 import { jsonError } from '../lib/http.js';
 import { newId } from '../lib/ids.js';
+import { rewardsEnabled } from '../lib/rewards/config.js';
+import { runRewards } from '../lib/rewards/worker.js';
 import { autoAddEvmEnabled, getKeeperAccount, keeperEnabled, relaySolAddress } from '../lib/keeper.js';
 
 export const jobRoutes = new Hono();
@@ -148,6 +150,18 @@ jobRoutes.post('/jobs/relay/watch', async (c) => {
   try {
     cronAuth(c);
     return c.json({ ok: true, alerts: 0 });
+  } catch (e) {
+    return jsonError(c, e);
+  }
+});
+
+/** docs/20: the server runs these itself; this lets an outside timer do it when the host can't. */
+jobRoutes.post('/jobs/rewards/run', async (c) => {
+  try {
+    cronAuth(c);
+    if (!rewardsEnabled()) return c.json({ ok: true, skipped: 'REWARDS_OFF' });
+    const next = await runRewards();
+    return c.json({ ok: true, ...(next ? { next: next.toISOString() } : { skipped: 'busy' }) });
   } catch (e) {
     return jsonError(c, e);
   }

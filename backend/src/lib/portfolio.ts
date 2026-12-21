@@ -75,14 +75,17 @@ export function portfolio(user: User, opts: { fresh?: boolean } = {}): Promise<P
 
 async function readPortfolio(user: User) {
   const live = !mockChain() && !!user.solAddress;
-  const [balances, arc, loans, solLamports] = await Promise.all([
+  const [balances, arc, loans, solRead] = await Promise.all([
     live ? solBalances(user.solAddress!).catch(() => null) : bookBalances(user.id),
     freeByChain(user as Parameters<typeof freeByChain>[0]),
     positionsOf(user).catch(() => null),
     // D50: SOL the buyer holds to pay gas themselves (Holdings → Crypto).
-    live ? solRpc().getBalance(new PublicKey(user.solAddress!)).then(BigInt).catch(() => 0n) : Promise.resolve(0n),
+    live ? solRpc().getBalance(new PublicKey(user.solAddress!)).then(BigInt).catch(() => null) : Promise.resolve(0n),
   ]);
+  const solLamports = solRead ?? 0n;
   const stale = balances === null || loans === null;
+  // Rewards need to tell "empty" from "couldn't read" (docs/20): true only when every balance came from the chain.
+  const complete = !stale && solRead !== null && (mockChain() || !user.evmAddress || arc.live);
   const bal = balances ?? new Map<string, bigint>();
   const locked = lockedByAsset(loans ?? []);
   const owns = listBuyableAssets().flatMap((a) => {
@@ -111,5 +114,5 @@ async function readPortfolio(user: User) {
   const solUsdc = live ? bal.get(USDC.solana.value) ?? 0n : 0n;
   const owned = held.reduce((s, h) => s + h.valueUsd6, 0n);
   const owedUsd6 = (loans ?? []).reduce((t, l) => t + l.debtUsd6, 0n);
-  return { sol, held, owned, arcUsdc: arc.total, solUsdc, dollars: arc.total + solUsdc, arriving: arc.arriving, byChain: arc.byChain, stale, loans: loans ?? [], owedUsd6 };
+  return { sol, held, owned, arcUsdc: arc.total, solUsdc, dollars: arc.total + solUsdc, arriving: arc.arriving, byChain: arc.byChain, stale, complete, loans: loans ?? [], owedUsd6 };
 }

@@ -4,6 +4,7 @@ import { ApiError, type ErrorCode } from '../shared/errors.js';
 import { SESSION_MAX_MS, SESSION_SLIDE_MS } from '../shared/timing.js';
 import { getSql } from '../db/client.js';
 import { sessionId } from './ids.js';
+import { rewardsEnabled } from './rewards/config.js';
 
 export type AuthedUser = {
   id: string;
@@ -190,6 +191,7 @@ export function mePayload(u: AuthedUser, onboarded: boolean) {
     ...(u.solAddress ? { solAddress: u.solAddress } : {}),
     referralCode: u.referralCode,
     onboarded,
+    ...(rewardsEnabled() ? { rewards: true } : {}),
   };
 }
 

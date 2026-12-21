@@ -15,9 +15,9 @@ statusRoutes.get('/status', async (c) => {
 
 /**
  * Admin auth from a Privy access token, not a DB session, so the desk works while the DB is down.
- * Non-admins get NOT_FOUND so the desk's existence isn't revealed.
+ * Returns the admin's Privy id (for the rewards log). Non-admins get NOT_FOUND so the desk's existence isn't revealed.
  */
-export async function requireAdmin(c: Context): Promise<void> {
+export async function requireAdmin(c: Context): Promise<string> {
   const allow = (process.env.ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   const token = c.req.header('x-privy-token');
   if (!allow.length || !token) throw new ApiError('NOT_FOUND');
@@ -28,6 +28,7 @@ export async function requireAdmin(c: Context): Promise<void> {
     throw new ApiError('NOT_FOUND');
   }
   if (!allow.includes(id.did.toLowerCase()) && !(id.email && allow.includes(id.email.toLowerCase()))) throw new ApiError('NOT_FOUND');
+  return id.did;
 }
 
 statusRoutes.get('/admin/services', async (c) => {

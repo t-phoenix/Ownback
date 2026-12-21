@@ -20,8 +20,9 @@ export function shareId(): string {
   return randomBytes(16).toString('base64url');
 }
 
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Four letters of the name plus six random ones: the column is UNIQUE, and two digits ran out after 100 people with the same start. */
 export function referralCode(displayName: string): string {
   const base = displayName.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() || 'USER';
-  const n = randomBytes(2).readUInt16BE(0) % 100;
-  return `${base}${n.toString().padStart(2, '0')}`;
+  return base + Array.from(randomBytes(6), (b) => CODE_CHARS[b % 32]).join('');
 }

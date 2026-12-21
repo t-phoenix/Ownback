@@ -11,6 +11,8 @@
     "check": "npm run typecheck && npm test",
     "smoke:workflow": "tsx --env-file=.env scripts/workflow-harness.ts",
     "db:migrate": "tsx --env-file=.env ../scripts/apply-migrations.mjs",
+    "db:backup": "tsx --env-file=.env scripts/backup.ts save",
+    "db:restore": "tsx --env-file=.env scripts/backup.ts restore",
     "db:seed-analyses": "tsx --env-file=.env scripts/seed-product-analyses.ts",
     "jury:live": "tsx --env-file=.env scripts/jury-live.ts",
     "registry:icons": "tsx scripts/registry-icons.ts",
@@ -34,6 +36,8 @@
     "zod": "^3.24.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@types/node": "^22.15.3",
     "typescript": "^5.8.3",
     "vitest": "^3.1.2"

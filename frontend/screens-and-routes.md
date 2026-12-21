@@ -89,6 +89,14 @@ Phone tab bar (D34): **Home `/` · Holdings `/holdings` · + Add `/add` · Recei
 | Wallets and sign-in | `/settings/wallet` | `GET /api/wallet` | Add funds → `/funds`; Withdraw → `/settings/wallet/withdraw`; Copy addresses; Open in a Solana wallet; seed users see only "Reveal seed phrase" (PIN) under sign-in; backup sign-in "Coming soon" | — |
 | Withdraw | `/settings/wallet/withdraw` | `POST /api/withdraw`, poll `GET /api/withdraw/:id` | 25% / 50% / All; chain chips; "Withdraw $35.40" → sign → "Sent $35.40 to your wallet on Base" → `/settings/wallet` | approve → sending → sent; failed |
 
+## H · Rewards (docs/20, shown when `me.rewards`)
+
+| Board | Route | Data | Links | States |
+|---|---|---|---|---|
+| Rewards | `/rewards` | `GET /api/rewards`, `POST /api/rewards/refresh` on open, `GET /api/rewards/history`, `GET /api/rewards/leaderboard` | Sidebar, gift icon on phone Home, Settings. Redeem sheet, Claim, Connect X, post steps, invite link, leaderboard sheet (100) | Skeleton; error with Try again; paused, full, ended, soon; hold below, waiting, checking again; blocked; redeeming closed |
+| Invite link | `/r/CODE` | none | Remembers the code on this device, then Home or Sign in | |
+| Admin · Rewards | `/admin/rewards`, `/campaigns`, `/review`, `/people`, `/settings` | `/api/admin/rewards*` | Pool and warnings, reconcile, campaign form with pause and hide, approvals, one person's full history | Not found for everyone else |
+
 ## Static pages (linked from Sign in and Settings)
 
 `/terms`, `/risks` (token issuers, no advice, not for US persons), and `/how-it-works`. These need copy, not design, so use plain text pages.

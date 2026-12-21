@@ -33,5 +33,5 @@ export const site = {
 export const routeTitles: Record<string, string> = {
   "/": "Home", "/signin": "Sign in", "/holdings": "Holdings", "/receipts": "Receipts", "/settings": "Settings",
   "/add": "Add a purchase", "/add/type": "Type a purchase", "/add/reading": "Reading your receipt", "/add/error": "Couldn't read",
-  "/jars": "Your jars", "/buy/review": "Review and buy", "/funds": "Add funds", "/activity": "Activity", "/onboarding/rules": "Set your rules",
+  "/jars": "Your jars", "/buy/review": "Review and buy", "/funds": "Add funds", "/activity": "Activity", "/rewards": "Rewards", "/onboarding/rules": "Set your rules",
 };

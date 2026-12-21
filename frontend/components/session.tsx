@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { PrivyProvider, useLogin, useLogout, useModalStatus, usePrivy, useSendTransaction, useSignTypedData, useWallets } from "@privy-io/react-auth";
+import { PrivyProvider, useLinkAccount, useLogin, useLogout, useModalStatus, usePrivy, useSendTransaction, useSignTypedData, useWallets } from "@privy-io/react-auth";
 import { useSignTransaction as useSolSignTransaction, useWallets as useSolWallets } from "@privy-io/react-auth/solana";
 import { api, ApiError, type Me } from "../lib/api";
 import { clearApiCache, setCacheOwner } from "../lib/use-api";
 import { setPrivyBridge } from "../lib/sign-action";
 import { SessionCtx, useSession, type Session } from "./session-context";
+import { clearRef, savedRef } from "../lib/rewards";
 
 export { useSession, MockSessionProvider } from "./session-context";
 
@@ -83,7 +84,8 @@ function PrivySession({ children }: { children: ReactNode }) {
     try {
       const token = await getAccessToken();
       if (!token) throw new ApiError("AUTH_INVALID", 401);
-      const { user } = await api.authPrivy(token);
+      const { user } = await api.authPrivy(token, undefined, savedRef());
+      clearRef();
       clearApiCache(); setCacheOwner(user.id); setMe(user);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "AUTH_INVALID";
@@ -95,6 +97,9 @@ function PrivySession({ children }: { children: ReactNode }) {
       }
     } finally { setBusy(false); }
   }, [getAccessToken, logout, setMe]);
+
+  const linkFailed = useRef<() => void>(() => {});
+  const { linkTwitter } = useLinkAccount({ onError: () => linkFailed.current() });
 
   const { login } = useLogin({ onComplete: () => { exchange(); }, onError: () => setBusy(false) });
 
@@ -148,7 +153,9 @@ function PrivySession({ children }: { children: ReactNode }) {
     privyAuthed: ready ? authenticated : undefined, // undefined while Privy boots, so the desk shows its skeleton, not "Sign in"
     privyLogin: () => login({ loginMethods: ["google"] }),
     privyToken: () => getAccessToken(),
-  }), [me, refresh, busy, error, ready, authenticated, exchange, login, logout, getAccessToken]);
+    xUsername: user?.twitter?.username ?? null,
+    linkX: (onError) => { linkFailed.current = onError; linkTwitter(); },
+  }), [me, refresh, busy, error, ready, authenticated, exchange, login, logout, getAccessToken, user, linkTwitter]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }
 

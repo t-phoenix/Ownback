@@ -17,6 +17,9 @@ export type Session = {
   privyAuthed?: boolean; // undefined until Privy is ready
   privyLogin?: () => void;
   privyToken?: () => Promise<string | null>;
+  /** Rewards (docs/20): the X account Privy holds for this login, and the button that adds one. */
+  xUsername?: string | null;
+  linkX?: (onError: () => void) => void;
 };
 
 export const SessionCtx = createContext<Session>({
@@ -31,7 +34,8 @@ export function MockSessionProvider({ me, admin, children }: { me: Me | null; ad
   const value = useMemo<Session>(() => ({
     me, refresh: async () => me, busy: false, error: null, configured: true,
     signIn: () => {}, signOut: async () => {},
-    ...(admin ? { privyAuthed: true, privyLogin: () => {}, privyToken: async () => "shot" } : {}),
+    ...(admin ? { privyAuthed: true, privyLogin: () => {} } : {}),
+    privyToken: async () => "shot", linkX: () => {},
   }), [me, admin]);
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }

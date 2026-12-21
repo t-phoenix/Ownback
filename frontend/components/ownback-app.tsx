@@ -26,6 +26,8 @@ import { AddPurchase, Reading, ReadError, TypeIt, Confirm, Saved, startRead } fr
 import { Jars, BuyReview, BuyDone, SellReview, SellDone } from "./screens/buy";
 import { Receipts } from "./screens/receipts";
 import { Settings } from "./screens/settings";
+import { Rewards } from "./screens/rewards";
+import { saveRef } from "../lib/rewards";
 import { DeleteWallet, Send } from "./screens/wallet";
 import { SignIn, Rules } from "./screens/onboarding";
 import { AdminDesk } from "./admin";
@@ -48,6 +50,7 @@ const tabPaths = tabs.map(t => t.path);
 const sideItems = [
   ...tabs.filter(t => !t.add),
   ...(marketsOn ? [{ path: "/markets", label: "Markets", icon: "markets" as const, key: "M" }] : []),
+  { path: "/rewards", label: "Rewards", icon: "rewards" as const, key: "W" },
   { path: "/settings", label: "Settings", icon: "settings" as const, key: "S" },
   { path: "/activity", label: "Activity", icon: "activity" as const, key: "N" },
 ];
@@ -110,6 +113,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
 
   /* Session gate: signed out → Sign in; signed in on Sign in → rules (first time) or Home. */
   useEffect(() => {
+    if (route.startsWith("/r/")) { saveRef(route.slice(3)); history.replaceState({ i: depth() }, "", "/"); setPath("/"); return; } // an invite link
     if (me === undefined || isAdmin) return; // the desk has its own auth and works while the DB is down
     if (me === null && route !== "/signin") { history.replaceState({ i: depth() }, "", "/signin"); setPath("/signin"); }
     if (!me) return;
@@ -125,12 +129,12 @@ export function Shell({ initialPath }: { initialPath: string }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return;
-      const map: Record<string, string> = { h: "/", o: "/holdings", a: "/add", r: "/receipts", s: "/settings", j: "/jars", n: "/activity", ...(marketsOn ? { m: "/markets" } : {}) };
+      const map: Record<string, string> = { h: "/", o: "/holdings", a: "/add", r: "/receipts", s: "/settings", j: "/jars", n: "/activity", ...(marketsOn ? { m: "/markets" } : {}), ...(me?.rewards ? { w: "/rewards" } : {}) };
       const to = map[e.key.toLowerCase()];
       if (to) { e.preventDefault(); navigate(to); }
     };
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
-  }, [navigate]);
+  }, [navigate, me?.rewards]);
 
   /* Desktop: drop a receipt file anywhere, or paste a screenshot. The file is never stored by us. */
   useEffect(() => {
@@ -184,7 +188,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
   const seg = route.split("/").filter(Boolean);
   let screen: React.ReactNode;
   // The landing renders on the server too, so crawlers and slow phones see real content, not a spinner.
-  if (isAdmin) screen = <AdminDesk serviceId={seg[1]} />;
+  if (isAdmin) screen = <AdminDesk serviceId={seg[1]} sub={seg[2]} />;
   else if (me === undefined && route === "/signin") screen = <SignIn />;
   else if (me === undefined) screen = <div className="splash" aria-busy="true"><Logo /></div>;
   else if (route === "/signin" || me === null) screen = <SignIn />;
@@ -210,13 +214,14 @@ export function Shell({ initialPath }: { initialPath: string }) {
   else if (route === "/holdings") screen = <Holdings />;
   else if (route === "/add") screen = <AddPurchase />;
   else if (route === "/receipts") screen = <Receipts />;
+  else if (route === "/rewards" && me.rewards) screen = <Rewards />;
   else if (route === "/settings") screen = <Settings />;
   else screen = <Home />;
 
   const bare = isBare || !me;
   return <App.Provider value={ctx}>
     <div className={`shell ${bare ? "bare" : ""} ${isTab && me ? "has-tabs" : ""}`}>
-      {!bare && <Sidebar path={route} navigate={navigate} />}
+      {!bare && <Sidebar path={route} navigate={navigate} rewards={!!me?.rewards} />}
       <main className="stage" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
         {isTab && <div className={`ptr ${refreshing ? "spin" : ""}`} style={{ height: pull, opacity: Math.min(1, pull / 60) }} aria-hidden="true"><RefreshCw size={18} style={{ transform: `rotate(${pull * 3}deg)` }} /></div>}
         {/* The admin desk keeps one mount across its pages: only the page body reloads. */}
@@ -245,13 +250,13 @@ function TabBar({ path, navigate }: { path: string; navigate: Navigate }) {
   </nav>;
 }
 
-function Sidebar({ path, navigate }: { path: string; navigate: Navigate }) {
+function Sidebar({ path, navigate, rewards }: { path: string; navigate: Navigate; rewards: boolean }) {
   return <aside className="sidebar" aria-label="Main navigation">
     <button className="sidebar-logo" onClick={() => navigate("/")} aria-label="Ownback home"><Logo /></button>
     <button className="button primary full sidebar-add" onClick={() => navigate("/add")}><Plus size={18} strokeWidth={2.4} /> Add a purchase <kbd>A</kbd></button>
     <button className="button secondary full sidebar-funds" onClick={() => navigate("/funds")}><ColorIcon name="funds" size={22} /> Add funds</button>
     <nav className="side-nav">
-      {sideItems.map(({ path: p, label, icon, key }) => {
+      {sideItems.filter(i => rewards || i.path !== "/rewards").map(({ path: p, label, icon, key }) => {
         const active = p === "/" ? path === "/" : path.startsWith(p);
         return <button key={p} className={`side-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => navigate(p)}>
           <ColorIcon name={icon} size={27} /><span>{label}</span><kbd>{key}</kbd>

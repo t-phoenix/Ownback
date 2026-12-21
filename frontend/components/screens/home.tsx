@@ -72,7 +72,7 @@ export function Home() {
   return <div className="page page-home">
     <header className="topbar only-mobile">
       <Logo />
-      <HeaderActions items={["markets", "activity", "settings"]} />
+      <HeaderActions items={["rewards", "markets", "activity", "settings"]} />
     </header>
 
     <div className="home-grid">

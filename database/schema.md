@@ -190,6 +190,10 @@ Index `(user_id, created_at desc)`.
 
 Migration `0007_markets.sql` also allows `buy_batches.trigger = 'market'` (D35) and adds `sells.source` (`holding` \| `market`) and `sells.cost_basis_usd6`.
 
+## Rewards tables
+
+`reward_settings`, `reward_campaigns`, `reward_users`, `reward_identities`, `reward_invites`, `reward_claims`, `reward_holds`, `reward_readings`, `reward_redemptions`, `reward_ledger` (append-only: a trigger blocks edits; balances are its sum) and `reward_admin_log`. Defined and commented in [0011_rewards.sql](migrations/0011_rewards.sql); the rules are in [docs/20](../docs/20-rewards.md).
+
 ## Mirror rules
 
 | Vault event | Writes |

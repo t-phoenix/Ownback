@@ -11,6 +11,11 @@ export function installShotApi() {
   api.adminServices = async () => ({ services: f.adminCards });
   api.adminDetails = async () => f.adminGasDetails;
   api.status = async () => ({ ok: true, checkedAt: new Date().toISOString(), services: [] });
+  api.rewards = async () => f.rewards;
+  api.rewardsRefresh = async () => ({ changed: false });
+  api.rewardsHistory = async () => f.rewardHistory;
+  api.rewardsBoard = async () => ({ ...f.rewards.leaderboard!, rows: Array.from({ length: 40 }, (_, i) => ({ rank: i + 1, name: "A••••", points: String(48_200 - i * 1_000) })) });
+  api.adminRewards = async () => f.adminRewards;
   api.home = async () => f.home;
   api.jars = async () => f.jars;
   api.holdings = async () => f.holdings;

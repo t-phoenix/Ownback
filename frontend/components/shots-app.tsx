@@ -11,6 +11,7 @@ import { Holdings } from "./screens/holdings";
 import { Confirm, TypeIt } from "./screens/add";
 import { Receipts } from "./screens/receipts";
 import { Settings } from "./screens/settings";
+import { Rewards } from "./screens/rewards";
 import { DeleteWallet, Send } from "./screens/wallet";
 import { Jars, BuyReview, BuyDone } from "./screens/buy";
 import { SignIn } from "./screens/onboarding";
@@ -57,6 +58,9 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   app: { path: "/" },
   "admin-wide": { path: "/admin", bare: true },
   "admin-service-wide": { path: "/admin/gas", bare: true },
+  rewards: { path: "/rewards" },
+  "rewards-wide": { path: "/rewards" },
+  "admin-rewards-wide": { path: "/admin/rewards", bare: true },
 };
 
 installShotApi();
@@ -93,6 +97,8 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "markets" || screen === "markets-wide") body = <Markets />;
   else if (screen === "market-asset" || screen === "market-asset-wide") body = <MarketAsset id="co:apple" />;
   else if (screen === "admin-wide") body = <AdminDesk />;
+  else if (screen === "rewards" || screen === "rewards-wide") body = <Rewards />;
+  else if (screen === "admin-rewards-wide") body = <AdminDesk serviceId="rewards" />;
   else if (screen === "admin-service-wide") body = <AdminDesk serviceId="gas" />;
   else body = <BuyDone batchId={SHOT_IDS.batch} />;
 
@@ -152,6 +158,9 @@ function labelFor(s: ShotScreen) {
     "settings-wide": "9b · Settings on laptop",
     app: "The whole app on sample data",
     "admin-wide": "21 · Admin desk — every service",
+    rewards: "23 · Rewards — points and USDC",
+    "rewards-wide": "23b · Rewards on laptop",
+    "admin-rewards-wide": "24 · Admin desk — rewards",
     "admin-service-wide": "21b · Admin desk — gas wallet top-up",
   } as const)[s];
 }
