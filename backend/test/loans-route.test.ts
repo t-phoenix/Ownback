@@ -15,13 +15,14 @@ vi.mock('../src/lib/lend/venues.js', async (orig) => ({
   hasKaminoObligation: async () => false,
   loanMarkets: async () => [{
     venue: 'jupiter', assetId: 'co:nvidia', mint: 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh', decimals: 8, symbol: 'NVDAx', ref: '80',
-    maxLtvBps: 6_500, liqLtvBps: 7_500, rateBps: 445, minBorrowUsd6: 1_030_419n, availableUsd6: 250_000_000_000n, paused,
+    maxLtvBps: 6_500, liqLtvBps: 7_500, rateBps: 445, minBorrowUsd6: 1_030_419n, availableUsd6: 250_000_000_000n, paused, priceUsd6: 130_000_000n,
   }],
 }));
 vi.mock('../src/lib/lend/loans.js', async (orig) => ({
   ...(await orig<typeof import('../src/lib/lend/loans.js')>()),
   userLoans: async () => [],
   positionsOf: async () => openLoans,
+  positionsRead: async () => ({ positions: openLoans, down: [] }),
   loanIdFor: async () => '00000000-0000-0000-0000-0000000000aa',
 }));
 vi.mock('../src/routes/sells.js', async (orig) => ({ ...(await orig<typeof import('../src/routes/sells.js')>()), heldRaw: async () => 200_000_000n })); // 2 NVDAx

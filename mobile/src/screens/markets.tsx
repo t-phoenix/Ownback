@@ -135,7 +135,7 @@ export function MarketAsset({ id, trade, trades }: { id: string; trade?: 'buy' |
   const pnl = md?.position ? signedUsd(md.position.pnlUsd6) : null;
 
   return <Screen dock={md ? <HStack>
-    {md.position && <Btn kind="secondary" label="Sell" style={{ flex: 1 }} onPress={() => setSheet('sell')} />}
+    {Number(md.position?.freeQty ?? md.position?.qty ?? 0) > 0 && <Btn kind="secondary" label="Sell" style={{ flex: 1 }} onPress={() => setSheet('sell')} />}
     <Btn label={md.tradable.buy ? 'Buy' : md.tradable.reason === 'relay_off' ? copy.relayOff : copy.notTradable} disabled={!md.tradable.buy} style={{ flex: 1 }} onPress={() => setSheet('buy')} />
   </HStack> : undefined}>
     <FlowHead title={name} kicker={md ? `${md.token} · Solana` : undefined} back="/markets"
@@ -340,7 +340,7 @@ function SellForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null 
   const [quoting, setQuoting] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'building' | 'signing' | 'submitting'>('idle');
   const [err, setErr] = useState<string | null>(null);
-  const held = d.position?.qty ?? '0';
+  const held = d.position?.freeQty ?? d.position?.qty ?? '0'; // stock locked in a loan can't be sold
   const typedUsd6 = by === 'usd' ? dollarsToUsd6(input) : null;
   const typedQty = by === 'qty' && /^\d*\.?\d+$/.test(input.trim()) ? input.trim() : null;
   const overQty = typedQty != null && Number(typedQty) > Number(held); // display check only; the server re-checks in base units
@@ -353,7 +353,7 @@ function SellForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null 
     const n = ++seq.current;
     setQuoting(true);
     try { const r = await api.sellsReview(d.assetId, size); if (n === seq.current) { setReview(r); setErr(null); } }
-    catch (e) { if (n !== seq.current) return; setReview(null); const code = codeOf(e); setErr(code === 'VALIDATION' && d.position ? copy.haveQty(d.position.qty, d.token) : code === 'UPSTREAM' ? copy.noRoute : errorCopy(code)); }
+    catch (e) { if (n !== seq.current) return; setReview(null); const code = codeOf(e); setErr(code === 'VALIDATION' && d.position ? copy.haveQty(held, d.token) : code === 'UPSTREAM' ? copy.noRoute : errorCopy(code)); }
     finally { if (n === seq.current) setQuoting(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.assetId, key]);
@@ -387,7 +387,7 @@ function SellForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null 
   return <View style={{ gap: 12 }}>
     <Segmented<'usd' | 'qty'> value={by} onChange={switchTo} options={[['usd', '$ amount'], ['qty', 'Quantity']]} />
     <AmountInput value={shownValue} onChange={v => { setPct(undefined); setInput(v); }} disabled={phase !== 'idle'} prefix={by === 'usd' ? '$' : undefined} suffix={by === 'qty' ? d.token : undefined} label={by === 'usd' ? 'Dollars to sell' : `${d.token} to sell`} />
-    <T v="sub" center>{fresh && review ? `${review.qty} of your ${review.heldQty} ${d.token} · ≈ ${fmtUsd6(review.estUsdcUsd6)}` : instant ?? (quoting ? 'Getting a price…' : `You have ${held} ${d.token} · ${fmtUsd6(d.position?.valueUsd6 ?? '0')}`)}</T>
+    <T v="sub" center>{fresh && review ? `${review.qty} of your ${review.heldQty} ${d.token} · ≈ ${fmtUsd6(review.estUsdcUsd6)}` : instant ?? (quoting ? 'Getting a price…' : `You have ${held} ${d.token} · ${fmtUsd6(d.position?.freeValueUsd6 ?? d.position?.valueUsd6 ?? '0')}`)}</T>
     <Chips>{([25, 50, 75, 100] as const).map(p => <Chip key={p} label={p === 100 ? 'Max' : `${p}%`} on={pct === p} disabled={phase !== 'idle'} onPress={() => setPct(p)} />)}</Chips>
     {local && <Note kind="error">{local}</Note>}
     {capped && <Note>That&apos;s more than you hold, so this sells all of it.</Note>}

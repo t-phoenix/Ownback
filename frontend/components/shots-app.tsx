@@ -17,6 +17,7 @@ import { Jars, BuyReview, BuyDone } from "./screens/buy";
 import { SignIn } from "./screens/onboarding";
 import { Markets, MarketAsset } from "./screens/markets";
 import { Borrow, LoanPage } from "./screens/loans";
+import { Loans } from "./screens/lending";
 import { installShotApi } from "../lib/install-shot-api";
 import { AdminDesk } from "./admin";
 import { me, SHOT_IDS, type ShotScreen } from "../lib/shot-fixtures";
@@ -50,6 +51,9 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   "send-asset": { path: "/send?asset=co:apple" },
   "delete-wallet": { path: "/wallet/delete" },
   borrow: { path: "/borrow?asset=co:nvidia" },
+  "borrow-mix": { path: "/borrow?asset=co:nvidia,co:apple" },
+  loans: { path: "/loans" },
+  "loans-wide": { path: "/loans" },
   loan: { path: "/loans/loan-nvda" },
   "loan-wide": { path: "/loans/loan-nvda" },
   activity: { path: "/activity" },
@@ -91,7 +95,9 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "send") body = <Send />;
   else if (screen === "send-asset") body = <Send asset="co:apple" />;
   else if (screen === "delete-wallet") body = <DeleteWallet />;
-  else if (screen === "borrow") body = <Borrow assetId="co:nvidia" />;
+  else if (screen === "borrow") body = <Borrow assets={["co:nvidia"]} />;
+  else if (screen === "borrow-mix") body = <Borrow assets={["co:nvidia", "co:apple"]} />;
+  else if (screen === "loans" || screen === "loans-wide") body = <Loans />;
   else if (screen === "loan" || screen === "loan-wide") body = <LoanPage loanId="loan-nvda" />;
   else if (screen === "type-it") body = <TypeIt />;
   else if (screen === "markets" || screen === "markets-wide") body = <Markets />;
@@ -151,6 +157,9 @@ function labelFor(s: ShotScreen) {
     "send-asset": "17b · Send from a holding — that asset only",
     "delete-wallet": "18 · Delete wallet — send everything out",
     borrow: "19 · Borrow — USDC against your stock",
+    "borrow-mix": "19b · Borrow — several stocks on one Kamino loan",
+    loans: "19c · Loans — positions, rates, history",
+    "loans-wide": "19d · Loans on laptop",
     loan: "20 · Loan — owed, health, repay",
     "loan-wide": "20b · Loan on laptop",
     activity: "22 · Activity — everything that happened",

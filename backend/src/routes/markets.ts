@@ -13,7 +13,7 @@ import { toUsd6 } from '../shared/money.js';
 import { CENT_USD6 } from '../shared/timing.js';
 import { CHART_RANGES, MARKET_SORTS, type ChartRange, type MarketSort } from '../shared/markets.js';
 import { jsonError, requireCsrf, requireUser } from '../lib/http.js';
-import { portfolio } from '../lib/portfolio.js';
+import { portfolio, type Held } from '../lib/portfolio.js';
 import { jupiterBuyQuote, valueUsd6 } from '../lib/jupiter-price.js';
 import { relayConfigured } from '../lib/jupiter-swap.js';
 import { mockChain } from '../lib/env.js';
@@ -54,6 +54,17 @@ export function sortMarkets<T extends { name: string; changeBps: number | null; 
     return out.sort((a, b) => (a.changeBps == null ? 1 : b.changeBps == null ? -1 : dir * (a.changeBps - b.changeBps)));
   }
   return out.sort((a, b) => cmp(a.liquidityUsd6, b.liquidityUsd6) || a.name.localeCompare(b.name));
+}
+
+/** D49: quantity, value and cost count stock locked in loans; only the free part can be sold. Exported for tests. */
+export function positionJson(h: Pick<Held, 'qty' | 'freeQty' | 'raw' | 'lockedRaw' | 'valueUsd6'>, avg: bigint, decimals: number) {
+  const all = h.raw + h.lockedRaw; // `raw` is the wallet only
+  const cost = avg > 0n ? valueUsd6(all, decimals, avg) : 0n;
+  const pnl = h.valueUsd6 - cost;
+  return {
+    qty: h.qty, freeQty: h.freeQty, valueUsd6: toUsd6(h.valueUsd6), freeValueUsd6: toUsd6(all > 0n ? (h.valueUsd6 * h.raw) / all : 0n), avgCostUsd6: toUsd6(avg),
+    ...(avg > 0n ? { pnlUsd6: pnl.toString(), pnlBps: cost > 0n ? Number((pnl * 10_000n) / cost) : 0 } : {}),
+  };
 }
 
 async function heldIds(c: Context, user: Awaited<ReturnType<typeof requireUser>>): Promise<Map<string, { qty: string; valueUsd6: bigint; raw: bigint }>> {
@@ -162,8 +173,6 @@ marketRoutes.get('/markets/:assetId', async (c) => {
     let paid = 0n; let boughtRaw = 0n;
     for (const b of buys) { paid += BigInt(b.spent ?? '0'); boughtRaw += b.qty ? qtyToRaw(b.qty, a.decimals) ?? 0n : 0n; }
     const avg = boughtRaw > 0n ? (paid * 10n ** BigInt(a.decimals)) / boughtRaw : 0n;
-    const cost = h && avg > 0n ? valueUsd6(h.raw, a.decimals, avg) : 0n;
-    const pnl = h && avg > 0n ? h.valueUsd6 - cost : null;
     const trades: Trade[] = [
       ...buys.map((b) => ({ kind: 'buy' as const, source: (b.trigger === 'market' ? 'market' : 'jar') as Trade['source'], at: b.started_at ?? new Date(), doneAt: b.finished_at, qty: (b.qty ?? '0').replace(/\.?0+$/, ''), amount: b.spent ?? '0', price: b.fill, link: `/buy/${b.batch_id}`, arcTx: b.arc_tx, solTx: b.venue_tx, exchange: venueLabel(b.venue) })),
       ...sells.map((s) => {
@@ -193,8 +202,8 @@ marketRoutes.get('/markets/:assetId', async (c) => {
       thin: idx?.thin ?? null,
       ...(pool?.dex ? { chartPool: { dex: pool.dex, url: `https://www.geckoterminal.com/solana/pools/${pool.pool_address}` } } : {}),
       usMarket: usMarketState(),
-      position: h ? { qty: h.qty, valueUsd6: toUsd6(h.valueUsd6), avgCostUsd6: toUsd6(avg), ...(pnl != null ? { pnlUsd6: pnl.toString(), pnlBps: cost > 0n ? Number((pnl * 10_000n) / cost) : 0 } : {}) } : null,
-      tradable: { buy: !reason, sell: !!h && relayOk, ...(reason ? { reason } : !h ? { reason: 'nothing_held' as const } : {}) },
+      position: h ? positionJson(h, avg, a.decimals) : null,
+      tradable: { buy: !reason, sell: !!h?.raw && relayOk, ...(reason ? { reason } : !h?.raw ? { reason: 'nothing_held' as const } : {}) },
       funds: { solanaUsdcUsd6: toUsd6(solUsdc), arcUsdcUsd6: toUsd6(arcUsdc), maxBuyUsd6: toUsd6(((solUsdc + arcSpendable) / CENT_USD6) * CENT_USD6) },
       recent: trades.map((t) => ({
         kind: t.kind, source: t.source, at: t.at.toISOString(), ...(t.doneAt ? { doneAt: t.doneAt.toISOString() } : {}),

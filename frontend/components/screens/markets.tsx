@@ -5,6 +5,7 @@
  * with its chart, and the buy/sell panel. Buys go through POST /buys with a `market` quote (never jars);
  * sells through /sells. Every section fails on its own; prices never block a render.
  */
+import { LoanOptions } from "./lending";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { ArrowRight, ChevronRight, Copy, ExternalLink, RefreshCw, Search, ShieldCheck, Star, WifiOff, X } from "lucide-react";
@@ -363,6 +364,7 @@ export function MarketAsset({ id, trade, trades }: { id: string; trade?: "buy" |
         {!wide && <SectionBoundary>{priceBlock}</SectionBoundary>}
         <SectionBoundary>{chart}</SectionBoundary>
         {!wide && <SectionBoundary>{position}</SectionBoundary>}
+        <SectionBoundary><LoanOptions assetId={id} /></SectionBoundary>
         <SectionBoundary>{stats}</SectionBoundary>
         <SectionBoundary>{exchanges}</SectionBoundary>
         <SectionBoundary>{about}</SectionBoundary>
@@ -373,7 +375,7 @@ export function MarketAsset({ id, trade, trades }: { id: string; trade?: "buy" |
       {wide && <div className="mk-side"><SectionBoundary>{position}</SectionBoundary><SectionBoundary><div className="card mk-panel">{panel}</div></SectionBoundary></div>}
     </div>
     {!wide && md && <div className="mk-dock">
-      {md.position && <button className="button secondary" onClick={() => setSheet("sell")}>Sell</button>}
+      {freeQtyOf(md) > 0 && <button className="button secondary" onClick={() => setSheet("sell")}>Sell</button>}
       <button className="button primary" disabled={!md.tradable.buy} onClick={() => setSheet("buy")}>{md.tradable.buy ? "Buy" : md.tradable.reason === "relay_off" ? copy.relayOff : copy.notTradable}</button>
     </div>}
     {!wide && <Sheet open={!!sheet && !!md} onClose={() => setSheet(null)} title={`${sheet === "sell" ? "Sell" : "Buy"} ${name}`}>{panel}</Sheet>}
@@ -442,8 +444,11 @@ function AmountChips({ amt, setAmt, maxUsd6, disabled }: { amt: string; setAmt: 
 }
 const QUOTE_EVERY_S = 15;
 
+/** Stock locked in a loan can't be sold. */
+const freeQtyOf = (d: MarketDetail) => Number(d.position?.freeQty ?? d.position?.qty ?? 0);
+
 function TradePanel({ d, mode, setMode, livePrice }: { d: MarketDetail; mode: "buy" | "sell"; setMode: (m: "buy" | "sell") => void; livePrice: string | null }) {
-  const canSell = !!d.position;
+  const canSell = freeQtyOf(d) > 0;
   return <div className="mk-trade">
     <div className="segmented" role="tablist" aria-label="Buy or sell">
       <button role="tab" aria-selected={mode === "buy"} className={mode === "buy" ? "on" : ""} onClick={() => setMode("buy")}>Buy</button>
@@ -622,8 +627,8 @@ function SellForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null 
   const [ex, setEx] = useState<ExchangePick>(BEST);
   const [comparing, setComparing] = useState(false);
   const [routeChanged, setRouteChanged] = useState(false);
-  const held = d.position?.qty ?? "0";
-  const heldUsd6 = d.position?.valueUsd6 ?? "0";
+  const held = d.position?.freeQty ?? d.position?.qty ?? "0";
+  const heldUsd6 = d.position?.freeValueUsd6 ?? d.position?.valueUsd6 ?? "0";
   const typedUsd6 = by === "usd" ? dollarsToUsd6(input) : null;
   const typedQty = by === "qty" && /^\d*\.?\d+$/.test(input.trim()) ? input.trim() : null;
   // Checked here at once, before any quote: more than you hold, or nothing at all.
@@ -642,7 +647,7 @@ function SellForm({ d, livePrice }: { d: MarketDetail; livePrice: string | null 
     const n = ++seq.current; // only the newest answer may land
     setQuoting(true);
     try { const r = await api.sellsReview(d.assetId, size); if (n === seq.current) { setReview(r); setErr(null); } }
-    catch (e) { if (n !== seq.current) return; setReview(null); const code = codeOf(e); setErr(code === "VALIDATION" && d.position ? copy.haveQty(d.position.qty, d.token) : code === "UPSTREAM" ? copy.noRoute : errorCopy(code)); }
+    catch (e) { if (n !== seq.current) return; setReview(null); const code = codeOf(e); setErr(code === "VALIDATION" && d.position ? copy.haveQty(held, d.token) : code === "UPSTREAM" ? copy.noRoute : errorCopy(code)); }
     finally { if (n === seq.current) setQuoting(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.assetId, key]);

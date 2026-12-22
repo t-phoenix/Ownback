@@ -17,6 +17,13 @@ describe('loan preview maths matches the server', () => {
       expect(app.dropToLiqBps(l, q)).toBe(server.dropToLiqBps(l, q));
     }
   });
+  it('combined loans: limit, room and blended LTV', () => {
+    for (const c of cols) for (const m of [0, 40, 5500, 8000]) expect(app.limitPart(c, m)).toBe(server.limitPart(c, m));
+    for (const l of cols) for (const d of debts) expect(app.roomUnder(l, d)).toBe(server.roomUnder(l, d));
+    const mix = [{ valueUsd6: 91_200_000n, bps: 5500 }, { valueUsd6: 42_550_000n, bps: 7000 }];
+    expect(app.blendBps(mix)).toBe(server.blendBps(mix));
+    expect(app.blendBps([])).toBe(server.blendBps([]));
+  });
   it('liquidation price, interest and value', () => {
     for (const d of debts) for (const raw of [0n, 30_000_000n, 50_000_000n]) for (const q of [0, 6500, 8000]) {
       expect(app.liqPriceUsd6(d, raw, 8, q)).toBe(server.liqPriceUsd6(d, raw, 8, q));

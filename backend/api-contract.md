@@ -253,18 +253,24 @@ type BuyProgress = { batchId; status: BuyBatchStatus /* docs/04 §5 */; startedA
 
 ### Loans (D49)
 
-Off unless `LOANS_ENABLED` (then `GET /api/loans` answers `{ enabled: false }`; the PWA hides every entry point). Amounts are Usd6 strings; LTVs and rates are basis points.
+Off unless `LOANS_ENABLED` (then `GET /api/loans` answers `{ enabled: false }`; the PWA hides every entry point). `GET /me` carries `loans: true` when on. Amounts are Usd6 strings; LTVs and rates are basis points.
 
 | Method | Path | Body | Response | Errors |
 |---|---|---|---|---|
-| GET | `/api/loans` | — | `{ enabled; loans: Loan[]; owedUsd6 }`, worst health first | — |
-| GET | `/api/loans/markets?assetId` | — | `{ assetId; name; token; decimals; freeRaw; freeQty; priceUsd6; lenders: { venue; label; maxLtvBps; liqLtvBps; rateBps; minBorrowUsd6; availableUsd6; paused; recommended; setupFeeUsd6; loanId? }[] }` | `FEATURE_OFF` |
-| GET | `/api/loans/:loanId` | — | `Loan & { usdcFreeUsd6 \| null; history: { id; kind; at; token?; qty?; debtUsd6; feeUsd6; explorerUrl? }[] }`, or `{ loanId; closed: true; history }` | `NOT_FOUND` |
-| POST | `/api/loans/ops` | `{ kind: open\|borrow\|repay\|add\|withdraw\|close; venue?; assetId?; loanId?; colQty?; usd6?; all?; maxFeeUsd6? }` | `{ opId; step; steps; feeUsd6; action: sol_tx }` (MOCK_CHAIN: `{ opId; status: 'done'; loanId }`) | `OVER_BORROW_LIMIT`, `LENDING_PAUSED`, `INSUFFICIENT_FREE`, `PRICE_MOVED setup_fee_rose`, `VALIDATION below_min_borrow\|whole_cents\|busy\|more_than_owed\|one_stock_per_jupiter_loan`, `NOT_FOUND nothing_held`, `KEEPER_DISABLED relay_low`, `UPSTREAM loan_sim_failed` |
-| POST | `/api/loans/ops/:opId/submit` | `{ signedTx }` | `{ status: 'done'; loanId; explorerUrl; usdcDeltaUsd6 }` or `{ status: 'next'; step; steps; explorerUrl; action: sol_tx }` (sign that too) | `BAD_SIGNATURE`, `TX_REVERTED`, `TX_NOT_FOUND` |
+| GET | `/api/loans?all=1` | — | `{ enabled; loans: Loan[]; owedUsd6; down?: string[] }`, worst health first. `down` names lenders that didn't answer: their loans are missing, not closed. `all=1` (the Loans page) asks every lender, so loans opened on a lender's own site show too, and settles steps left unclear | — |
+| GET | `/api/loans/markets?assetId` | — | `{ assetId; name; token; decimals; freeRaw; freeQty; priceUsd6; lenders: { venue; label; maxLtvBps; liqLtvBps; rateBps; minBorrowUsd6; availableUsd6; paused; recommended; setupFeeUsd6; loanId?; priceUsd6 }[] }`. A lender's `priceUsd6` is its own oracle price, which sets its limits | `FEATURE_OFF` |
+| GET | `/api/loans/markets` | — | Every stock a lender takes, the ones held first: `{ assets: (the shape above & { freeValueUsd6 })[]; stale }` (`stale`: the wallet couldn't be read) | `FEATURE_OFF` |
+| GET | `/api/loans/history?before` | — | `{ items: LoanHistory[]; nextCursor; lifetime: { borrowedUsd6; repaidUsd6; feesUsd6 } }`, open and closed loans, newest first | `FEATURE_OFF` |
+| GET | `/api/loans/:loanId` | — | `Loan & { usdcFreeUsd6 \| null; history: LoanHistory[] }`, or `{ loanId; closed: true; history }` | `NOT_FOUND` |
+| POST | `/api/loans/ops` | `{ kind: open\|borrow\|repay\|add\|withdraw\|close; venue?; assetId?; assets?: { assetId; colQty? }[]; loanId?; colQty?; usd6?; all?; maxFeeUsd6? }` | `{ opId; step; steps; feeUsd6; action: sol_tx }` (MOCK_CHAIN: `{ opId; status: 'done'; loanId }`) | `OVER_BORROW_LIMIT`, `LENDING_PAUSED`, `INSUFFICIENT_FREE`, `PRICE_MOVED setup_fee_rose`, `VALIDATION below_min_borrow\|whole_cents\|busy\|more_than_owed\|one_stock_per_jupiter_loan\|too_many_stocks`, `NOT_FOUND nothing_held`, `KEEPER_DISABLED relay_low`, `UPSTREAM loan_sim_failed\|lender_down` |
+| POST | `/api/loans/ops/:opId/submit` | `{ signedTx }` | `{ status: 'done'; loanId; explorerUrl; usdcDeltaUsd6 }` or `{ status: 'next'; loanId; step; steps; explorerUrl; action: sol_tx }` (sign that too) | `BAD_SIGNATURE`, `TX_REVERTED`, `TX_NOT_FOUND still_confirming` (it may still land; `settleSent` books it), `UPSTREAM next_step` (`loanId`: this step landed, the next couldn't be built) |
 | GET | `/api/loans/ops/:opId` | — | `{ opId; status; kind; loanId?; debtUsd6; feeUsd6; explorerUrl?; error? }` | `NOT_FOUND` |
 
-`Loan` = `{ loanId; venue: jupiter|kamino; venueLabel; account?; explorerUrl?; collateral: { assetId; name; icon?; token; qty; raw; decimals; valueUsd6; priceUsd6; withdrawableRaw }[]; collateralUsd6; owedUsd6; principalUsd6; interestUsd6; rateBps; ltvBps; maxLtvBps; liqLtvBps; health: safe|watch|at_risk; dropToLiqBps; borrowRoomUsd6; liqPriceUsd6? /* one stock */; openedAt? }`.
+`Loan` = `{ loanId; venue: jupiter|kamino; venueLabel; account?; explorerUrl?; collateral: { assetId; name; icon?; token; qty; raw; decimals; valueUsd6; priceUsd6; maxLtvBps; liqLtvBps; withdrawableRaw }[]; collateralUsd6; owedUsd6; principalUsd6; interestUsd6; rateBps; ltvBps; maxLtvBps; liqLtvBps; health: safe|watch|at_risk; dropToLiqBps; borrowLimitUsd6 /* what may be owed in all, buffer taken off */; borrowRoomUsd6; liqPriceUsd6? /* one stock */; openedAt? }`.
+
+`LoanHistory` = `{ id; loanId; venue; venueLabel; kind; at; assets: { assetId; name; icon?; token; qty /* signed: in +, out − */ }[]; token?; qty?; debtUsd6 /* signed: borrowed +, repaid − */; feeUsd6; partial? /* stopped before its last step */; explorerUrl? }`.
+
+**Several stocks on one loan** (`open` with `assets`, Kamino only): up to 5 at once, 8 in the account. The limit is the sum of value × max LTV of each stock, less 0.5 points; the sell-off point is their value-weighted average. Kamino refuses a borrow in the transaction that adds a new stock, so each new stock is its own step and the borrow comes last. `add` on a Kamino loan may bring in a new stock.
 
 Holdings (D49): rows add `freeQty` (what can be sent or sold) and `lockedQty` when part is in a loan; `GET /api/holdings/:assetId` adds `freeQty` (sell/send use this) and `lockedQty`; `balance.totalUsd6` is net of loans and `balance.loansOwedUsd6` appears when something is owed. `GET /api/wallet/assets` lists only free tokens. `POST /api/wallet/close` and `DELETE /api/account` answer `VALIDATION open_loans` while a loan is open.
 
@@ -328,7 +334,7 @@ Behind `MARKETS_ENABLED` (`FEATURE_OFF` when off). Session required. Verified So
 |---|---|---|---|---|
 | GET | `/api/markets` | `?sort=popular\|gainers\|losers\|az` | `{ pricesAt, usMarket, items: { assetId; name; ticker; token; icon?; class; chain; issuer /* D46 tokenizer: 'xStocks' \| 'Ondo' */; venue /* 'jupiter' */; priceUsd6 \| null; priceAt \| null; change24hBps \| null; liquidityUsd6 \| null; spark: Usd6[]; held; positionUsd6? }[] }`. Whole list; the PWA filters locally. `Cache-Control: private, max-age=15, stale-while-revalidate=120` | `FEATURE_OFF` |
 | GET | `/api/markets/prices` | `?ids=a,b` (≤ 50) | `{ at, prices: { [assetId]: { priceUsd6, priceAt, change24hBps } } }` (30/min/user) | `RATE_LIMITED` |
-| GET | `/api/markets/:assetId` | — | Detail: price, 24h change, liquidity, 24h volume, `usMarket`, `position` (qty, value, avg cost, signed `pnlUsd6`, `pnlBps`), `tradable { buy, sell, reason? }`, `funds { solanaUsdcUsd6, arcUsdcUsd6, maxBuyUsd6 }` (Arc minus the $0.10 gas buffer), `recent` (up to 50 buys/sells, newest first: `kind`, `source`, `at`, `doneAt?`, `qty`, `amountUsd6`, `priceUsd6?`, `link`, `txs { arc?, solana? }` explorer URLs; the page shows 5) | `NOT_FOUND` (`not_listed`) |
+| GET | `/api/markets/:assetId` | — | Detail: price, 24h change, liquidity, 24h volume, `usMarket`, `position` (`qty`, value, avg cost, signed `pnlUsd6`, `pnlBps`, all counting stock locked in loans; `freeQty` and `freeValueUsd6` are the part that can be sold), `tradable { buy, sell, reason? }`, `funds { solanaUsdcUsd6, arcUsdcUsd6, maxBuyUsd6 }` (Arc minus the $0.10 gas buffer), `recent` (up to 50 buys/sells, newest first: `kind`, `source`, `at`, `doneAt?`, `qty`, `amountUsd6`, `priceUsd6?`, `link`, `txs { arc?, solana? }` explorer URLs; the page shows 5) | `NOT_FOUND` (`not_listed`) |
 | GET | `/api/markets/:assetId/candles` | `?range=1D\|1W\|1M\|3M\|1Y\|ALL` | `{ range, interval, source, stale, candles: { t; o; h; l; c }[], reason? }`. Display only | `NOT_FOUND` |
 | POST | `/api/markets/buy/review` (CSRF) | `{ assetId, amountUsd6 }` (whole cents, ≥ $0.10) | Same shape as `/buys/review` + `row`. The quote is tagged `source: 'market'`; `POST /buys` with it sets `trigger = 'market'` and never debits jars (D35) | `VALIDATION`, `NOT_FOUND`, `RATE_LIMITED` (20/min) |
 
@@ -383,7 +389,7 @@ Admin (same auth as the desk; every write is logged in `reward_admin_log`):
 
 | Method | Path | Does |
 |---|---|---|
-| GET | `/api/admin/rewards` | Settings, pool, totals, warnings, campaigns with counts, review counts |
+| GET | `/api/admin/rewards` | Settings, pool, totals, warnings, campaigns with counts (`running` = people in progress), review counts |
 | PUT | `/api/admin/rewards/settings` | Any subset of the settings |
 | POST / PUT | `/api/admin/rewards/campaigns[/:id]` | Create / edit (status, hidden, points, limits, everything). An easier goal also reaches running ones: `eased` = how many |
 | GET | `/api/admin/rewards/review` | Claims and redemptions waiting for a person |

@@ -46,7 +46,7 @@ rewardAdminRoutes.get('/admin/rewards', route(async () => {
   const [s, pool, list, counts, logRows, x] = await Promise.all([
     settings(), poolHealth(true), campaigns(true),
     sql<{ people: number; earned: string; balance: string; claimed: string; claims: number; redemptions: number; holds: number; below: number; stuck: number }[]>`SELECT
-      (SELECT count(*) FROM reward_users)::int AS people, (SELECT COALESCE(sum(points), 0) FROM reward_ledger WHERE kind = 'earn')::text AS earned, (SELECT COALESCE(sum(points), 0) FROM reward_ledger)::text AS balance,
+      (SELECT count(*) FROM reward_users)::int AS people, ((SELECT COALESCE(sum(points), 0) FROM reward_ledger) + (SELECT COALESCE(sum(points), 0) FROM reward_redemptions WHERE state <> 'rejected' AND user_id IS NOT NULL))::text AS earned, (SELECT COALESCE(sum(points), 0) FROM reward_ledger)::text AS balance,
       (SELECT COALESCE(sum(usd6), 0) FROM reward_redemptions WHERE state = 'claimed')::text AS claimed, (SELECT count(*) FROM reward_claims WHERE state = 'review')::int AS claims,
       (SELECT count(*) FROM reward_redemptions WHERE state = 'review')::int AS redemptions, (SELECT count(*) FROM reward_holds WHERE state = 'active')::int AS holds,
       (SELECT count(*) FROM reward_holds WHERE state = 'below')::int AS below, (SELECT count(*) FROM reward_redemptions WHERE state = 'sending' AND error IS NOT NULL)::int AS stuck`,
@@ -55,7 +55,7 @@ rewardAdminRoutes.get('/admin/rewards', route(async () => {
   ]);
   return {
     settings: settingsJson(s), pool, x: { ...x, lastError: xLastError }, alertsSet: !!process.env.ALERT_WEBHOOK_URL, counts: counts[0],
-    campaigns: list.map((c) => ({ id: c.id, kind: c.kind, ...input(c), users: c.taken, done: c.done, pointsOut: c.points_out })),
+    campaigns: list.map((c) => ({ id: c.id, kind: c.kind, ...input(c), users: c.taken, done: c.done, running: c.running, pointsOut: c.points_out })),
     log: logRows.map((l) => ({ ...l, at: l.at.toISOString() })),
   };
 }));
@@ -101,6 +101,9 @@ rewardAdminRoutes.put('/admin/rewards/campaigns/:id', route(async (c, admin) => 
   const next = { ...input(old), ...patch };
   // Going live for the first time counts from now, not from when the draft was made.
   if (patch.status === 'live' && old.status === 'draft' && !patch.startsAt && old.starts_at < new Date()) next.startsAt = new Date().toISOString();
+  const refuse = (path: string, message: string) => new ApiError('VALIDATION', { issues: [{ path, message }] });
+  if (patch.status === 'live' && next.endsAt && next.endsAt <= new Date().toISOString()) throw refuse('endsAt', 'That end date has passed. Edit the campaign and move or clear it first.');
+  if (patch.status === 'draft' && old.status !== 'draft' && (await getSql()`SELECT 1 FROM reward_claims WHERE campaign_id = ${cid}::uuid LIMIT 1`).length) throw refuse('status', 'People are already in it. Pause or end it instead.');
   await save(cid, old.kind, checkCampaign(old.kind, next));
   const eased = await easeHolds(cid);
   if (eased) nudgeRewards(new Date());
@@ -140,11 +143,11 @@ rewardAdminRoutes.get('/admin/rewards/people', route(async (c) => {
   const like = `%${q}%`;
   return { people: await getSql()`
     SELECT r.user_id AS id, u.display_name AS name, u.email, r.x_username AS "xUsername", r.blocked, r.blocked_reason AS "blockedReason", r.last_value_usd6::text AS "valueUsd6", r.created_at AS "joinedAt",
-      COALESCE(l.earned, 0)::text AS "earnedPoints", COALESCE(l.balance, 0)::text AS "balancePoints", COALESCE(d.to_claim, 0)::text AS "toClaimUsd6", COALESCE(d.claimed, 0)::text AS "claimedUsd6"
+      (COALESCE(l.balance, 0) + COALESCE(d.redeemed, 0))::text AS "earnedPoints", COALESCE(l.balance, 0)::text AS "balancePoints", COALESCE(d.to_claim, 0)::text AS "toClaimUsd6", COALESCE(d.claimed, 0)::text AS "claimedUsd6"
     FROM reward_users r JOIN users u ON u.id = r.user_id
-    LEFT JOIN (SELECT user_id, sum(points) FILTER (WHERE kind IN ('earn', 'adjust')) AS earned, sum(points) AS balance FROM reward_ledger GROUP BY 1) l ON l.user_id = r.user_id
-    LEFT JOIN (SELECT user_id, sum(usd6) FILTER (WHERE state IN ('review', 'claimable', 'sending')) AS to_claim, sum(usd6) FILTER (WHERE state = 'claimed') AS claimed FROM reward_redemptions GROUP BY 1) d ON d.user_id = r.user_id
-    WHERE ${q ? getSql()`(u.email ILIKE ${like} OR u.display_name ILIKE ${like} OR r.x_username ILIKE ${like})` : getSql()`true`} ORDER BY COALESCE(l.earned, 0) DESC, r.created_at LIMIT 100` };
+    LEFT JOIN (SELECT user_id, sum(points) AS balance FROM reward_ledger GROUP BY 1) l ON l.user_id = r.user_id
+    LEFT JOIN (SELECT user_id, sum(usd6) FILTER (WHERE state IN ('review', 'claimable', 'sending')) AS to_claim, sum(usd6) FILTER (WHERE state = 'claimed') AS claimed, sum(points) FILTER (WHERE state <> 'rejected') AS redeemed FROM reward_redemptions GROUP BY 1) d ON d.user_id = r.user_id
+    WHERE ${q ? getSql()`(u.email ILIKE ${like} OR u.display_name ILIKE ${like} OR r.x_username ILIKE ${like})` : getSql()`true`} ORDER BY COALESCE(l.balance, 0) + COALESCE(d.redeemed, 0) DESC, r.created_at LIMIT 100` };
 }));
 rewardAdminRoutes.get('/admin/rewards/people/:id', route(async (c) => {
   const sql = getSql(), uid = id(c);

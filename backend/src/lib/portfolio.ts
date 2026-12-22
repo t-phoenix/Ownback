@@ -15,7 +15,7 @@ import { solRpc } from './jupiter-swap.js';
 export const WSOL = 'So11111111111111111111111111111111111111112';
 import { freeByChain } from './wallet-sync.js';
 import { qtyToRaw } from './qty.js';
-import { lockedByAsset, positionsOf } from './lend/loans.js';
+import { lockedByAsset, positionsRead } from './lend/loans.js';
 
 /**
  * `raw` is what sits in the wallet (free to sell or send). `lockedRaw` is locked as loan collateral (D49);
@@ -75,15 +75,16 @@ export function portfolio(user: User, opts: { fresh?: boolean } = {}): Promise<P
 
 async function readPortfolio(user: User) {
   const live = !mockChain() && !!user.solAddress;
-  const [balances, arc, loans, solRead] = await Promise.all([
+  const [balances, arc, lent, solRead] = await Promise.all([
     live ? solBalances(user.solAddress!).catch(() => null) : bookBalances(user.id),
     freeByChain(user as Parameters<typeof freeByChain>[0]),
-    positionsOf(user).catch(() => null),
+    positionsRead(user).catch(() => null),
     // D50: SOL the buyer holds to pay gas themselves (Holdings → Crypto).
     live ? solRpc().getBalance(new PublicKey(user.solAddress!)).then(BigInt).catch(() => null) : Promise.resolve(0n),
   ]);
   const solLamports = solRead ?? 0n;
-  const stale = balances === null || loans === null;
+  const loans = lent?.positions ?? null; // a lender that is down hides its loans, so say the numbers may be out of date
+  const stale = balances === null || loans === null || lent!.down.length > 0;
   // Rewards need to tell "empty" from "couldn't read" (docs/20): true only when every balance came from the chain.
   const complete = !stale && solRead !== null && (mockChain() || !user.evmAddress || arc.live);
   const bal = balances ?? new Map<string, bigint>();

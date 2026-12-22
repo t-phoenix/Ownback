@@ -23,6 +23,7 @@ const SessionProvider = dynamic(
 import { Home, Activity } from "./screens/home";
 import { Holdings, Holding } from "./screens/holdings";
 import { Borrow, LoanPage } from "./screens/loans";
+import { Loans } from "./screens/lending";
 import { AddPurchase, Reading, ReadError, TypeIt, Confirm, Saved, startRead } from "./screens/add";
 import { Jars, BuyReview, BuyDone, SellReview, SellDone } from "./screens/buy";
 import { Receipts } from "./screens/receipts";
@@ -51,6 +52,7 @@ const tabPaths = tabs.map(t => t.path);
 const sideItems = [
   ...tabs.filter(t => !t.add),
   ...(marketsOn ? [{ path: "/markets", label: "Markets", icon: "markets" as const, key: "M" }] : []),
+  { path: "/loans", label: "Loans", icon: "borrow" as const, key: "L" },
   { path: "/rewards", label: "Rewards", icon: "rewards" as const, key: "W" },
   { path: "/settings", label: "Settings", icon: "settings" as const, key: "S" },
   { path: "/activity", label: "Activity", icon: "activity" as const, key: "N" },
@@ -130,7 +132,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return;
-      const map: Record<string, string> = { h: "/", o: "/holdings", a: "/add", r: "/receipts", s: "/settings", j: "/jars", n: "/activity", ...(marketsOn ? { m: "/markets" } : {}), ...(me?.rewards ? { w: "/rewards" } : {}) };
+      const map: Record<string, string> = { h: "/", o: "/holdings", a: "/add", r: "/receipts", s: "/settings", j: "/jars", n: "/activity", ...(marketsOn ? { m: "/markets" } : {}), ...(me?.rewards ? { w: "/rewards" } : {}), ...(me?.loans ? { l: "/loans" } : {}) };
       const to = map[e.key.toLowerCase()];
       if (to) { e.preventDefault(); navigate(to); }
     };
@@ -209,8 +211,9 @@ export function Shell({ initialPath }: { initialPath: string }) {
   else if (seg[0] === "buy" && seg[1]) screen = <BuyDone batchId={seg[1]} />;
   else if (seg[0] === "sell" && seg[1] === "review" && seg[2]) screen = marketsOn ? <MarketAsset id={decodeURIComponent(seg[2])} trade="sell" /> : <SellReview assetId={decodeURIComponent(seg[2])} />;
   else if (seg[0] === "sell" && seg[1]) screen = <SellDone sellId={seg[1]} />;
-  else if (route === "/borrow") { const q = new URLSearchParams(query ?? ""); screen = <Borrow assetId={q.get("asset") ?? ""} loanId={q.get("loan") ?? undefined} />; }
-  else if (seg[0] === "loans" && seg[1]) screen = <LoanPage loanId={seg[1]} />;
+  else if (route === "/borrow") { const q = new URLSearchParams(query ?? ""); screen = <Borrow assets={(q.get("asset") ?? "").split(",").filter(Boolean)} venue={q.get("venue") ?? undefined} loanId={q.get("loan") ?? undefined} />; }
+  else if (seg[0] === "loans" && seg[1]) screen = <LoanPage loanId={seg[1]} start={new URLSearchParams(query ?? "").get("do") ?? undefined} />;
+  else if (route === "/loans" && me.loans) screen = <Loans />;
   else if (seg[0] === "holdings" && seg[1]) screen = <Holding id={decodeURIComponent(seg[1])} />;
   else if (route === "/holdings") screen = <Holdings />;
   else if (route === "/add") screen = <AddPurchase />;
@@ -222,7 +225,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
   const bare = isBare || !me;
   return <App.Provider value={ctx}>
     <div className={`shell ${bare ? "bare" : ""} ${isTab && me ? "has-tabs" : ""}`}>
-      {!bare && <Sidebar path={route} navigate={navigate} rewards={!!me?.rewards} />}
+      {!bare && <Sidebar path={route} navigate={navigate} rewards={!!me?.rewards} loans={!!me?.loans} />}
       <main className="stage" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
         {isTab && <div className={`ptr ${refreshing ? "spin" : ""}`} style={{ height: pull, opacity: Math.min(1, pull / 60) }} aria-hidden="true"><RefreshCw size={18} style={{ transform: `rotate(${pull * 3}deg)` }} /></div>}
         {/* The admin desk keeps one mount across its pages: only the page body reloads. */}
@@ -251,14 +254,14 @@ function TabBar({ path, navigate }: { path: string; navigate: Navigate }) {
   </nav>;
 }
 
-function Sidebar({ path, navigate, rewards }: { path: string; navigate: Navigate; rewards: boolean }) {
+function Sidebar({ path, navigate, rewards, loans }: { path: string; navigate: Navigate; rewards: boolean; loans: boolean }) {
   return <aside className="sidebar" aria-label="Main navigation">
     <button className="sidebar-logo" onClick={() => navigate("/")} aria-label="Ownback home"><Logo /></button>
     <button className="button primary full sidebar-add" onClick={() => navigate("/add")}><Plus size={18} strokeWidth={2.4} /> Add a purchase <kbd>A</kbd></button>
     <button className="button secondary full sidebar-funds" onClick={() => navigate("/funds")}><ColorIcon name="funds" size={22} /> Add funds</button>
     <nav className="side-nav">
-      {sideItems.filter(i => rewards || i.path !== "/rewards").map(({ path: p, label, icon, key }) => {
-        const active = p === "/" ? path === "/" : path.startsWith(p);
+      {sideItems.filter(i => (rewards || i.path !== "/rewards") && (loans || i.path !== "/loans")).map(({ path: p, label, icon, key }) => {
+        const active = p === "/" ? path === "/" : path.startsWith(p) || p === "/loans" && path === "/borrow";
         return <button key={p} className={`side-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => navigate(p)}>
           <ColorIcon name={icon} size={27} /><span>{label}</span><kbd>{key}</kbd>
         </button>;

@@ -15,7 +15,8 @@ import { centsOf, fmtUsd6, pct } from "../../lib/money";
 import { FlowHead } from "./home";
 import { HeaderActions } from "../header-actions";
 import { marketsOn } from "../../lib/flags";
-import { BorrowCard, LoansSection } from "./loans";
+import { LoansSection } from "./loans";
+import { LoanOptions } from "./lending";
 
 const MONEY = ["stablecoins", "crypto"];
 const sectionTitle: Record<string, string> = { stocksCommodities: "What you own", stablecoins: "Your dollars", makers: "Makers", behind: "Behind the product", commodities: "Materials", index: "Index", crypto: "Crypto" };
@@ -122,7 +123,7 @@ export function Holding({ id }: { id: string }) {
             <div className="hero-tags"><PriceTag token={d.data?.token} usd6={d.data?.price?.usd6PerUnit} />{d.data && BigInt(d.data.avgPriceUsd6 || "0") > 0n && <span className="sub">You paid {fmtUsd6(d.data.avgPriceUsd6)} avg</span>}</div></div>
         </section>}
         {d.data?.token && <section className="card holding-acts"><AssetActions h={d.data} /></section>}
-        {d.data?.token && d.data.qty && <BorrowCard assetId={id} token={d.data.token} />}
+        {d.data?.token && <LoanOptions assetId={id} />}
 
         {d.data && BigInt(d.data.spentThisYearUsd6 || "0") > 0n && <section className="card versus" aria-label="Spent versus owned">
           <p className="versus-copy">You spent <b>{fmtUsd6(d.data.spentThisYearUsd6)}</b> on {name} this year. You now own <b className="pos">{fmtUsd6(d.data.valueUsd6)}</b> of {name}.</p>

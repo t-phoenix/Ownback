@@ -3,7 +3,7 @@ import { usMarketState } from '../src/lib/markets/market-hours.js';
 import { bucketTicks, withLivePrice } from '../src/lib/markets/candles.js';
 import { pctToBps } from '../src/lib/jupiter-price.js';
 import { pickAmount } from '../src/routes/sells.js';
-import { sortMarkets } from '../src/routes/markets.js';
+import { positionJson, sortMarkets } from '../src/routes/markets.js';
 import { ApiError } from '../src/shared/errors.js';
 
 describe('US market hours (display only)', () => {
@@ -85,5 +85,18 @@ describe('market sort', () => {
   it('orders gainers and losers, unknown change last', () => {
     expect(sortMarkets(rows, 'gainers').map((r) => r.name)).toEqual(['B', 'A', 'C']);
     expect(sortMarkets(rows, 'losers').map((r) => r.name)).toEqual(['A', 'B', 'C']);
+  });
+});
+
+describe('position with stock locked in loans (D49)', () => {
+  it('cost covers locked stock too, so a fully locked holding does not read as pure profit', () => {
+    // 0.8 bought at $187.50, now worth $108.42, all of it in loans.
+    const p = positionJson({ qty: '0.8', valueUsd6: 108_420_000n, raw: 0n, lockedRaw: 80_000_000n, freeQty: '0' }, 187_500_000n, 8);
+    expect(p).toMatchObject({ qty: '0.8', freeQty: '0', freeValueUsd6: '0', pnlUsd6: '-41580000', pnlBps: -2772 });
+  });
+  it('only the free part is offered for sale; no cost known means no return shown', () => {
+    const p = positionJson({ qty: '1', valueUsd6: 100_000_000n, raw: 25_000_000n, lockedRaw: 75_000_000n, freeQty: '0.25' }, 0n, 8);
+    expect(p).toMatchObject({ freeQty: '0.25', freeValueUsd6: '25000000' });
+    expect(p).not.toHaveProperty('pnlUsd6');
   });
 });

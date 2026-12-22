@@ -133,6 +133,7 @@ export function qtyFromSpend(amountUsd6: bigint, priceUsd6: bigint): string {
 
 /** Raw token amount → whole-token decimal string using mint decimals. */
 export function rawToQty(raw: bigint, decimals: number): string {
+  if (raw < 0n) return `-${rawToQty(-raw, decimals)}`;
   if (decimals < 0 || decimals > 18) return '0';
   const base = 10n ** BigInt(decimals);
   const whole = raw / base;

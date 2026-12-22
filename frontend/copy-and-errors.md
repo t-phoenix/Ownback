@@ -132,11 +132,14 @@ Shared by the PWA and the native app (`frontend/lib/loans.ts` `loanErrorCopy`).
 | `INSUFFICIENT_FREE` (repay) | "You need {need} USDC on Solana for this. Add funds first." |
 | `PRICE_MOVED` `setup_fee_rose` | "The account setup cost went up. Check the new amount and try again." |
 | `KEEPER_DISABLED` `relay_low` | "Borrowing is paused on our side for a moment. Try again later." |
+| `too_many_stocks` | "One Kamino loan holds up to 8 stocks. Take one back first." |
+| `lender_down` | "The lender isn't answering right now, so we can't read your loan. Your loan is unchanged. Try again in a minute." |
+| A later step failed or wasn't signed | "The first part went through, but the rest didn't. What moved is in your loan: open it to carry on." · Open the loan |
 | `UPSTREAM` | "The lender didn't answer. Nothing changed; try again." |
 | `TX_REVERTED` · `BAD_SIGNATURE` | "Nothing changed. Try again." |
 | `TX_NOT_FOUND` | "Still confirming. Check your loan in a moment before trying again." |
 
-Health: **Safe** (under 60% of the sell-off point) · **Watch** (60–85%) · **At risk** (above 85%; Borrow needs the tick "I understand my {token} is sold if it falls {drop}."). Hints: Holding page "Borrow up to {max} against your {token}"; Home "Need cash? Borrow up to {max} against your {token} without selling." (shown with ≥ $20 of a lendable stock and no loan).
+Health: **Safe** (under 60% of the sell-off point) · **Watch** (60–85%) · **At risk** (above 85%; Borrow needs the tick "I understand my {token} is sold if it falls {drop}."). Several stocks: "Sold if your stocks fall together −{drop}". Loans page: "Use {n} stocks together: borrow up to {max}"; a lender down: "{lender} isn't answering, so loans there are missing below. They are unchanged." Holding and Markets asset pages: "Borrow against {token}" with each lender's terms; Home "Need cash? Borrow up to {max} against your {token} without selling." (shown with ≥ $20 of a lendable stock and no loan).
 
 ## Gmail card
 

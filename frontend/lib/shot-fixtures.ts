@@ -4,7 +4,7 @@
  */
 import type { AdminCampaign, AdminRewards, RewardCampaign, RewardHistory, Rewards, Activity,
   SellSize,
-  Balance, Loan, LoanDetail, LoanMarkets, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailState, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
+  Balance, Loan, LoanDetail, LoanHistoryPage, LoanMarkets, LoanStocks, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailState, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
 } from "./api";
 
 const u = (dollars: number) => String(Math.round(dollars * 1_000_000));
@@ -33,7 +33,7 @@ export const me: Me = {
   evmAddress: "0xAbHi0000000000000000000000000000000Own1",
   solAddress: "AbhiSo1111111111111111111111111111111",
   referralCode: "ABHI",
-  onboarded: true, rewards: true,
+  onboarded: true, rewards: true, loans: true,
 };
 
 export const home: Home = {
@@ -197,7 +197,7 @@ export const rules: Rules = {
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "borrow-mix", "loans", "loans-wide", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {
@@ -248,7 +248,7 @@ export const rewardHistory: RewardHistory = { nextCursor: null, items: [
   { id: "1", at: hoursAgo(20), kind: "redeem", points: "-1000", usd6: "1000000" }, { id: "2", at: hoursAgo(30), kind: "earn", points: "2000", title: "Invite a friend" },
   { id: "3", at: hoursAgo(50), kind: "adjust", points: "50", note: "Thanks for the bug report" }, { id: "4", at: hoursAgo(80), kind: "earn", points: "100", title: "Connect your X account" },
 ] };
-const desk = (c: RewardCampaign, users: number, done: number, pointsOut: string): AdminCampaign => ({ id: c.id, kind: c.kind, title: c.title, body: c.body, status: c.status === "paused" ? "paused" : "live", hidden: false, points: Number(c.points), maxUsers: c.spots?.max ?? null, maxPoints: null, perUser: c.limit.max, per: c.limit.per, inviteOnly: c.inviteOnly, tierBonus: c.tierBonus, params: c.steps ? { postUrl: c.postUrl, actions: Object.fromEntries(c.steps.map(s => [s.action, Number(s.points)])) } : { minUsd6: c.minUsd6, days: c.days }, startsAt: hoursAgo(300), endsAt: c.endsAt ?? null, sort: 10, users, done, pointsOut });
+const desk = (c: RewardCampaign, users: number, done: number, pointsOut: string): AdminCampaign => ({ id: c.id, kind: c.kind, title: c.title, body: c.body, status: c.status === "paused" ? "paused" : "live", hidden: false, points: Number(c.points), maxUsers: c.spots?.max ?? null, maxPoints: null, perUser: c.limit.max, per: c.limit.per, inviteOnly: c.inviteOnly, tierBonus: c.tierBonus, params: c.steps ? { postUrl: c.postUrl, actions: Object.fromEntries(c.steps.map(s => [s.action, Number(s.points)])) } : { minUsd6: c.minUsd6, days: c.days }, startsAt: hoursAgo(300), endsAt: c.endsAt ?? null, sort: 10, users, done, running: Math.min(users, 3), pointsOut });
 export const adminRewards: AdminRewards = {
   settings: { redeemOpen: true, minRedeemPoints: 1000, autoApproveUsd6: "0", userDailyUsd6: "25000000", totalDailyUsd6: "100000000", poolWarnUsd6: "20000000", minAccountAgeDays: 3, checksPerDay: 3, graceHours: 48, leaderboardOn: true, tiers: rewards.tiers },
   pool: { level: "low", balanceUsd6: "31500000", promisedUsd6: "14000000", freeUsd6: "17500000", daysLeft: 6, owedPointsUsd6: "88400000", address: "0x0000000000000000000000000000000000000000", signerGasUsd6: "1200000", signerOk: true, paused: false },
@@ -334,23 +334,35 @@ export const sellReview = (size: SellSize = { pct: 50 }): SellReview => {
 /* D49 loans demo: 0.5 NVDAx locked on Jupiter Lend, $40.12 owed. */
 export const loan: Loan = {
   loanId: "loan-nvda", venue: "jupiter", venueLabel: "Jupiter Lend", account: "Dnrc3CxMiDbcLPNaDVFZKf8SapkbQE6Az2obcKfWwBke", explorerUrl: "https://solscan.io",
-  collateral: [{ assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, token: "NVDAx", qty: "0.5", raw: "50000000", decimals: 8, valueUsd6: u(91.2), priceUsd6: u(182.4), withdrawableRaw: "18580000" }],
+  collateral: [{ assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, token: "NVDAx", qty: "0.5", raw: "50000000", decimals: 8, valueUsd6: u(91.2), priceUsd6: u(182.4), maxLtvBps: 7000, liqLtvBps: 8000, withdrawableRaw: "18580000" }],
   collateralUsd6: u(91.2), owedUsd6: u(40.12), principalUsd6: u(40), interestUsd6: u(0.12), rateBps: 445,
-  ltvBps: 4400, maxLtvBps: 7000, liqLtvBps: 8000, health: "safe", dropToLiqBps: 4500, borrowRoomUsd6: u(23.36), liqPriceUsd6: u(100.3), openedAt: "2026-11-20T10:00:00Z",
+  ltvBps: 4400, maxLtvBps: 7000, liqLtvBps: 8000, health: "safe", dropToLiqBps: 4500, borrowLimitUsd6: u(63.38), borrowRoomUsd6: u(23.26), liqPriceUsd6: u(100.3), openedAt: "2026-11-20T10:00:00Z",
 };
 export const loans: Loans = { enabled: true, loans: [loan], owedUsd6: u(40.12) };
-export const loanDetail: LoanDetail = {
-  ...loan, usdcFreeUsd6: u(52.4),
-  history: [
-    { id: "op2", kind: "repay", at: "2026-12-02T09:00:00Z", debtUsd6: u(-10), feeUsd6: "0", explorerUrl: "https://solscan.io" },
-    { id: "op1", kind: "open", at: "2026-11-20T10:00:00Z", token: "NVDAx", qty: "0.5", debtUsd6: u(50), feeUsd6: u(3.12), explorerUrl: "https://solscan.io" },
-  ],
+const inLoan = { loanId: loan.loanId, venue: loan.venue, venueLabel: loan.venueLabel, explorerUrl: "https://solscan.io" };
+export const loanHistory: LoanHistoryPage = {
+  items: [
+    { ...inLoan, id: "op2", kind: "repay", at: "2026-12-02T09:00:00Z", assets: [], debtUsd6: u(-10), feeUsd6: "0" },
+    { ...inLoan, id: "op1", kind: "open", at: "2026-11-20T10:00:00Z", assets: [{ assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, token: "NVDAx", qty: "0.5" }], token: "NVDAx", qty: "0.5", debtUsd6: u(50), feeUsd6: u(3.12) },
+  ], nextCursor: null, lifetime: { borrowedUsd6: u(50), repaidUsd6: u(10), feesUsd6: u(3.12) },
 };
+export const loanDetail: LoanDetail = { ...loan, usdcFreeUsd6: u(52.4), history: loanHistory.items };
 export const loanMarkets: LoanMarkets = {
   assetId: "co:nvidia", name: "NVIDIA", icon: NVDA_ICON, token: "NVDAx", decimals: 8, freeRaw: "30000000", freeQty: "0.3", priceUsd6: u(182.4),
   lenders: [
-    { venue: "jupiter", label: "Jupiter Lend", maxLtvBps: 7000, liqLtvBps: 8000, rateBps: 445, minBorrowUsd6: u(1.03), availableUsd6: u(412_000), paused: false, recommended: true, setupFeeUsd6: u(3.12) },
-    { venue: "kamino", label: "Kamino Lend", maxLtvBps: 5500, liqLtvBps: 6500, rateBps: 612, minBorrowUsd6: u(1), availableUsd6: u(96_000), paused: false, recommended: false, setupFeeUsd6: u(4.41) },
+    { venue: "jupiter", label: "Jupiter Lend", maxLtvBps: 7000, liqLtvBps: 8000, rateBps: 445, priceUsd6: u(182.4), minBorrowUsd6: u(1.03), availableUsd6: u(412_000), paused: false, recommended: true, setupFeeUsd6: u(3.12) },
+    { venue: "kamino", label: "Kamino Lend", maxLtvBps: 5500, liqLtvBps: 6500, rateBps: 612, priceUsd6: u(182.4), minBorrowUsd6: u(1), availableUsd6: u(96_000), paused: false, recommended: false, setupFeeUsd6: u(4.41) },
+  ],
+};
+
+export const loanStocks: LoanStocks = {
+  stale: false,
+  assets: [
+    { ...loanMarkets, freeValueUsd6: u(54.72) },
+    { assetId: "co:apple", name: "Apple", icon: logo("AAPLx"), token: "AAPLx", decimals: 8, freeRaw: "18000000", freeQty: "0.18", freeValueUsd6: u(42.55), priceUsd6: u(236.41),
+      lenders: [{ ...loanMarkets.lenders[1]!, priceUsd6: u(236.41), recommended: true }] },
+    { assetId: "co:tesla", name: "Tesla", icon: logo("TSLAx"), token: "TSLAx", decimals: 8, freeRaw: "0", freeQty: "0", freeValueUsd6: "0", priceUsd6: u(412.1),
+      lenders: [{ ...loanMarkets.lenders[0]!, priceUsd6: u(412.1) }, { ...loanMarkets.lenders[1]!, priceUsd6: u(412.1), paused: true }] },
   ],
 };
 

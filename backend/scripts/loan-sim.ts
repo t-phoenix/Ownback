@@ -223,6 +223,9 @@ async function appPath() {
   const ob = '42844Gsqzg3gQ1J8BkjADbgtdDAuHjBYiEVAeorJExqs';
   await run('kamino borrow $1.10, existing account, rent carried from step 1', { venue: 'kamino', marketRef: NV_RESERVE, positionRef: '0', decimals: 6, colRaw: 0n, debtUsd6: 1_100_000n }, { usdc: true, setup: { rentLamports: 24_465_280n } }, ob);
   await run('kamino withdraw 0.001 NVDAx', { venue: 'kamino', marketRef: NV_RESERVE, positionRef: '0', decimals: 8, colRaw: -100_000n, debtUsd6: 0n }, { mint: NVDAX }, ob);
+  // Combined stocks (POST /loans/ops with `assets`): a new stock goes in on its own step. In one tx with the borrow Kamino refuses it (6006).
+  const spy = (await (await import('../src/lib/lend/venues.js')).loanMarkets()).find((m) => m.venue === 'kamino' && m.symbol === 'SPYx');
+  if (spy) await run('kamino add a second stock (needs SPYx in the wallet: `insufficient funds` = built fine)', { venue: 'kamino', marketRef: spy.ref, positionRef: '0', decimals: spy.decimals, colRaw: 1_000_000n, debtUsd6: 0n }, {}, ob);
 }
 
 if (process.argv.includes('--app')) {

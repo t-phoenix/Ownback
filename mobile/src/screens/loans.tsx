@@ -6,7 +6,7 @@ import { api, type Loan, type LoanHealth, type LoanLender } from '../../../front
 import { decimalToRaw, dollarsToUsd6, rawToDecimal, usd6ToDollarsInput } from '../../../frontend/lib/amounts';
 import { assetName, toneFor } from '../../../frontend/lib/assets';
 import {
-  LTV_BUFFER_BPS, bps, dropToLiqBps, healthBand, healthLabel, liqPriceUsd6, loanErrorCopy, ltvBps, maxDebtUsd6, monthlyInterestUsd6,
+  LTV_BUFFER_BPS, afterAdding, bps, dropToLiqBps, healthBand, healthLabel, liqPriceUsd6, loanErrorCopy, ltvBps, maxDebtUsd6, monthlyInterestUsd6,
   phaseLabel, runLoanOp, usd6Of, valueOf, type LoanPhase,
 } from '../../../frontend/lib/loans';
 import { fmtUsd6 } from '../../../frontend/lib/money';
@@ -145,15 +145,15 @@ export function Borrow({ assetId, loanId }: { assetId: string; loanId?: string }
 
   const free = BigInt(d?.freeRaw ?? '0');
   const colRaw = more ? 0n : (() => { const r = qty == null ? free : decimalToRaw(qty, d?.decimals ?? 6); return r != null && r <= free ? r : -1n; })();
-  const price = usd6Of(d?.priceUsd6);
+  const price = usd6Of(lender?.priceUsd6) || usd6Of(d?.priceUsd6); // the lender's own price sets its limit
   const addValue = colRaw > 0n ? valueOf(colRaw, d!.decimals, price) : 0n;
   const exKamino = !more && lender?.venue === 'kamino' && lender.loanId ? lender.loanId : undefined;
   const ex = useApi(exKamino ? `loan:${exKamino}` : null, () => api.loan(exKamino!));
   const existing = loan ?? (ex.data && !ex.data.closed ? ex.data : undefined);
   const owedBefore = usd6Of(existing?.owedUsd6), colBefore = usd6Of(existing?.collateralUsd6);
-  const maxLtv = (more ? loan!.maxLtvBps : lender?.maxLtvBps ?? 0) - LTV_BUFFER_BPS;
-  const liq = more ? loan!.liqLtvBps : lender?.liqLtvBps ?? 0;
-  let room = maxDebtUsd6(colBefore + addValue, maxLtv) - owedBefore;
+  const after = afterAdding(existing, more || !lender ? [] : [{ valueUsd6: addValue, maxLtvBps: lender.maxLtvBps, liqLtvBps: lender.liqLtvBps }]);
+  const liq = after.liqLtvBps;
+  let room = after.roomUsd6;
   if (lender && usd6Of(lender.availableUsd6) < room) room = usd6Of(lender.availableUsd6);
   if (room < 0n) room = 0n;
   const fee = more ? 0n : usd6Of(lender?.setupFeeUsd6);
@@ -229,7 +229,7 @@ export function Borrow({ assetId, loanId }: { assetId: string; loanId?: string }
       <Card>
         <Field label="Borrow (USDC)" hint={`max ${fmtUsd6(room.toString())}`} keyboardType="decimal-pad" value={amt ?? usd6ToDollarsInput(defAmt.toString())} onChangeText={setAmt} editable={!phase && room > 0n} />
         <Chips>{[25, 50, 75, 100].map(p => <Chip key={p} label={p === 100 ? 'Max' : `${p}%`} onPress={() => step(p)} disabled={!!phase || room <= 0n} />)}</Chips>
-        <LtvMeter ltv={ltv} max={maxLtv + LTV_BUFFER_BPS} liq={liq} />
+        <LtvMeter ltv={ltv} max={after.maxLtvBps} liq={liq} />
         <HStack><HealthPill h={band} /><T v="small" style={{ flex: 1 }}>{band === 'safe' ? 'Plenty of room if prices dip.' : band === 'watch' ? 'A normal dip could put this at risk.' : 'A small drop could sell your stock.'}</T></HStack>
       </Card>
       <Card>

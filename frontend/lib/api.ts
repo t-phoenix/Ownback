@@ -60,7 +60,7 @@ const send = <T,>(method: string, p: string, body?: unknown, idempotent = false)
 
 /* ───────── Types (subset of api-contract.md the UI reads) ───────── */
 
-export type Me = { id: string; authKind: "privy" | "seed"; email?: string; displayName: string; evmAddress?: string; solAddress?: string; referralCode: string; onboarded: boolean; rewards?: boolean };
+export type Me = { id: string; authKind: "privy" | "seed"; email?: string; displayName: string; evmAddress?: string; solAddress?: string; referralCode: string; onboarded: boolean; rewards?: boolean; loans?: boolean };
 export type Balance = { totalUsd6: Usd6; byType: { stocksCommodities: Usd6; stablecoins: Usd6; crypto: Usd6 }; stale: boolean; pricesAt: string; usdc: { freeUsd6: Usd6; inJarsUsd6: Usd6; arrivingUsd6: Usd6 }; loansOwedUsd6?: Usd6 };
 export type ReceiptStatus = "bought" | "in_jar" | "needs_review" | "fallback";
 export type ReceiptRow = { id: string; shop: string; item: string; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6; icon?: string; category?: string };
@@ -118,7 +118,8 @@ export type MarketDetail = {
   links: { mint: string; issuer?: string }; priceUsd6: Usd6 | null; priceAt: string | null; change24hBps: number | null; liquidityUsd6: Usd6 | null; volume24hUsd6: Usd6 | null; usMarket: UsMarket;
   /** D47: every exchange it trades on (pools of USDC/USDT/SOL ≥ $1k); `quotable` = Ownback can buy or sell there. */
   exchanges?: ExchangeRow[]; thin?: boolean | null; chartPool?: { dex: string; url: string };
-  position: { qty: string; valueUsd6: Usd6; avgCostUsd6: Usd6; pnlUsd6?: string; pnlBps?: number } | null;
+  /** `qty` counts stock locked in loans (D49); `freeQty` is what can be sold. */
+  position: { qty: string; freeQty?: string; freeValueUsd6?: Usd6; valueUsd6: Usd6; avgCostUsd6: Usd6; pnlUsd6?: string; pnlBps?: number } | null;
   tradable: { buy: boolean; sell: boolean; reason?: "no_route" | "relay_off" | "feature_off" | "nothing_held" };
   funds: { solanaUsdcUsd6: Usd6; arcUsdcUsd6: Usd6; maxBuyUsd6: Usd6 };
   recent: MarketTrade[];
@@ -160,17 +161,20 @@ export type GmailState = { state: "none" | "no_access" | "scanning" | "found" | 
 /* D49 loans: Usd6 strings, LTVs and rates in basis points. */
 export type LoanHealth = "safe" | "watch" | "at_risk";
 export type LoanVenue = "jupiter" | "kamino";
-export type LoanCollateral = { assetId: string; name: string; icon?: string; token: string; qty: string; raw: string; decimals: number; valueUsd6: Usd6; priceUsd6: Usd6; withdrawableRaw: string };
-export type Loan = { loanId: string; venue: LoanVenue; venueLabel: string; account?: string; explorerUrl?: string; collateral: LoanCollateral[]; collateralUsd6: Usd6; owedUsd6: Usd6; principalUsd6: Usd6; interestUsd6: Usd6; rateBps: number; ltvBps: number; maxLtvBps: number; liqLtvBps: number; health: LoanHealth; dropToLiqBps: number; borrowRoomUsd6: Usd6; liqPriceUsd6?: Usd6; openedAt?: string };
-export type Loans = { enabled: boolean; loans: Loan[]; owedUsd6: Usd6 };
-export type LoanHistory = { id: string; kind: LoanOpKind; at: string; token?: string; qty?: string; debtUsd6: string; feeUsd6: Usd6; explorerUrl?: string };
+export type LoanCollateral = { assetId: string; name: string; icon?: string; token: string; qty: string; raw: string; decimals: number; valueUsd6: Usd6; priceUsd6: Usd6; maxLtvBps: number; liqLtvBps: number; withdrawableRaw: string };
+export type Loan = { loanId: string; venue: LoanVenue; venueLabel: string; account?: string; explorerUrl?: string; collateral: LoanCollateral[]; collateralUsd6: Usd6; owedUsd6: Usd6; principalUsd6: Usd6; interestUsd6: Usd6; rateBps: number; ltvBps: number; maxLtvBps: number; liqLtvBps: number; health: LoanHealth; dropToLiqBps: number; borrowLimitUsd6: Usd6; borrowRoomUsd6: Usd6; liqPriceUsd6?: Usd6; openedAt?: string };
+export type Loans = { enabled: boolean; loans: Loan[]; owedUsd6: Usd6; /** Lenders that didn't answer: their loans are missing here. */ down?: string[] };
+export type LoanHistory = { id: string; loanId: string; venue: LoanVenue; venueLabel: string; kind: LoanOpKind; at: string; assets: { assetId: string; name: string; icon?: string; token: string; qty: string }[]; token?: string; qty?: string; debtUsd6: string; feeUsd6: Usd6; /** Stopped before its last step. */ partial?: boolean; explorerUrl?: string };
+export type LoanHistoryPage = { items: LoanHistory[]; nextCursor: string | null; lifetime?: { borrowedUsd6: Usd6; repaidUsd6: Usd6; feesUsd6: Usd6 } };
 export type LoanDetail = (Loan & { closed?: undefined } | { loanId: string; closed: true }) & { usdcFreeUsd6: Usd6 | null; history: LoanHistory[] };
-export type LoanLender = { venue: LoanVenue; label: string; maxLtvBps: number; liqLtvBps: number; rateBps: number; minBorrowUsd6: Usd6; availableUsd6: Usd6; paused: boolean; recommended: boolean; setupFeeUsd6: Usd6; loanId?: string };
+export type LoanLender = { venue: LoanVenue; label: string; maxLtvBps: number; liqLtvBps: number; rateBps: number; priceUsd6: Usd6; minBorrowUsd6: Usd6; availableUsd6: Usd6; paused: boolean; recommended: boolean; setupFeeUsd6: Usd6; loanId?: string };
 export type LoanMarkets = { assetId: string; name: string; icon?: string; token: string; decimals: number; freeRaw: string; freeQty: string; priceUsd6: Usd6; lenders: LoanLender[] };
+export type LoanStock = LoanMarkets & { freeValueUsd6: Usd6 };
+export type LoanStocks = { assets: LoanStock[]; stale: boolean };
 export type LoanOpKind = "open" | "borrow" | "repay" | "add" | "withdraw" | "close";
-export type LoanOpBody = { kind: LoanOpKind; venue?: LoanVenue; assetId?: string; loanId?: string; colQty?: string; usd6?: Usd6; all?: boolean; maxFeeUsd6?: Usd6 };
+export type LoanOpBody = { kind: LoanOpKind; venue?: LoanVenue; assetId?: string; assets?: { assetId: string; colQty?: string }[]; loanId?: string; colQty?: string; usd6?: Usd6; all?: boolean; maxFeeUsd6?: Usd6 };
 export type LoanOpStart = { opId: string; status?: "done"; loanId?: string; step: number; steps: number; feeUsd6?: Usd6; action?: SolAction };
-export type LoanOpSubmit = { status: "done"; loanId: string; explorerUrl: string; usdcDeltaUsd6: string } | { status: "next"; step: number; steps: number; explorerUrl: string; action: SolAction };
+export type LoanOpSubmit = { status: "done"; loanId: string; explorerUrl: string; usdcDeltaUsd6: string } | { status: "next"; loanId: string; step: number; steps: number; explorerUrl: string; action: SolAction };
 
 /* Rewards (docs/20-rewards.md): points as digit strings, 1,000 points = $1. */
 export type RewardKind = "x_connect" | "x_follow" | "x_engage" | "receipt_add" | "hold" | "buy_keep" | "referral" | "link_review";
@@ -195,7 +199,7 @@ export type RewardHistory = { items: RewardEntry[]; nextCursor: string | null };
 
 export type AdminRewardSettings = { redeemOpen: boolean; minRedeemPoints: number; autoApproveUsd6: Usd6; userDailyUsd6: Usd6; totalDailyUsd6: Usd6; poolWarnUsd6: Usd6; minAccountAgeDays: number; checksPerDay: number; graceHours: number; leaderboardOn: boolean; tiers: RewardTier[] };
 export type AdminCampaignInput = { title: string; body: string; status: "draft" | "live" | "paused" | "ended"; hidden: boolean; points: number; maxUsers: number | null; maxPoints: number | null; perUser: number; per: "once" | "day" | "week" | "month"; inviteOnly: boolean; tierBonus: boolean; params: Record<string, unknown>; startsAt: string; endsAt: string | null; sort: number };
-export type AdminCampaign = AdminCampaignInput & { id: string; kind: RewardKind; users: number; done: number; pointsOut: string };
+export type AdminCampaign = AdminCampaignInput & { id: string; kind: RewardKind; users: number; done: number; running: number; pointsOut: string };
 export type AdminPool = { level: "off" | "unknown" | "ok" | "low" | "urgent" | "mismatch"; balanceUsd6?: Usd6; promisedUsd6: Usd6; freeUsd6?: string; daysLeft?: number | null; owedPointsUsd6: Usd6; address?: string; signerGasUsd6?: Usd6; signerOk?: boolean; paused?: boolean };
 export type AdminRewards = {
   settings: AdminRewardSettings; pool: AdminPool; x: { missing: string[]; account: string | null; broken: boolean; lastError: { at: string; message: string } | null }; alertsSet: boolean;
@@ -312,6 +316,9 @@ export const api = {
   confirmSubmitted: (id: string, txHash?: string) => send<Purchase>("POST", `/purchases/${id}/confirm/submitted`, txHash ? { txHash } : {}),
   exportData: () => get<unknown>("/me/export"),
   loans: () => get<Loans>("/loans"),
+  loansAll: () => get<Loans>("/loans?all=1"),
+  loanStocks: () => get<LoanStocks>("/loans/markets"),
+  loanHistory: (before?: string) => get<LoanHistoryPage>(`/loans/history${before ? `?before=${before}` : ""}`),
   loanMarkets: (assetId: string) => get<LoanMarkets>(`/loans/markets?assetId=${encodeURIComponent(assetId)}`),
   loan: (loanId: string) => get<LoanDetail>(`/loans/${encodeURIComponent(loanId)}`),
   loanOp: (b: LoanOpBody) => send<LoanOpStart>("POST", "/loans/ops", b, true),

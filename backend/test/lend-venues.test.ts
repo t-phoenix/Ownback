@@ -8,7 +8,7 @@ vi.mock('../src/lib/jupiter-swap.js', async (orig) => ({
   ...(await orig<typeof import('../src/lib/jupiter-swap.js')>()),
   solRpc: () => ({ getMultipleAccountsInfo: async () => accounts }),
 }));
-const { loanMarkets, loanPositions, lenderInstructions, MIN_I128, _resetLendCache } = await import('../src/lib/lend/venues.js');
+const { loanMarkets, loanPositions, readPositions, lenderInstructions, MIN_I128, _resetLendCache } = await import('../src/lib/lend/venues.js');
 
 const NVDAX = 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh';
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -53,6 +53,28 @@ describe('D49 lender adapters', () => {
     expect(p[0]).toMatchObject({ ref: '80:1162', debtUsd6: 19_967_407n, maxLtvBps: 6_500, liqLtvBps: 7_500 });
     expect(p[0]!.collateral[0]).toMatchObject({ assetId: 'co:nvidia', raw: 165_316_863n });
     expect(p[0]!.collateralUsd6).toBe(215_150_948n); // 1.65316863 × $130.144587…
+  });
+
+  it('prices Kamino stock now, not at the account\'s last on-chain refresh, and keeps each stock\'s own limits', async () => {
+    accounts = [{ owner: KLEND, data: reserveData(55, 65) }, { owner: KLEND, data: reserveData(80, 90) }];
+    const priced = [{ ...kMetrics[0]!, totalSupply: '1000', totalSupplyUsd: '136000' }, kMetrics[1]!];
+    // Shaped like the live answer of 23 Dec: marketValueSf was $586.40 while the fresh total was $543.78.
+    const ob = { obligationAddress: 'ob', state: { deposits: [{ depositReserve: R_NV, depositedAmount: '399836985', marketValueSf: '676071106975336891863' }] },
+      refreshedStats: { borrowLimit: '299.07', userTotalBorrow: '100', userTotalCollateralDeposit: '543.778299', liquidationLtv: '0.65' } };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('borrow/vaults') ? json([]) : String(url).includes('borrow/positions') ? json([]) : String(url).includes('/obligations') ? json([ob]) : json(priced))));
+    _resetLendCache();
+    const [p] = await loanPositions('3x86a8mi6ryFNYjAr822YSh6KRGq1YGBJLxoUjx2VUYh');
+    expect(p).toMatchObject({ collateralUsd6: 543_778_299n, limitUsd6: 299_070_000n, debtUsd6: 100_000_000n });
+    expect(p!.collateral[0]).toMatchObject({ valueUsd6: 543_778_299n, maxLtvBps: 5_500, liqLtvBps: 6_500 });
+  });
+
+  it('one lender down: the other still shows, and anything that acts on loans refuses', async () => {
+    accounts = [{ owner: KLEND, data: reserveData(55, 65) }, { owner: KLEND, data: reserveData(80, 90) }];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('borrow/vaults') ? json([vault80]) : String(url).includes('borrow/positions') ? json([{ id: 1, vaultId: 80, supply: '100000000', borrow: '1000000' }]) : json({}, 503))));
+    _resetLendCache();
+    const r = await readPositions('3x86a8mi6ryFNYjAr822YSh6KRGq1YGBJLxoUjx2VUYh');
+    expect(r).toMatchObject({ down: ['kamino'], positions: [{ venue: 'jupiter' }] });
+    await expect(loanPositions('3x86a8mi6ryFNYjAr822YSh6KRGq1YGBJLxoUjx2VUYh')).rejects.toMatchObject({ code: 'UPSTREAM' });
   });
 
   it('asks Jupiter for repay-all + withdraw-all with the MIN_I128 sentinel and rejects foreign programs', async () => {

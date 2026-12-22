@@ -156,11 +156,13 @@ Move to Arc (D31, `chain = 'arc'`): **signing** (Solana burn built, relay-signed
 ## 8c · Loan op (`loan_ops.status`, D49)
 
 ```
-**signing** (lender step built, relay-signed) --user signs, sent--> **sent** --confirmed--> next step? **signing** (Kamino's first loan: deposit, then borrow) : **done** (col_raw / debt_usd6 from the tx deltas)
-**signing/sent** --error--> **failed** (`error` stored; nothing moved unless the tx landed)
+**signing** (lender step built, relay-signed) --user signs, sent--> **sent** --confirmed--> next step? **signing** (Kamino: one deposit per new stock, then the borrow; close: one per stock) : **done** (each step's tx deltas are added to col_raw / debt_usd6 as it lands)
+**signing** --the user starts another op--> **failed** (never sent, so nothing moved in this step)
+**sent** --no answer in time--> stays **sent**; looked up again after 2 min, **failed** only when the chain refused it or still has no trace after 3 min
+**signing/sent** --error--> **failed** (`error` stored). `step` > 0 means earlier steps landed: they count in the book and show in history as `partial`
 ```
 
-`kind` = `open` · `borrow` · `repay` · `add` · `withdraw` · `close`. The loan itself has no status: it is open while the lender reports collateral or debt (`loans.closed_at` is set by `close`).
+Only a **sent** op blocks the next one (`busy`). `kind` = `open` · `borrow` · `repay` · `add` · `withdraw` · `close`. The loan itself has no status: it is open while the lender reports collateral or debt (`loans.closed_at` is set by `close`).
 
 ## 9 · Session
 

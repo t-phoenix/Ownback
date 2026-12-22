@@ -13,6 +13,7 @@ import {
 import { ApiError } from '../shared/errors.js';
 import { DEFAULT_MAX_FEE_BPS } from '../shared/timing.js';
 import { ownbackFee, ownbackFeeAccount } from './fees.js';
+import { base58Encode } from './solana-ata.js';
 import { jupiterBuildSwap, jupiterQuote, jupiterQuoteTry, scrubWhy, SOL_USDC, type JupiterQuote } from './jupiter-price.js';
 
 export function loadRelay(): Keypair | null {
@@ -213,6 +214,11 @@ export async function confirmSig(sig: string, tries = 60): Promise<void> {
     await new Promise((r) => setTimeout(r, 1000));
   }
   throw new ApiError('TX_NOT_FOUND', { chain: 'solana', sig });
+}
+
+/** The id a signed tx will have on chain (its first signature), known before it is sent. */
+export function txIdOf(signedBase64: string): string | null {
+  try { return base58Encode(VersionedTransaction.deserialize(Buffer.from(signedBase64, 'base64')).signatures[0]!); } catch { return null; }
 }
 
 /** Accept the user-signed tx only if it is the exact message we built, then send and confirm it. */

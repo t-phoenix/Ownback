@@ -57,6 +57,8 @@ export async function runRewards(now = new Date()): Promise<Date | null> {
   try {
     const s = await settings();
     await easeHolds();
+    // The invited friend deleted their account, so their clock is gone: give the spot back.
+    await sql`UPDATE reward_claims r SET state = 'rejected', reason = 'not_reached', decided_at = now() FROM reward_campaigns c WHERE c.id = r.campaign_id AND r.state = 'pending' AND c.kind IN ('hold', 'buy_keep', 'referral') AND NOT EXISTS (SELECT 1 FROM reward_holds h WHERE h.claim_id = r.id)`;
     await syncActions();
     await checkX(now);
     if ((await xState()).broken) await alertOnce('x', 'Ownback rewards: our X sign-in ended, so X tasks wait for review. Open Admin → Rewards and connect X again.');
@@ -71,7 +73,7 @@ export async function runRewards(now = new Date()): Promise<Date | null> {
     await watchPool();
     await sql`DELETE FROM reward_readings WHERE at < now() - interval '400 days'`;
     const [next] = await sql<{ at: Date | null }[]>`
-      SELECT LEAST((SELECT min(next_check_at) FROM reward_claims WHERE state = 'pending'), (SELECT min(next_check_at) FROM reward_holds WHERE state IN ('waiting', 'active', 'below')),
+      SELECT LEAST((SELECT min(r.next_check_at) FROM reward_claims r JOIN reward_users u ON u.user_id = r.user_id AND NOT u.blocked WHERE r.state = 'pending'), (SELECT min(next_check_at) FROM reward_holds WHERE state IN ('waiting', 'active', 'below')),
         (SELECT now() + interval '5 minutes' FROM reward_redemptions WHERE state = 'sending' LIMIT 1)) AS at`;
     const slot = nextSlot(now, s.checks_per_day);
     return next?.at && next.at < slot ? next.at : slot;

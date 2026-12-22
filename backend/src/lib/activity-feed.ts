@@ -98,7 +98,7 @@ export function eventItem(r: { id: string; kind: string; payload: Record<string,
   }
   if (r.kind.startsWith('loan_')) {
     const usd = digits(p.usd6) ?? 0n;
-    return { ...base, category: 'loan', title: loanTitle(r.kind, usd, assetId ? assetDisplayName(assetId) : 'your stock'), body: assetId ? assetDisplayName(assetId) : '',
+    return { ...base, category: 'loan', title: loanTitle(r.kind, usd, assetId ? `${assetDisplayName(assetId)}${Number(p.more) > 0 ? ` and ${Number(p.more)} more` : ''}` : 'your stock'), body: assetId ? assetDisplayName(assetId) : '',
       ...(usd !== 0n ? { amountUsd6: String(usd) } : {}), ...(assetId ? { asset: feedAsset(assetId) } : {}), ...(typeof p.tx === 'string' ? { txUrl: EXPLORER.solTx(p.tx) } : {}) };
   }
   if (r.kind.startsWith('reward_')) {

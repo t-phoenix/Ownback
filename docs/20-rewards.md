@@ -37,6 +37,23 @@ Tapping Start copies the amount and the days into that person's goal. Afterwards
 - **Easier** (less money, fewer days) reaches everyone already on it at once, and they're read again right away. Raising it later doesn't undo that.
 - **Harder** counts only for people who start later. Nobody's promise gets worse.
 
+### What each button does to people
+
+`/admin/rewards` says this before anything changes, with the number of people in progress (words: `frontend/lib/reward-effects.ts`).
+
+| Action | People in progress | New people | Points already given |
+|---|---|---|---|
+| Change the points | Keep the number they started with | Get the new number | Stay |
+| Less money or fewer days | Get it at once; some may be paid right away. Can't be taken back | Get it | Stay |
+| More money or more days | Keep what they started with | Get it | Stay |
+| Fewer spots or a smaller budget | Nobody is thrown out | See "Full" | Stay |
+| Pause | Days keep counting, and they get paid | See "Paused", can't start | Stay |
+| End, or the end date passes | Days keep counting, and they get paid | Don't see it | Stay |
+| Hide | Still see it | Don't see it. Receipts, buys and X accounts still earn: pause to stop that | Stay |
+| Earlier start date | — | Receipts and buys since then earn too | Stay |
+
+Receipts added while a campaign is paused count once it goes on again. To leave the pause out, move the start date. A campaign can't go live after its own end date, or back to a draft once somebody is in it.
+
 ## Maturity: "keep $X for N days"
 
 **What counts.** Net portfolio value = USDC on Arc + USDC on Solana + SOL + every verified token we list (xStocks, Ondo and later ones, including collateral), at live prices, **minus loans owed**. It's the same reading as Home, so any asset added to `assets.ts` counts with no change here. Borrowed money never counts.

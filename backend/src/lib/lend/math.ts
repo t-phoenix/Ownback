@@ -72,13 +72,31 @@ export function valueOf(raw: bigint, decimals: number, priceUsd6: bigint): bigin
   return (raw * priceUsd6) / 10n ** BigInt(decimals);
 }
 
-/** Largest collateral (raw) that can leave while staying at or under max LTV. */
-export function withdrawableRaw(collateralRaw: bigint, decimals: number, priceUsd6: bigint, debtUsd6: bigint, maxLtvBps: number): bigint {
-  if (debtUsd6 <= 0n) return collateralRaw;
-  if (priceUsd6 <= 0n || maxLtvBps <= 0) return 0n;
-  // keep ≥ debt ÷ maxLtv of value, rounded up
-  const keepUsd6 = (debtUsd6 * 10_000n + BigInt(maxLtvBps) - 1n) / BigInt(maxLtvBps);
-  const keepRaw = (keepUsd6 * 10n ** BigInt(decimals) + priceUsd6 - 1n) / priceUsd6;
-  const free = collateralRaw - keepRaw;
-  return free > 0n ? free : 0n;
+/** Keep borrows 0.5 points under the lender's max: a price can move between our read and the lender's. */
+export const LTV_BUFFER_BPS = 50;
+
+/** What a stock adds to a loan's limit: value × its own max LTV, less the buffer. Not rounded, so parts add up. */
+export function limitPart(valueUsd6: bigint, maxLtvBps: number): bigint {
+  return (valueUsd6 * BigInt(Math.max(0, maxLtvBps - LTV_BUFFER_BPS))) / 10_000n;
+}
+
+/** What can still be borrowed under a limit that is already the sum of its parts, in whole cents. */
+export function roomUnder(limitUsd6: bigint, debtUsd6: bigint): bigint {
+  const room = (limitUsd6 / 10_000n) * 10_000n - debtUsd6;
+  return room > 0n ? room : 0n;
+}
+
+/** Value-weighted LTV of a mix of stocks: how a combined loan's max and sell-off point are worked out. Rounded down. */
+export function blendBps(parts: { valueUsd6: bigint; bps: number }[]): number {
+  const total = parts.reduce((t, p) => t + p.valueUsd6, 0n);
+  return total <= 0n ? 0 : Number(parts.reduce((t, p) => t + p.valueUsd6 * BigInt(p.bps), 0n) / total);
+}
+
+/** Most of one stock (raw) that can leave while the whole loan stays inside its limit. Other stocks keep counting. */
+export function withdrawableRaw(raw: bigint, valueUsd6: bigint, maxLtvBps: number, limitUsd6: bigint, debtUsd6: bigint): bigint {
+  if (debtUsd6 <= 0n) return raw;
+  const spare = limitUsd6 - debtUsd6;
+  if (spare <= 0n || valueUsd6 <= 0n || maxLtvBps <= LTV_BUFFER_BPS) return 0n;
+  const out = (spare * 10_000n * raw) / (BigInt(maxLtvBps - LTV_BUFFER_BPS) * valueUsd6);
+  return out < raw ? out : raw;
 }

@@ -9,6 +9,7 @@ import { ReceiveCard } from "./funds";
 import { api, ApiError, type HoldingRow as Row, type MoveProgress } from "../lib/api";
 import { signAction } from "../lib/sign-action";
 import { errorCopy } from "../lib/copy";
+import { useSession } from "./session-context";
 import { useApi, refreshAll } from "../lib/use-api";
 import { assetName, toneFor } from "../lib/assets";
 import { centsOf, fmtUsd6 } from "../lib/money";
@@ -21,9 +22,12 @@ export const holdingName = (h: Row) => isUsd(h.assetId) || h.assetId === "sol" ?
 /** Everything you can do with one asset you hold. Send, Buy and Sell open their screens; Receive and Bridge open right here. */
 export function AssetActions({ h }: { h: Row }) {
   const { navigate } = useApp();
+  const { me } = useSession();
   const [view, setView] = useState<"receive" | "bridge" | null>(null);
   const id = h.assetId, usd = isUsd(id), stock = !usd && id !== "sol";
   const enc = encodeURIComponent(id);
+  const lend = useApi(me?.loans && stock ? "loanstocks" : null, api.loanStocks);
+  const lendable = !!lend.data?.assets.some(s => s.assetId === id);
   const free = h.freeQty ?? h.qty; // shares locked in a loan can't move
   const has = usd ? BigInt(h.valueUsd6 || "0") > 0n : !!free && !/^0*\.?0*$/.test(free);
   const sendKey = id === "usdc" ? "arc" : id === "usdc-sol" ? "sol" : id === "sol" ? "sol-native" : enc;
@@ -32,6 +36,7 @@ export function AssetActions({ h }: { h: Row }) {
       { icon: "buy" as const, label: "Buy", go: () => navigate(marketsOn ? `/markets/${enc}?trade=buy` : `/buy/review?asset=${enc}`) },
       { icon: "sell" as const, label: "Sell", go: () => navigate(marketsOn ? `/markets/${enc}?trade=sell` : `/sell/review/${enc}`), off: !has || BigInt(h.valueUsd6 || "0") <= 0n },
     ] : []),
+    ...(stock && me?.loans && (lendable || lend.loading) ? [{ icon: "borrow" as const, label: "Borrow", go: () => navigate(`/borrow?asset=${enc}`), off: !lendable || !has }] : []),
     { icon: "send", label: "Send", go: () => navigate(`/send?asset=${sendKey}`), off: !has },
     { icon: "receive", label: "Receive", go: () => setView(v => v === "receive" ? null : "receive"), on: view === "receive" },
     { icon: "bridge", label: "Bridge", go: () => setView(v => v === "bridge" ? null : "bridge"), off: id !== "usdc-sol" || !has, on: view === "bridge" },
@@ -40,7 +45,7 @@ export function AssetActions({ h }: { h: Row }) {
     : id === "sol" ? "SOL stays on Solana. It pays network fees if you choose to pay gas yourself."
     : stock ? `${h.token ?? "This token"} exists on Solana only, so it can't be bridged.` : null;
   return <>
-    <div className="act-grid" style={{ gridTemplateColumns: `repeat(${acts.length}, minmax(0, 1fr))` }}>
+    <div className={`act-grid ${acts.length > 5 ? "six" : ""}`} style={acts.length > 5 ? undefined : { gridTemplateColumns: `repeat(${acts.length}, minmax(0, 1fr))` }}>
       {acts.map(a => <button key={a.label} className={`act-tile ${a.on ? "on" : ""}`} disabled={a.off} aria-expanded={a.label === "Receive" || a.label === "Bridge" ? !!a.on : undefined} onClick={a.go}><ColorIcon name={a.icon} size={38} /><span>{a.label}</span></button>)}
     </div>
     {why && !view && <p className="fineprint center">{why}</p>}
@@ -62,6 +67,7 @@ export function AssetSheet({ row, onClose }: { row: Row | null; onClose: () => v
         <PriceTag token={row.token} usd6={row.price?.usd6PerUnit} />
       </div>
       <AssetActions key={row.assetId} h={row} />
+      {row.lockedQty && <button className="row asset-more" onClick={() => navigate("/loans")}><span className="row-main"><span className="row-title">{row.lockedQty} {row.token} in a loan</span><span className="row-sub">See what you owe, repay, or take it back</span></span><ChevronRight size={16} className="row-chev" /></button>}
       {!usd && row.assetId !== "sol" && <button className="row asset-more" onClick={() => navigate(`/holdings/${encodeURIComponent(row.assetId)}`)}><span className="row-main"><span className="row-title">Details and proof</span><span className="row-sub">What you paid, your last buy, and its on-chain trail</span></span><ChevronRight size={16} className="row-chev" /></button>}
     </>}
   </Sheet>;

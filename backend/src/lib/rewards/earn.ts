@@ -38,7 +38,8 @@ async function book(campaignId: string, userId: string, ref: string, at: Date, r
 export async function syncActions(userId?: string): Promise<number> {
   const sql = getSql();
   const me = userId ? sql`AND ru.user_id = ${userId}::uuid` : sql``;
-  const live = sql`c.status = 'live' AND c.starts_at <= now() AND (c.ends_at IS NULL OR c.ends_at > now()) AND NOT ru.blocked ${me}`;
+  const live = sql`c.status = 'live' AND c.starts_at <= now() AND (c.ends_at IS NULL OR c.ends_at > now()) AND NOT ru.blocked ${me}
+    AND (NOT c.invite_only OR EXISTS (SELECT 1 FROM reward_invites i WHERE i.campaign_id = c.id AND i.user_id = ru.user_id))`;
   let n = 0;
 
   // Someone who connected X before this campaign went live still gets it.
@@ -131,7 +132,9 @@ export async function claimCampaign(userId: string, campaignId: string, b: { act
     const [running] = await sql<{ id: string }[]>`SELECT id FROM reward_claims WHERE campaign_id = ${c.id}::uuid AND user_id = ${userId}::uuid AND state = 'pending'`;
     if (running) return { state: 'pending', claimId: running.id };
     const { minUsd6, days } = minOf(c);
-    const h = await startHold({ campaignId: c.id, userId, subjectId: userId, ref: period, minRaw: minUsd6, days });
+    // The second goal in the same period needs its own name; a refused one is started again under the old name.
+    const [had] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM reward_claims WHERE campaign_id = ${c.id}::uuid AND user_id = ${userId}::uuid AND state <> 'rejected' AND split_part(ref, '#', 1) = ${period}`;
+    const h = await startHold({ campaignId: c.id, userId, subjectId: userId, ref: had!.n ? `${period}#${had!.n + 1}` : period, minRaw: minUsd6, days });
     await readWallet(userId);
     return { state: 'pending', claimId: h.claimId };
   }

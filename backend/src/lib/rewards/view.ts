@@ -7,14 +7,14 @@ import { POINTS_PER_USD, xActions, type XAction } from './config.js';
 import type { Redemption } from './redeem.js';
 import { closedReason, ensureUser, periodStart, settings, tierOf, type Campaign, type Claim } from './store.js';
 
-type Counted = Campaign & { taken: number; done: number; points_out: string };
+type Counted = Campaign & { taken: number; done: number; running: number; points_out: string };
 let cached: { at: number; rows: Counted[] } | null = null;
 /** Campaigns with their counts. The same for everyone, so one read serves all visitors for 15 s. */
 export async function campaigns(fresh = false): Promise<Counted[]> {
   if (!fresh && cached && Date.now() - cached.at < 15_000) return cached.rows;
   const rows = await getSql()<Counted[]>`
-    SELECT c.*, COALESCE(n.taken, 0)::int AS taken, COALESCE(n.done, 0)::int AS done, COALESCE(n.points_out, 0)::text AS points_out
-    FROM reward_campaigns c LEFT JOIN (SELECT campaign_id, count(DISTINCT user_id) AS taken, count(*) FILTER (WHERE state = 'approved') AS done, sum(points) AS points_out
+    SELECT c.*, COALESCE(n.taken, 0)::int AS taken, COALESCE(n.done, 0)::int AS done, COALESCE(n.running, 0)::int AS running, COALESCE(n.points_out, 0)::text AS points_out
+    FROM reward_campaigns c LEFT JOIN (SELECT campaign_id, count(DISTINCT user_id) AS taken, count(*) FILTER (WHERE state = 'approved') AS done, count(DISTINCT user_id) FILTER (WHERE state <> 'approved') AS running, sum(points) AS points_out
       FROM reward_claims WHERE state <> 'rejected' GROUP BY 1) n ON n.campaign_id = c.id ORDER BY c.sort, c.created_at`;
   cached = { at: Date.now(), rows: [...rows] };
   return cached.rows;
@@ -45,7 +45,7 @@ export async function leaderboard(userId: string, n: number) {
 
 export async function totals(userId: string) {
   const [t] = await getSql()<{ earned: string; balance: string; pending: string; redeemed: string; to_claim: string; in_review: string; claimed: string }[]>`
-    SELECT COALESCE(sum(points) FILTER (WHERE kind IN ('earn', 'adjust')), 0)::text AS earned, COALESCE(sum(points), 0)::text AS balance,
+    SELECT (COALESCE(sum(points), 0) + r.redeemed)::text AS earned, COALESCE(sum(points), 0)::text AS balance,
       (SELECT COALESCE(sum(points), 0) FROM reward_claims WHERE user_id = ${userId}::uuid AND state IN ('pending', 'review'))::text AS pending,
       r.redeemed::text, r.to_claim::text, r.in_review::text, r.claimed::text
     FROM (SELECT COALESCE(sum(points) FILTER (WHERE state <> 'rejected'), 0) AS redeemed, COALESCE(sum(usd6) FILTER (WHERE state IN ('claimable', 'sending')), 0) AS to_claim,
@@ -55,7 +55,8 @@ export async function totals(userId: string) {
   return { earnedPoints: t!.earned, balancePoints: t!.balance, redeemablePoints: redeemable.toString(), pendingPoints: t!.pending, redeemedPoints: t!.redeemed, reviewUsd6: t!.in_review, toClaimUsd6: t!.to_claim, claimedUsd6: t!.claimed };
 }
 
-type HoldRow = Claim & { created_at: Date; occurred_at: Date; h_state: string | null; ok_seconds: string | null; need_seconds: string | null; min_raw: string | null; value_raw: string | null; asset_id: string | null; low_since: Date | null; last_ok_at: Date | null; checked_at: Date | null };
+type HoldRow = Claim & { created_at: Date; occurred_at: Date; h_state: string | null; ok_seconds: string | null; need_seconds: string | null; min_raw: string | null; value_raw: string | null; asset_id: string | null; low_since: Date | null; last_ok_at: Date | null; checked_at: Date | null; own: boolean | null };
+/** A friend's money is theirs to know: for invites only the state and the days are shown. */
 function holdJson(r: HoldRow, graceHours: number) {
   if (!r.h_state) return undefined;
   const need = Number(r.need_seconds), ok = Number(r.ok_seconds);
@@ -65,7 +66,7 @@ function holdJson(r: HoldRow, graceHours: number) {
     ...(r.h_state === 'active' && r.last_ok_at ? { finishAt: new Date(r.last_ok_at.getTime() + (need - ok) * 1000).toISOString() } : {}),
     ...(r.h_state === 'below' && r.low_since ? { topUpBy: new Date(r.low_since.getTime() + graceHours * 3_600_000).toISOString() } : {}),
     ...(r.checked_at ? { checkedAt: r.checked_at.toISOString() } : {}),
-    ...(r.asset_id ? { asset: assetDisplayName(r.asset_id) } : { minUsd6: min.toString(), ...(value !== null ? { valueUsd6: value.toString(), addUsd6: (min > value ? min - value : 0n).toString() } : {}) }),
+    ...(r.asset_id ? { asset: assetDisplayName(r.asset_id) } : { minUsd6: min.toString(), ...(value !== null && r.own ? { valueUsd6: value.toString(), addUsd6: (min > value ? min - value : 0n).toString() } : {}) }),
   };
 }
 
@@ -80,7 +81,7 @@ export async function rewardsPage(user: AuthedUser) {
   const [u, s, all] = await Promise.all([ensureUser(sql, user.id), settings(), campaigns()]);
   const [t, mine, invites, open, tier, top] = await Promise.all([
     totals(user.id),
-    sql<HoldRow[]>`SELECT r.*, h.state AS h_state, h.ok_seconds, h.need_seconds, h.min_raw, h.value_raw, h.asset_id, h.low_since, h.last_ok_at, h.checked_at
+    sql<HoldRow[]>`SELECT r.*, h.state AS h_state, h.ok_seconds, h.need_seconds, h.min_raw, h.value_raw, h.asset_id, h.low_since, h.last_ok_at, h.checked_at, h.subject_id = r.user_id AS own
       FROM reward_claims r LEFT JOIN reward_holds h ON h.claim_id = r.id WHERE r.user_id = ${user.id}::uuid ORDER BY r.created_at DESC LIMIT 500`,
     sql<{ campaign_id: string }[]>`SELECT campaign_id FROM reward_invites WHERE user_id = ${user.id}::uuid`,
     sql<Redemption[]>`SELECT * FROM reward_redemptions WHERE user_id = ${user.id}::uuid AND state IN ('review', 'claimable', 'sending') ORDER BY created_at DESC`,

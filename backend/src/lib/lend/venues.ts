@@ -36,8 +36,10 @@ export type LoanMarket = {
   /** Jupiter vault id or Kamino collateral reserve. */
   ref: string;
   maxLtvBps: number; liqLtvBps: number; rateBps: number; minBorrowUsd6: bigint; availableUsd6: bigint; paused: boolean;
+  /** The lender's own price per whole token: its limits use this one, not Jupiter's. 0 = not given. */
+  priceUsd6: bigint;
 };
-export type LoanCollateral = { assetId: string; mint: string; decimals: number; raw: bigint; valueUsd6: bigint };
+export type LoanCollateral = { assetId: string; mint: string; decimals: number; raw: bigint; valueUsd6: bigint; maxLtvBps: number; liqLtvBps: number };
 export type LoanPosition = {
   venue: Venue;
   /** Jupiter `vaultId:positionId`, or 'xstocks' for the Kamino obligation (one per wallet per market). */
@@ -45,6 +47,8 @@ export type LoanPosition = {
   /** Kamino obligation address (display / explorer). */
   account?: string;
   collateral: LoanCollateral[]; collateralUsd6: bigint; debtUsd6: bigint;
+  /** The lender's borrow limit for this mix (sum of value × each stock's max LTV), before our buffer. */
+  limitUsd6: bigint;
   maxLtvBps: number; liqLtvBps: number; rateBps: number;
 };
 
@@ -92,7 +96,7 @@ async function jupiterMarkets(): Promise<LoanMarket[]> {
       venue: 'jupiter', assetId: a.assetId, mint: v.supplyToken.address, decimals: a.decimals, symbol: a.symbol, ref: String(v.id),
       maxLtvBps: Number(v.collateralFactor) * 10, liqLtvBps: Number(v.liquidationThreshold) * 10, rateBps: Number(v.borrowRate),
       minBorrowUsd6: BigInt(v.minimumBorrowing), availableUsd6: BigInt(v.borrowable),
-      paused: (v.oracleSources ?? []).some((s) => s.suspended),
+      paused: (v.oracleSources ?? []).some((s) => s.suspended), priceUsd6: usdStringToUsd6(v.supplyToken.price),
     });
   }
   return out;
@@ -105,17 +109,18 @@ async function jupiterPositions(owner: string): Promise<LoanPosition[]> {
   const out: LoanPosition[] = [];
   for (const p of Array.isArray(list) ? list : []) {
     const v = vaults.find((x) => x.id === p.vaultId);
-    if (!v || v.borrowToken.address !== SOL_USDC || p.isLiquidated) continue;
+    if (!v || v.borrowToken.address !== SOL_USDC) continue; // a partly sold loan (isLiquidated) still shows what is left
     const a = assetOfMint(v.supplyToken.address);
     const raw = BigInt(p.supply || '0');
     const debt = BigInt(p.borrow || '0') + BigInt(p.dustBorrow || '0');
     if (!a || (raw === 0n && debt === 0n)) continue;
     const value = (raw * usdStringToUsd6(v.supplyToken.price)) / 10n ** BigInt(a.decimals);
+    const maxLtvBps = Number(v.collateralFactor) * 10, liqLtvBps = Number(v.liquidationThreshold) * 10;
     out.push({
       venue: 'jupiter', ref: `${v.id}:${p.id}`,
-      collateral: [{ assetId: a.assetId, mint: v.supplyToken.address, decimals: a.decimals, raw, valueUsd6: value }],
-      collateralUsd6: value, debtUsd6: debt,
-      maxLtvBps: Number(v.collateralFactor) * 10, liqLtvBps: Number(v.liquidationThreshold) * 10, rateBps: Number(v.borrowRate),
+      collateral: [{ assetId: a.assetId, mint: v.supplyToken.address, decimals: a.decimals, raw, valueUsd6: value, maxLtvBps, liqLtvBps }],
+      collateralUsd6: value, debtUsd6: debt, limitUsd6: (value * BigInt(maxLtvBps)) / 10_000n,
+      maxLtvBps, liqLtvBps, rateBps: Number(v.borrowRate),
     });
   }
   return out;
@@ -146,7 +151,9 @@ async function jupiterOperate(owner: string, vaultId: number, positionId: number
 
 // ---------- Kamino Lend (xStocks market) ----------
 
-type KMetric = { reserve: string; liquidityToken: string; liquidityTokenMint: string; maxLtv: string; borrowApy: string; totalSupply: string; totalBorrow: string };
+type KMetric = { reserve: string; liquidityToken: string; liquidityTokenMint: string; maxLtv: string; borrowApy: string; totalSupply: string; totalBorrow: string; totalSupplyUsd?: string };
+/** Kamino's oracle price for a reserve's token, from its own totals (the API has no price field). */
+const kPrice = (m: KMetric) => { const n = Number(m.totalSupply), usd = Number(m.totalSupplyUsd); return n > 0 && usd > 0 ? BigInt(Math.round((usd / n) * 1_000_000)) : 0n; };
 let kCache: { at: number; v: Promise<{ metrics: KMetric[]; liq: Map<string, number> }> } | null = null;
 
 /** Reserve metrics + liquidation thresholds read from the reserve accounts (the API has no liquidation LTV). */
@@ -184,7 +191,7 @@ async function kaminoMarkets(): Promise<LoanMarket[]> {
     if (!a || !l || Number(m.maxLtv) <= 0) continue;
     out.push({
       venue: 'kamino', assetId: a.assetId, mint: m.liquidityTokenMint, decimals: a.decimals, symbol: a.symbol, ref: m.reserve,
-      maxLtvBps: bps(m.maxLtv), liqLtvBps: l, rateBps: bps(usdc.borrowApy), minBorrowUsd6: 0n, availableUsd6: available, paused: false,
+      maxLtvBps: bps(m.maxLtv), liqLtvBps: l, rateBps: bps(usdc.borrowApy), minBorrowUsd6: 0n, availableUsd6: available, paused: false, priceUsd6: kPrice(m),
     });
   }
   return out;
@@ -206,7 +213,7 @@ async function kaminoObligation(owner: string): Promise<KObligation | null> {
 async function kaminoPositions(owner: string): Promise<LoanPosition[]> {
   const o = await kaminoObligation(owner);
   if (!o) return [];
-  const { metrics } = await kaminoReserves();
+  const { metrics, liq } = await kaminoReserves();
   const usdc = metrics.find((m) => m.liquidityTokenMint === SOL_USDC);
   const collateral: LoanCollateral[] = [];
   for (const d of o.state.deposits) {
@@ -214,7 +221,13 @@ async function kaminoPositions(owner: string): Promise<LoanPosition[]> {
     const a = m ? assetOfMint(m.liquidityTokenMint) : null;
     const raw = BigInt(d.depositedAmount || '0');
     // shortcut: cToken amount ≈ underlying (stock reserves earn ~0%, rate ≈ 1.0002); read the exchange rate if stock lending picks up.
-    if (a && raw > 0n) collateral.push({ assetId: a.assetId, mint: m!.liquidityTokenMint, decimals: a.decimals, raw, valueUsd6: sfUsd6(d.marketValueSf) });
+    if (!a || raw <= 0n) continue;
+    // marketValueSf is the value at the account's last on-chain refresh (can be days old): price it now, like the totals below.
+    const price = kPrice(m!);
+    collateral.push({
+      assetId: a.assetId, mint: m!.liquidityTokenMint, decimals: a.decimals, raw, valueUsd6: price > 0n ? (raw * price) / 10n ** BigInt(a.decimals) : sfUsd6(d.marketValueSf),
+      maxLtvBps: bps(m!.maxLtv), liqLtvBps: liq.get(m!.reserve) ?? 0,
+    });
   }
   const s = o.refreshedStats;
   const collateralUsd6 = usdStringToUsd6(Number(s.userTotalCollateralDeposit).toFixed(6));
@@ -222,7 +235,7 @@ async function kaminoPositions(owner: string): Promise<LoanPosition[]> {
   if (!collateral.length && debtUsd6 === 0n) return [];
   const maxLtv = Number(s.userTotalCollateralDeposit) > 0 ? Number(s.borrowLimit) / Number(s.userTotalCollateralDeposit) : 0;
   return [{
-    venue: 'kamino', ref: 'xstocks', account: o.obligationAddress, collateral, collateralUsd6, debtUsd6,
+    venue: 'kamino', ref: 'xstocks', account: o.obligationAddress, collateral, collateralUsd6, debtUsd6, limitUsd6: usdStringToUsd6(Number(s.borrowLimit).toFixed(6)),
     maxLtvBps: bps(maxLtv), liqLtvBps: bps(s.liquidationLtv), rateBps: usdc ? bps(usdc.borrowApy) : 0,
   }];
 }
@@ -260,12 +273,18 @@ export async function loanMarkets(): Promise<LoanMarket[]> {
   return [...j, ...k];
 }
 
-export async function loanPositions(owner: string): Promise<LoanPosition[]> {
-  const [j, k] = await Promise.all([
-    jupiterPositions(owner),
-    kaminoEnabled() ? kaminoPositions(owner) : Promise.resolve([] as LoanPosition[]),
-  ]);
-  return [...j, ...k];
+/** Live positions per lender. A lender that doesn't answer is named in `down`, so the others still show. */
+export async function readPositions(owner: string, venues: readonly Venue[] = VENUES): Promise<{ positions: LoanPosition[]; down: Venue[] }> {
+  const ask = venues.filter((v) => v !== 'kamino' || kaminoEnabled());
+  const got = await Promise.allSettled(ask.map((v) => (v === 'jupiter' ? jupiterPositions(owner) : kaminoPositions(owner))));
+  return { positions: got.flatMap((g) => (g.status === 'fulfilled' ? g.value : [])), down: ask.filter((_, i) => got[i]!.status === 'rejected') };
+}
+
+/** Every live position, or an error when a lender didn't answer (nobody should act on half a picture). */
+export async function loanPositions(owner: string, venues?: readonly Venue[]): Promise<LoanPosition[]> {
+  const r = await readPositions(owner, venues);
+  if (r.down.length) throw new ApiError('UPSTREAM', { reason: 'lender_down', venues: r.down });
+  return r.positions;
 }
 
 export async function hasKaminoObligation(owner: string): Promise<boolean> {
