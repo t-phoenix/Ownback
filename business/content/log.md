@@ -44,3 +44,11 @@ Sources for 003 (https://youtube.com/shorts/Xg4bNCZc7xc):
 Sources for 001:
 - Apple total return 2015–2025: <url> (checked 2026-12-04)
 -->
+
+## After the reset ([RESET.md](RESET.md))
+
+| # | Date | Pillar | Hook | Platforms | Comment ask | Status | Day-3 result |
+|---|---|---|---|---|---|---|---|
+| R001 | 2026-12-22 | Compounding, shown | "Same $5 a week. One of them ends up with twice as much." | YT, IG, X | "How old were you when you started?" | approved by the owner 2026-12-22; not posted yet. Files: [videos/001-ten-years/](videos/001-ten-years/) | — |
+
+Sources for R001: no outside facts. Every figure is computed from $5 a week at an example rate of 7% a year, compounded weekly (calculation in the video's README); the video says it's an example, not a promise.

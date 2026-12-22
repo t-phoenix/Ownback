@@ -1,6 +1,6 @@
 # 001 · Ten years (Compounding, Shown)
 
-The first video made under the content reset ([../../RESET.md](../../RESET.md), idea 9). Status: **draft, not posted.** The owner reviews it before anything goes out.
+The first video made under the content reset ([../../RESET.md](../../RESET.md), idea 9). Status: **approved by the owner 2026-12-22; not posted yet.**
 
 | | |
 |---|---|
