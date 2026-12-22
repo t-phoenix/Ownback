@@ -1,0 +1,19 @@
+{"voice":"af_heart 0.5 + bf_emma 0.5 (june, Kokoro only; no Chatterbox here)",
+ "lines":[
+ ["s1",0.0,"Same five dollars a week.","Same <b>$5</b> a week"],
+ ["s1",0.25,"One of them ends up with twice as much.","ends up with <b>twice</b> as much",{"twice":0.75}],
+ ["s2",0.35,"Maya starts at twenty-two.","Maya starts at <b>22</b>"],
+ ["s2",0.25,"Dev waits until thirty-two.","Dev waits until <b>32</b>",{"dev":0.0}],
+ ["s2",0.3,"Ten years. Feels like nothing.","10 years. Feels like <b>nothing</b>"],
+ ["s3",0.35,"Both put in five dollars a week, until sixty-five.","both put in <b>$5</b> a week",{"putStart":0.0}],
+ ["s3",0.25,"Maya puts in eleven thousand. Dev, about eight and a half.","Maya <b>$11,180</b> · Dev <b>$8,580</b>"],
+ ["s4",0.35,"That's compounding. Now watch what it grows to.","now watch what it <b>grows</b> to"],
+ ["s4",0.6,"Maya. About sixty-seven thousand.","Maya: <b>$66,695</b>",{"revealM":0.0}],
+ ["s4",0.45,"Dev. Thirty-two.","Dev: <b>$32,014</b>",{"revealD":0.0}],
+ ["s5",0.4,"Those first ten years cost Maya twenty-six hundred dollars.","first 10 years cost her <b>$2,600</b>"],
+ ["s5",0.5,"And earned her almost thirty-five thousand more.","and earned her <b>$34,681</b> more",{"earn":0.0}],
+ ["s6",0.4,"That's not a raise.","not a <b>raise</b>"],
+ ["s6",0.35,"That's time.","<b>time</b>",{"time":0.0}],
+ ["s7",0.4,"Seven percent a year is just an example. Markets fall too, and past returns don't predict future ones.","7% is an <b>example</b>, not a promise"],
+ ["s8",0.4,"So, how old were you when you started? Tell me in the comments.","how old were <b>you</b>?"]
+]}

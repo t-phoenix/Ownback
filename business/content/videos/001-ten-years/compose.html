@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+:root{--bg:#0C2620;--bg2:#103229;--mint:#5EF2B0;--gold:#F5C451;--grey:#7F948C;--fg:#F2F7F4;}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:var(--bg);font-family:'Inter Display','Inter',sans-serif;color:var(--fg)}
+#stage{position:absolute;inset:0;background:radial-gradient(1200px 900px at 50% 38%,var(--bg2),var(--bg))}
+.abs{position:absolute}
+.scene{position:absolute;inset:0;opacity:0;transform:translateY(130px)}
+#s1 .jar,#s3 .jar{transform:scale(1.25);transform-origin:50% 0}
+.big{font-weight:900;letter-spacing:-2px;line-height:1}
+.c{left:0;right:0;text-align:center}
+.mint{color:var(--mint)}.gold{color:var(--gold)}.grey{color:var(--grey)}
+.label{font-weight:700;font-size:44px;letter-spacing:6px}
+/* captions: small burn-in, kept above the bottom 20% and away from the right 15% */
+#cap{position:absolute;left:70px;width:800px;top:1395px;text-align:center;font-weight:800;font-size:50px;line-height:1.15;text-shadow:0 4px 0 #04120E,0 0 18px #04120E}
+#cap b{color:var(--mint)}
+#note{position:absolute;left:70px;width:800px;top:1478px;text-align:center;font-size:34px;color:var(--grey);font-weight:600}
+.jar{position:absolute;width:300px;height:400px}
+.jar .glass{position:absolute;inset:40px 0 0 0;border:8px solid rgba(242,247,244,.55);border-top:none;border-radius:0 0 60px 60px;overflow:hidden}
+.jar .lid{position:absolute;left:30px;right:30px;top:0;height:46px;border-radius:12px;background:rgba(242,247,244,.55)}
+.jar .fill{position:absolute;left:0;right:0;bottom:0;height:0}
+.coin{position:absolute;width:58px;height:58px;border-radius:50%;border:6px solid #C9962A;background:var(--gold);box-shadow:inset 0 -6px 0 #D9A63A}
+svg text{font-family:'Inter Display','Inter',sans-serif}
+</style></head>
+<body><div id="stage">
+
+<!-- S1 hook: two jars, same $5 -->
+<div class="scene" id="s1">
+  <div class="abs c big" style="top:170px;font-size:150px">Same <span class="gold">$5</span></div>
+  <div class="abs c big" style="top:330px;font-size:110px">a week.</div>
+  <div class="jar" id="j1a" style="left:150px;top:600px"><div class="lid"></div><div class="glass"><div class="fill" style="background:var(--mint)"></div></div></div>
+  <div class="jar" id="j1b" style="left:630px;top:600px"><div class="lid"></div><div class="glass"><div class="fill" style="background:var(--grey)"></div></div></div>
+  <div class="abs label mint" style="left:150px;width:300px;text-align:center;top:1150px">MAYA</div>
+  <div class="abs label grey" style="left:630px;width:300px;text-align:center;top:1150px">DEV</div>
+  <div class="abs big mint" id="twice" style="left:150px;width:300px;text-align:center;top:470px;font-size:120px;opacity:0">2×</div>
+</div>
+
+<!-- S2 timeline of ages -->
+<div class="scene" id="s2">
+  <div class="abs c big" style="top:220px;font-size:96px">Maya starts at <span class="mint">22</span>.</div>
+  <div class="abs c big" style="top:340px;font-size:96px">Dev waits till <span class="gold" id="dev32">32</span>.</div>
+  <svg class="abs" style="left:0;top:560px" width="1080" height="560">
+    <line x1="110" y1="280" x2="970" y2="280" stroke="#2E4C43" stroke-width="14" stroke-linecap="round"/>
+    <rect id="gapbar" x="110" y="262" width="0" height="36" rx="18" fill="#F5C451" opacity=".9"/>
+    <g font-size="40" font-weight="700" fill="#7F948C" text-anchor="middle">
+      <text x="110" y="370">22</text><text x="310" y="370">32</text><text x="970" y="370">65</text>
+    </g>
+    <circle id="mdot" cx="110" cy="280" r="34" fill="#5EF2B0"/>
+    <circle id="ddot" cx="310" cy="280" r="34" fill="#F5C451" opacity="0"/>
+    <text x="540" y="520" font-size="64" font-weight="900" fill="#F2F7F4" text-anchor="middle" id="nothing" opacity="0">Feels like nothing.</text>
+    <text id="gaptxt" x="210" y="200" font-size="54" font-weight="900" fill="#F5C451" text-anchor="middle" opacity="0">10 years</text>
+  </svg>
+</div>
+
+<!-- S3 money put in -->
+<div class="scene" id="s3">
+  <div class="abs c label grey" style="top:200px">PUT IN BY 65</div>
+  <div class="abs big mint" style="left:60px;width:480px;text-align:center;top:300px;font-size:120px" id="putM">$0</div>
+  <div class="abs big gold" style="left:540px;width:480px;text-align:center;top:300px;font-size:120px" id="putD">$0</div>
+  <div class="abs label mint" style="left:60px;width:480px;text-align:center;top:450px">MAYA</div>
+  <div class="abs label gold" style="left:540px;width:480px;text-align:center;top:450px">DEV</div>
+  <div class="jar" id="j3a" style="left:150px;top:640px"><div class="lid"></div><div class="glass"><div class="fill" style="background:var(--mint)"></div></div></div>
+  <div class="jar" id="j3b" style="left:630px;top:640px"><div class="lid"></div><div class="glass"><div class="fill" style="background:var(--gold)"></div></div></div>
+  <div id="coins"></div>
+</div>
+
+<!-- S4 curves + reveal -->
+<div class="scene" id="s4">
+  <div class="abs c label grey" style="top:170px">WHAT IT GREW TO, AT 65</div>
+  <svg class="abs" style="left:0;top:300px" width="1080" height="900" id="chart">
+    <line x1="110" y1="800" x2="970" y2="800" stroke="#2E4C43" stroke-width="6"/>
+    <path id="pM" fill="none" stroke="#5EF2B0" stroke-width="14" stroke-linecap="round"/>
+    <path id="pD" fill="none" stroke="#F5C451" stroke-width="14" stroke-linecap="round"/>
+    <g font-size="36" font-weight="700" fill="#7F948C" text-anchor="middle"><text x="110" y="860">22</text><text x="310" y="860">32</text><text x="970" y="860">65</text></g>
+  </svg>
+  <div class="abs big mint" id="endM" style="right:120px;top:330px;font-size:130px;opacity:0">$66,695</div>
+  <div class="abs big gold" id="endD" style="left:110px;top:560px;font-size:110px;opacity:0">$32,014</div>
+</div>
+
+<!-- S5 the gap -->
+<div class="scene" id="s5">
+  <div class="abs c label grey" style="top:260px">THOSE FIRST 10 YEARS</div>
+  <div class="abs c big" style="top:380px;font-size:90px">cost Maya</div>
+  <div class="abs c big grey" id="cost" style="top:500px;font-size:170px">$2,600</div>
+  <div class="abs c big" id="earnL" style="top:780px;font-size:90px;opacity:0">and earned her</div>
+  <div class="abs c big mint" id="earn" style="top:900px;font-size:190px;opacity:0">+$34,681</div>
+</div>
+
+<!-- S6 not a raise -->
+<div class="scene" id="s6">
+  <div class="abs c big" id="r1" style="top:520px;font-size:120px">Not a raise.</div>
+  <div class="abs c big mint" id="r2" style="top:720px;font-size:200px;opacity:0">Time.</div>
+</div>
+
+<!-- S7 honesty card -->
+<div class="scene" id="s7">
+  <div class="abs c big" style="top:420px;font-size:80px;padding:0 90px">7% a year is an <span class="gold">example</span>,</div>
+  <div class="abs c big" style="top:520px;font-size:80px;padding:0 90px">not a promise.</div>
+  <div class="abs c" style="top:700px;font-size:46px;font-weight:600;color:var(--grey);padding:0 120px;line-height:1.3">Markets fall too. Past returns don't predict future returns.</div>
+</div>
+
+<!-- S8 question -->
+<div class="scene" id="s8">
+  <div class="abs c big" style="top:380px;font-size:110px">How old</div>
+  <div class="abs c big" style="top:510px;font-size:110px">were <span class="mint">you</span></div>
+  <div class="abs c big" style="top:640px;font-size:110px">when you started?</div>
+  <div class="jar" id="j8" style="left:390px;top:800px"><div class="lid"></div><div class="glass"><div class="fill" style="background:var(--mint)"></div></div></div>
+</div>
+
+<div id="cap"></div><div id="note"></div>
+</div>
+<script>
+// Timeline: scene windows and captions, in seconds. Replaced by voice timings when narration exists.
+const T = window.TIMING || {
+  scenes:[['s1',0,4.2],['s2',4.2,10.2],['s3',10.2,16.6],['s4',16.6,24.4],['s5',24.4,31.4],['s6',31.4,34.2],['s7',34.2,39.0],['s8',39.0,43.0]],
+  caps:[],
+  marks:{twice:2.4,dev:7.0,putStart:11.0,revealM:20.6,revealD:22.6,earn:28.0,time:32.6}
+};
+const W=1080, ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3), lin=(t,a,b)=>Math.min(1,Math.max(0,(t-a)/(b-a)));
+const $=id=>document.getElementById(id);
+const fmt=n=>'$'+Math.round(n).toLocaleString('en-US');
+// growth model (same as numbers.py): $5 a week, 7%/yr compounded weekly
+const r=Math.pow(1.07,1/52);
+function bal(startAge,age){let b=0;const wk=Math.max(0,Math.round((age-startAge)*52));for(let i=0;i<wk;i++)b=(b+5)*r;return b}
+const ages=[];for(let a=22;a<=65;a+=0.5)ages.push(a);
+const X=a=>110+(a-22)/(65-22)*860, Y=v=>800-v/70000*720;
+const mPts=ages.map(a=>[X(a),Y(bal(22,a))]), dPts=ages.map(a=>[X(a),Y(bal(32,a))]);
+function pathUpTo(pts,k){const n=Math.max(1,Math.floor(k*(pts.length-1)));return 'M'+pts.slice(0,n+1).map(p=>p.map(v=>v.toFixed(1)).join(' ')).join(' L')}
+// coins: deterministic positions
+const coins=[];for(let i=0;i<14;i++){const el=document.createElement('div');el.className='coin';$('coins').appendChild(el);coins.push({el,x:(i%2?690:210)+((i*37)%120),d:i*0.32})}
+function fill(jar,k){jar.querySelector('.fill').style.height=(k*100)+'%'}
+
+window.setT=function(t){
+  for(const [id,a,b] of T.scenes){const el=$(id);const fi=ease(lin(t,a,a+0.25)), fo=1-ease(lin(t,b-0.2,b));el.style.opacity=(t>=a&&t<b)?(a===0?fo:Math.min(fi,fo)):0;}
+  const m=T.marks;
+  // S1
+  fill($('j1a'),0.35);fill($('j1b'),0.35);
+  const k1=ease(lin(t,m.twice,m.twice+0.5));
+  $('j1a').querySelector('.fill').style.height=(35+50*k1)+'%';
+  $('twice').style.opacity=k1;$('twice').style.transform=`scale(${0.6+0.4*k1})`;
+  // S2
+  const k2=ease(lin(t,T.scenes[1][1]+0.4,T.scenes[1][1]+1.4));
+  $('mdot').setAttribute('cx',110+860*0.02*k2);
+  const kd=ease(lin(t,m.dev,m.dev+0.6));
+  $('ddot').setAttribute('opacity',kd);$('gapbar').setAttribute('width',200*kd);$('gaptxt').setAttribute('opacity',kd);$('nothing').setAttribute('opacity',ease(lin(t,m.dev+1.2,m.dev+1.6)));
+  // S3
+  const kp=ease(lin(t,m.putStart,m.putStart+3.2));
+  $('putM').textContent=fmt(11180*kp);$('putD').textContent=fmt(8580*kp);
+  fill($('j3a'),0.8*kp);fill($('j3b'),0.62*kp);
+  for(const c of coins){const tt=t-m.putStart-c.d;c.el.style.opacity=(tt>0&&tt<0.7)?1:0;c.el.style.left=c.x+'px';c.el.style.top=(560+ease(lin(tt,0,0.7))*360)+'px'}
+  // S4
+  const s4=T.scenes[3][1];const kc=ease(lin(t,s4+0.3,m.revealM-0.4));
+  $('pM').setAttribute('d',pathUpTo(mPts,kc));$('pD').setAttribute('d',pathUpTo(dPts,kc));
+  $('endM').style.opacity=ease(lin(t,m.revealM,m.revealM+0.3));$('endD').style.opacity=ease(lin(t,m.revealD,m.revealD+0.3));
+  // S5
+  const ke=ease(lin(t,m.earn,m.earn+0.4));$('earnL').style.opacity=ke;$('earn').style.opacity=ke;$('earn').style.transform=`scale(${0.7+0.3*ke})`;
+  // S6
+  $('r2').style.opacity=ease(lin(t,m.time,m.time+0.3));
+  // S8
+  fill($('j8'),0.35+0.1*Math.sin(t*2));
+  // captions
+  let cap='',note='';for(const c of T.caps){if(t>=c[0]&&t<c[1])cap=c[2]}
+  if(t>=T.scenes[3][1]&&t<T.scenes[5][1])note='Example: 7% a year, weekly. Not a promise.';
+  $('cap').innerHTML=cap;$('note').textContent=note;
+};
+window.setT(0);
+</script></body></html>
