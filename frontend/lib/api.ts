@@ -175,12 +175,12 @@ export type LoanOpSubmit = { status: "done"; loanId: string; explorerUrl: string
 /* Rewards (docs/20-rewards.md): points as digit strings, 1,000 points = $1. */
 export type RewardKind = "x_connect" | "x_follow" | "x_engage" | "receipt_add" | "hold" | "buy_keep" | "referral" | "link_review";
 export type RewardClaimState = "pending" | "review" | "approved" | "rejected";
-export type RewardHold = { claimId: string; state: "waiting" | "active" | "below" | "matured" | "failed"; okSeconds: number; needSeconds: number; finishAt?: string; topUpBy?: string; checkedAt?: string; asset?: string; minUsd6?: Usd6; valueUsd6?: Usd6; addUsd6?: Usd6 };
-export type RewardStep = { action: "like" | "repost" | "reply"; points: string; state?: RewardClaimState };
+export type RewardHold = { claimId: string; points?: string; state: "waiting" | "active" | "below" | "matured" | "failed"; okSeconds: number; needSeconds: number; finishAt?: string; topUpBy?: string; checkedAt?: string; asset?: string; minUsd6?: Usd6; valueUsd6?: Usd6; addUsd6?: Usd6 };
+export type RewardStep = { action: "like" | "repost" | "reply"; points: string; state?: RewardClaimState; reason?: string };
 export type RewardCampaign = {
   id: string; kind: RewardKind; title: string; body: string; points: string; status: "live" | "paused" | "ended" | "soon" | "full"; tierBonus: boolean; inviteOnly: boolean;
   spots?: { max: number; left: number }; startsAt?: string; endsAt?: string; limit: { max: number; per: "once" | "day" | "week" | "month"; used: number };
-  handle?: string; postUrl?: string; minUsd6?: Usd6; days?: number; steps?: RewardStep[]; mine?: { state: RewardClaimState; reason?: string }; holds: RewardHold[]; doneCount: number;
+  handle?: string; postUrl?: string; minUsd6?: Usd6; days?: number; steps?: RewardStep[]; mine?: { state: RewardClaimState; reason?: string }; holds: RewardHold[]; doneCount: number; earnedPoints?: string;
 };
 export type RewardRedemption = { id: string; points: string; usd6: Usd6; state: "review" | "claimable" | "sending" | "claimed" | "rejected"; at: string; claimedAt?: string; txUrl?: string; reason?: string };
 export type RewardTier = { name: string; minUsd6: Usd6; days: number; multBps: number };
@@ -198,7 +198,7 @@ export type AdminCampaignInput = { title: string; body: string; status: "draft" 
 export type AdminCampaign = AdminCampaignInput & { id: string; kind: RewardKind; users: number; done: number; pointsOut: string };
 export type AdminPool = { level: "off" | "unknown" | "ok" | "low" | "urgent" | "mismatch"; balanceUsd6?: Usd6; promisedUsd6: Usd6; freeUsd6?: string; daysLeft?: number | null; owedPointsUsd6: Usd6; address?: string; signerGasUsd6?: Usd6; signerOk?: boolean; paused?: boolean };
 export type AdminRewards = {
-  settings: AdminRewardSettings; pool: AdminPool; x: { configured: boolean; lastError: { at: string; message: string } | null }; alertsSet: boolean;
+  settings: AdminRewardSettings; pool: AdminPool; x: { missing: string[]; account: string | null; broken: boolean; lastError: { at: string; message: string } | null }; alertsSet: boolean;
   counts: { people: number; earned: string; balance: string; claimed: Usd6; claims: number; redemptions: number; holds: number; below: number; stuck: number };
   campaigns: AdminCampaign[]; log: { action: string; target: string | null; at: string }[];
 };
@@ -316,11 +316,11 @@ export const api = {
   loan: (loanId: string) => get<LoanDetail>(`/loans/${encodeURIComponent(loanId)}`),
   loanOp: (b: LoanOpBody) => send<LoanOpStart>("POST", "/loans/ops", b, true),
   rewards: () => get<Rewards>("/rewards"),
-  rewardsRefresh: () => send<{ changed: boolean }>("POST", "/rewards/refresh", {}),
+  rewardsRefresh: (check = false) => send<{ changed: boolean }>("POST", "/rewards/refresh", check ? { check } : {}),
   rewardsHistory: (cursor?: string) => get<RewardHistory>(`/rewards/history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
   rewardsBoard: () => get<RewardBoard>("/rewards/leaderboard"),
   rewardsLinkX: (accessToken: string) => send<{ username: string }>("POST", "/rewards/x/link", { accessToken }),
-  rewardsClaim: (id: string, b: { action?: string; url?: string } = {}) => send<{ state: RewardClaimState }>("POST", `/rewards/campaigns/${id}/claim`, b),
+  rewardsClaim: (id: string, b: { action?: string; url?: string; auto?: boolean } = {}) => send<{ state: RewardClaimState | "none" }>("POST", `/rewards/campaigns/${id}/claim`, b),
   /** `key` stays the same when the same request is sent again, so a lost answer can't redeem twice. */
   rewardsRedeem: (points: number, accessToken: string, key: string) => apiJson<RewardRedemption>("/rewards/redeem", { method: "POST", body: JSON.stringify({ points, accessToken }), headers: { "Idempotency-Key": key } }),
   rewardsCollect: (id: string, accessToken: string) => send<RewardRedemption>("POST", `/rewards/redemptions/${id}/claim`, { accessToken }),

@@ -48,6 +48,16 @@ export function prefetchApi<T>(key: string, load: () => Promise<T>) {
   load().then(v => { cache.set(key, v); }, () => {}).finally(() => prefetching.delete(key));
 }
 
+/** Components that ask for the same key together share one request. The window is short so a reload after a change never joins an older one. */
+const flying = new Map<string, { at: number; p: Promise<unknown> }>();
+function shared<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const f = flying.get(key);
+  if (f && Date.now() - f.at < 50) return f.p as Promise<T>;
+  const p = load();
+  flying.set(key, { at: Date.now(), p });
+  return p;
+}
+
 export function useApi<T>(key: string | null, load: () => Promise<T>, opts: { pollMs?: number } = {}) {
   const [data, setData] = useState<T | undefined>(() => (key ? (cache.get(key) as T | undefined) : undefined));
   const [error, setError] = useState<ApiError | null>(null);
@@ -57,7 +67,7 @@ export function useApi<T>(key: string | null, load: () => Promise<T>, opts: { po
   const reload = useCallback(async () => {
     if (!key) return;
     try {
-      const v = await loader.current();
+      const v = await shared(key, loader.current);
       cache.set(key, v); save(); setData(v); setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError("UPSTREAM", 0));

@@ -42,7 +42,7 @@ export const rewardReason: Record<string, string> = {
   budget: "All the points for this one are given out.", blocked: "Rewards are paused on your account. Email contact@ownback.tech and we'll look.", invite_only: "This one is by invitation.", duplicate: "Someone already sent that link.",
   off: "Redeeming opens soon. Your points are safe.", pool_low: "The rewards pool is being topped up. Your points are safe, try again later.", daily_limit: "That's over today's limit. Try a smaller amount or come back tomorrow.",
   account_new: "New accounts wait a few days before the first redemption.", wallet: "Your wallet doesn't match your sign-in. Sign out, sign in and try again.",
-  not_reached: "The minimum wasn't reached in 30 days.", sold_early: "Sold before the time was up.", not_approved: "This wasn't approved.", x_not_found: "We couldn't see it on X yet, so a person will check.", no_x_keys: "A person will check this one.", same_receipt: "This looks like a receipt we already have. A person will check.",
+  not_reached: "The minimum wasn't reached in 30 days.", sold_early: "Sold before the time was up.", not_approved: "This wasn't approved.", x_not_yet: "We don't see it on X yet. We keep looking for a few hours.", x_not_done: "We couldn't see it on X. Do it there, then tap Try again. Your X account has to be public.", x_down: "X isn't answering. We keep trying, so there's nothing to do.", x_not_found: "X doesn't show us this one, so a person will check.", no_x_keys: "A person will check this one.", same_receipt: "This looks like a receipt we already have. A person will check.",
 };
 
 /** Maps buy_batches.error / buy_entries.error (short codes from the API) to calm copy. */

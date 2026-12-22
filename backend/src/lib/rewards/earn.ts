@@ -5,17 +5,19 @@ import { ApiError } from '../../shared/errors.js';
 import { newId } from '../ids.js';
 import type { PrivyIdentity } from '../privy.js';
 import { qtyToRaw } from '../qty.js';
-import { postIdOf, type XAction } from './config.js';
+import { postIdOf, xActions, type XAction } from './config.js';
 import { readWallet, startHold } from './holds.js';
-import { approve, bindIdentity, closedReason, ensureUser, fileClaim, periodStart, unavailable, type Campaign } from './store.js';
-import { whoDid, xConfigured } from './x-api.js';
+import { approve, bindIdentity, closedReason, ensureUser, fileClaim, periodStart, reject, unavailable, type Campaign } from './store.js';
+import { whoDid, type Seen } from './x-api.js';
+import { xConfigured } from './x-auth.js';
 
 const MIN = 60_000;
-/** Waits between X reads after the first one; then a person looks. */
-const X_WAITS = [10 * MIN, 60 * MIN, 360 * MIN, 1440 * MIN];
+/** We look the moment someone says they did it, a minute later, and then after these waits. */
+const X_WAITS = [5 * MIN, 30 * MIN, 360 * MIN];
+const X_AGAIN_MS = 20_000; // each look costs money, so tapping Check again can't run faster than this
 let who = whoDid, xReady = xConfigured;
 /** Test seam. */
-export function setX(d: { whoDid: typeof whoDid } | null) { who = d?.whoDid ?? whoDid; xReady = d ? () => true : xConfigured; }
+export function setX(d: { whoDid: typeof whoDid } | null) { who = d?.whoDid ?? whoDid; xReady = d ? async () => true : xConfigured; }
 
 const minOf = (c: Campaign) => ({ minUsd6: BigInt(c.params.minUsd6 as string), days: c.params.days as number });
 /** Something that can't earn any more (over the limit, full) is written down once, so it isn't looked at again. */
@@ -38,6 +40,12 @@ export async function syncActions(userId?: string): Promise<number> {
   const me = userId ? sql`AND ru.user_id = ${userId}::uuid` : sql``;
   const live = sql`c.status = 'live' AND c.starts_at <= now() AND (c.ends_at IS NULL OR c.ends_at > now()) AND NOT ru.blocked ${me}`;
   let n = 0;
+
+  // Someone who connected X before this campaign went live still gets it.
+  const linked = await sql<{ campaign: string; user_id: string }[]>`
+    SELECT c.id AS campaign, ru.user_id FROM reward_campaigns c JOIN reward_users ru ON ru.x_id IS NOT NULL
+    WHERE c.kind = 'x_connect' AND ${live} AND NOT EXISTS (SELECT 1 FROM reward_claims x WHERE x.campaign_id = c.id AND x.user_id = ru.user_id) LIMIT 500`;
+  for (const l of linked) if (await book(l.campaign, l.user_id, 'once', new Date(), () => sql.begin((tx) => fileClaim(tx, l.campaign, l.user_id, { ref: 'once', state: 'approved' })))) n++;
 
   const receipts = await sql<{ campaign: string; user_id: string; id: string; at: Date; copy: boolean }[]>`
     SELECT c.id AS campaign, p.user_id, p.id, p.created_at AS at, EXISTS (
@@ -82,14 +90,36 @@ export async function linkX(userId: string, who: PrivyIdentity): Promise<string>
   if (u.x_id && u.x_id !== x.subject) throw new ApiError('X_ALREADY_USED');
   if (!(await bindIdentity(sql, 'x', x.subject, userId))) throw new ApiError('X_ALREADY_USED');
   await sql`UPDATE reward_users SET x_id = ${x.subject}, x_username = ${x.username}, x_linked_at = COALESCE(x_linked_at, now()) WHERE user_id = ${userId}::uuid`;
-  for (const c of await sql<{ id: string }[]>`SELECT id FROM reward_campaigns WHERE kind = 'x_connect' AND status = 'live'`) {
-    await book(c.id, userId, 'once', new Date(), () => sql.begin((tx) => fileClaim(tx, c.id, userId, { ref: 'once', state: 'approved' })));
-  }
+  await syncActions(userId);
   return x.username;
 }
 
-/** The user taps Start, "I followed", "I liked it", or sends a link. */
-export async function claimCampaign(userId: string, campaignId: string, b: { action?: string; url?: string }): Promise<{ state: string; claimId: string }> {
+const looked = new Map<string, number>();
+/** Back from X without saying anything: award what X can already see, and file nothing for the rest. */
+async function lookX(c: Campaign, userId: string, x: { id: string; name: string | null }): Promise<'approved' | 'none'> {
+  if (closedReason(c) || !(await xReady())) return 'none';
+  const sql = getSql(), key = `${userId}:${c.id}`, now = Date.now();
+  if (now - (looked.get(key) ?? 0) < X_AGAIN_MS) return 'none';
+  looked.set(key, now);
+  for (const [k, at] of looked) if (now - at > X_AGAIN_MS) looked.delete(k);
+  const have = new Map((await sql<{ id: string; action: string; state: string }[]>`SELECT id, action, state FROM reward_claims WHERE campaign_id = ${c.id}::uuid AND user_id = ${userId}::uuid AND state <> 'rejected'`).map((r) => [r.action, r]));
+  const points = c.params.actions as Partial<Record<XAction, number>> | undefined;
+  const all: (XAction | 'follow')[] = points ? xActions.filter((a) => points[a]) : ['follow'];
+  const target = points ? postIdOf(c.params.postUrl as string)! : (c.params.handle as string);
+  let won = false;
+  await Promise.all(all.map(async (action) => {
+    const old = have.get(action);
+    if (old) { if (old.state === 'pending') { await checkX(new Date(), old.id); won ||= (await stateOf(old.id)) === 'approved'; } return; }
+    const seen = await who(action, target, new Set([x.id])).catch(() => null); // the button is still there
+    if (!seen?.did.has(x.id)) return;
+    won = (await book(c.id, userId, points ? target : 'once', new Date(), () => sql.begin((tx) => fileClaim(tx, c.id, userId, { action, points: points?.[action as XAction], ref: points ? target : 'once', state: 'approved', evidence: { x: x.name, checkedBy: 'x_api' } })))) || won;
+  }));
+  return won ? 'approved' : 'none';
+}
+const stateOf = async (claimId: string) => (await getSql()<{ state: string }[]>`SELECT state FROM reward_claims WHERE id = ${claimId}::uuid`)[0]!.state;
+
+/** The user taps Start, "I followed", "I liked it", or sends a link. `auto`: they only came back from X. */
+export async function claimCampaign(userId: string, campaignId: string, b: { action?: string; url?: string; auto?: boolean }): Promise<{ state: string; claimId?: string }> {
   const sql = getSql();
   const [c] = await sql<Campaign[]>`SELECT * FROM reward_campaigns WHERE id = ${campaignId}::uuid`;
   if (!c || c.status === 'draft') throw new ApiError('NOT_FOUND');
@@ -107,15 +137,18 @@ export async function claimCampaign(userId: string, campaignId: string, b: { act
   }
   if (c.kind === 'x_follow' || c.kind === 'x_engage') {
     if (!u.x_id) throw new ApiError('X_NOT_LINKED');
+    if (b.auto) return { state: await lookX(c, userId, { id: u.x_id, name: u.x_username }) };
     const action = c.kind === 'x_follow' ? 'follow' : b.action ?? '';
     const points = c.kind === 'x_follow' ? undefined : (c.params.actions as Partial<Record<XAction, number>>)[action as XAction];
     if (c.kind === 'x_engage' && !points) throw new ApiError('VALIDATION', { issues: [{ path: 'action', message: 'Not part of this campaign' }] });
-    const auto = xReady();
+    const auto = await xReady();
     const { claim } = await sql.begin((tx) => fileClaim(tx, c.id, userId, {
       action, points, ref: c.kind === 'x_follow' ? 'once' : postIdOf(c.params.postUrl as string)!, state: auto ? 'pending' : 'review',
-      evidence: { x: u.x_username }, nextCheckAt: auto ? new Date(now.getTime() + 2 * MIN) : null, ...(auto ? {} : { reason: 'no_x_keys' }),
+      evidence: { x: u.x_username }, nextCheckAt: auto ? new Date(now.getTime() + MIN) : null, ...(auto ? {} : { reason: 'no_x_keys' }),
     }));
-    return { state: claim.state, claimId: claim.id };
+    if (claim.state !== 'pending') return { state: claim.state, claimId: claim.id };
+    await checkX(now, claim.id);
+    return { state: await stateOf(claim.id), claimId: claim.id };
   }
   if (c.kind === 'link_review') {
     const url = linkOf(b.url);
@@ -142,28 +175,42 @@ export function linkOf(raw: string | undefined): string {
   } catch { throw new ApiError('VALIDATION', { issues: [{ path: 'url', message: 'Paste a full https link' }] }); }
 }
 
-/** Checks everyone waiting on X. One list read answers all claims on the same post or page. */
-export async function checkX(now = new Date()): Promise<void> {
-  if (!xReady()) return;
+/**
+ * Checks everyone waiting on X that is due, grouped so one question answers all of them. With `only`, looks at that claim
+ * right now for the person tapping: a miss then costs no try, because the planned looks still follow.
+ */
+export async function checkX(now = new Date(), only?: string): Promise<void> {
   const sql = getSql();
-  const due = await sql<{ id: string; action: string; ref: string; checks: number; x_id: string; handle: string | null }[]>`
-    SELECT r.id, r.action, r.ref, r.checks, u.x_id, c.params->>'handle' AS handle FROM reward_claims r JOIN reward_campaigns c ON c.id = r.campaign_id JOIN reward_users u ON u.user_id = r.user_id
-    WHERE r.state = 'pending' AND r.next_check_at <= ${now} AND c.kind IN ('x_follow', 'x_engage') AND u.x_id IS NOT NULL AND NOT u.blocked LIMIT 1000`;
+  if (!(await xReady())) { // our X sign-in ended while people waited: a person can look, and connecting again checks them by itself
+    await sql`UPDATE reward_claims r SET state = 'review', reason = 'no_x_keys', next_check_at = NULL FROM reward_campaigns c WHERE c.id = r.campaign_id AND r.state = 'pending' AND c.kind IN ('x_follow', 'x_engage')`;
+    return;
+  }
+  // Claims that waited for a person because X wasn't connected.
+  if (!only) await sql`UPDATE reward_claims SET state = 'pending', reason = NULL, next_check_at = ${now} WHERE state = 'review' AND reason = 'no_x_keys'`;
+  const due = await sql<{ id: string; action: string; ref: string; checks: number; x_id: string; handle: string | null; old: boolean }[]>`
+    SELECT r.id, r.action, r.ref, r.checks, u.x_id, c.params->>'handle' AS handle, r.created_at < ${now}::timestamptz - interval '24 hours' AS old
+    FROM reward_claims r JOIN reward_campaigns c ON c.id = r.campaign_id JOIN reward_users u ON u.user_id = r.user_id
+    WHERE r.state = 'pending' AND c.kind IN ('x_follow', 'x_engage') AND u.x_id IS NOT NULL AND NOT u.blocked
+      AND ${only ? sql`r.id = ${only}::uuid AND COALESCE((r.evidence->>'lookedAt')::timestamptz, 'epoch') < ${new Date(now.getTime() - X_AGAIN_MS)}` : sql`r.next_check_at <= ${now}`} LIMIT 1000`;
   const groups = new Map<string, typeof due[number][]>();
   for (const d of due) { const k = `${d.action}:${d.handle ?? d.ref}`; groups.set(k, [...(groups.get(k) ?? []), d]); }
   for (const [, rows] of groups) {
     const a = rows[0]!;
-    let did: Set<string>;
-    try { did = await who(a.action as XAction | 'follow', a.handle ?? a.ref, new Set(rows.map((r) => r.x_id))); }
-    catch (e) { // X is down, over quota or refused: nobody loses a try
+    if (only) await sql`UPDATE reward_claims SET evidence = evidence || ${sql.json({ lookedAt: now.toISOString() })} WHERE id = ${only}::uuid`;
+    let seen: Seen;
+    try { seen = await who(a.action as XAction | 'follow', a.handle ?? a.ref, new Set(rows.map((r) => r.x_id))); }
+    catch (e) { // X is down, out of credit or refused: nobody loses a try, and after a day a person looks
       console.error('X check failed', (e as Error).message?.slice(0, 160));
-      await sql`UPDATE reward_claims SET next_check_at = ${new Date(now.getTime() + 15 * MIN)} WHERE id = ANY(${rows.map((r) => r.id)}::uuid[]) AND state = 'pending'`;
+      for (const r of rows) await sql`UPDATE reward_claims SET reason = 'x_down', state = ${r.old ? 'review' : 'pending'}, next_check_at = ${r.old ? null : only ? sql`next_check_at` : new Date(now.getTime() + 15 * MIN)} WHERE id = ${r.id}::uuid AND state = 'pending'`;
       continue;
     }
     for (const r of rows) {
-      if (did.has(r.x_id)) { await sql.begin((tx) => approve(tx, r.id, { checkedBy: 'x_api' })); continue; }
+      if (seen.did.has(r.x_id)) { await sql.begin((tx) => approve(tx, r.id, { checkedBy: 'x_api' })); continue; }
+      if (only) { await sql`UPDATE reward_claims SET reason = 'x_not_yet' WHERE id = ${r.id}::uuid AND state = 'pending'`; continue; }
       const wait = X_WAITS[r.checks];
-      await sql`UPDATE reward_claims SET checks = checks + 1, next_check_at = ${wait ? new Date(now.getTime() + wait) : null}, state = ${wait ? 'pending' : 'review'}, reason = ${wait ? null : 'x_not_found'} WHERE id = ${r.id}::uuid AND state = 'pending'`;
+      if (wait) await sql`UPDATE reward_claims SET checks = checks + 1, next_check_at = ${new Date(now.getTime() + wait)}, reason = 'x_not_yet' WHERE id = ${r.id}::uuid AND state = 'pending'`;
+      else if (seen.no.has(r.x_id)) await sql.begin((tx) => reject(tx, r.id, 'x_not_done')); // they can do it and tap again
+      else await sql`UPDATE reward_claims SET state = 'review', reason = 'x_not_found', next_check_at = NULL WHERE id = ${r.id}::uuid AND state = 'pending'`;
     }
   }
 }

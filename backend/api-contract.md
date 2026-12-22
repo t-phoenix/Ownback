@@ -371,11 +371,11 @@ Off (`404 FEATURE_OFF`) unless `REWARDS_ENABLED=1`; `GET /me` carries `rewards: 
 | Method | Path | Does |
 |---|---|---|
 | GET | `/api/rewards` | Totals, tier, X link, campaigns with my progress and spots left, open redemptions, leaderboard top 5 and my rank |
-| POST | `/api/rewards/refresh` | Takes a balance reading (at most hourly) and books new receipts and buys → `{ changed }` |
+| POST | `/api/rewards/refresh` | `{ check? }`. Takes a balance reading (at most hourly; with `check`, now, and `UPSTREAM` if it couldn't be read) and books new receipts and buys → `{ changed }` |
 | GET | `/api/rewards/history?cursor=` | Every point earned, redeemed, returned and claimed, newest first, 30 a page |
 | GET | `/api/rewards/leaderboard` | Top 100, names masked |
 | POST | `/api/rewards/x/link` | `{ accessToken }` → `{ username }`. Reads the X account from Privy |
-| POST | `/api/rewards/campaigns/:id/claim` | `{ action?, url? }` → `{ state }`. Starts a hold, files an X claim, or sends a link to review |
+| POST | `/api/rewards/campaigns/:id/claim` | `{ action?, url?, auto? }` → `{ state }`. Starts a hold, files an X claim and looks on X at once, or sends a link to review. On an X claim that is `pending` it looks again (at most every 20 s). `auto` (back from X): awards what X shows, else `none` and files nothing |
 | POST | `/api/rewards/redeem` | `Idempotency-Key`. `{ points, accessToken }` → redemption |
 | POST | `/api/rewards/redemptions/:id/claim` | `{ accessToken }` → redemption (`sending` or `claimed`) |
 
@@ -385,13 +385,15 @@ Admin (same auth as the desk; every write is logged in `reward_admin_log`):
 |---|---|---|
 | GET | `/api/admin/rewards` | Settings, pool, totals, warnings, campaigns with counts, review counts |
 | PUT | `/api/admin/rewards/settings` | Any subset of the settings |
-| POST / PUT | `/api/admin/rewards/campaigns[/:id]` | Create / edit (status, hidden, points, limits, everything) |
+| POST / PUT | `/api/admin/rewards/campaigns[/:id]` | Create / edit (status, hidden, points, limits, everything). An easier goal also reaches running ones: `eased` = how many |
 | GET | `/api/admin/rewards/review` | Claims and redemptions waiting for a person |
 | POST | `/api/admin/rewards/claims/:id` | `{ approve, reason? }` |
 | POST | `/api/admin/rewards/redemptions/:id` | `{ approve, reason? }` |
 | GET | `/api/admin/rewards/people?q=` · `/people/:id` | List with totals · one person's identities, holds, claims, full history |
 | POST | `/api/admin/rewards/people/:id` | `{ blocked?, adjustPoints?, note?, inviteTo? }` |
 | POST | `/api/admin/rewards/run` | Run the checks now |
+| POST | `/api/admin/rewards/x/connect` | `{ redirectUri }` (`…/admin/rewards/x`) → `{ url }` on X to approve our own account |
+| POST | `/api/admin/rewards/x/finish` | `{ code, state }` from X → `{ username }`. Stores the sealed tokens and checks waiting X claims. `VALIDATION` with the reason if X refused |
 | POST | `/api/admin/rewards/reconcile` | Book pool payments our database doesn't know |
 
 ## Errors

@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, BellRing, CheckCircle2, ChevronRight, CircleDollarSign, ExternalLink, Inbox, Mail, Plus, ReceiptText, Send, Zap } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, ChevronRight, CircleDollarSign, ExternalLink, Inbox, Mail, Plus, ReceiptText, Send, Zap } from "lucide-react";
 import { useApp } from "../app-context";
 import { useSession } from "../session-context";
 import { Logo } from "../logo";
 import { CountUp, Creative, GlassJar, Monogram, SwipeDeck, Tilt } from "../ui";
 import { Empty, ErrorState, Skeleton, SkeletonList } from "../states";
-import { api, type ActivityCategory, type ActivityItem, type ReceiptRow as Row } from "../../lib/api";
+import { api, type ActivityCategory, type ActivityItem } from "../../lib/api";
 import { ACTIVITY_LABEL, byDay, chipsOf } from "../../lib/activity";
 import { ActivityIcon } from "../color-icon";
 import { useApi } from "../../lib/use-api";
@@ -17,6 +17,7 @@ import { centsOf, fmtUsd6, pct } from "../../lib/money";
 import { ReceiptRow } from "./receipts";
 import { HeaderActions, markActivitySeen } from "../header-actions";
 import { MarketsCard } from "../markets-card";
+import { RewardsHomeCards } from "../rewards-card";
 import { LoanBanner, LoansHomeCard } from "./loans";
 
 /** Time-of-day greeting, resolved on the client so server and browser time zones never disagree. */
@@ -29,22 +30,6 @@ function useGreeting() {
   return g;
 }
 
-/** Monday-first index of today, and which days this week had a receipt. */
-function weekStrip(rows: Row[]) {
-  const now = new Date();
-  const today = (now.getDay() + 6) % 7;
-  const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(now.getDate() - today);
-  const added = Array(7).fill(false) as boolean[];
-  for (const r of rows) {
-    const d = new Date(`${r.date.slice(0, 10)}T00:00:00`);
-    const i = Math.floor((d.getTime() - monday.getTime()) / 86_400_000);
-    if (i >= 0 && i < 7) added[i] = true;
-  }
-  return { added, today, count: added.filter(Boolean).length };
-}
-
-const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
-
 export function Home() {
   const { navigate } = useApp();
   const { me } = useSession();
@@ -55,7 +40,6 @@ export function Home() {
   const gmail = useApi("gmail", api.gmailState);
 
   const allRows = useMemo(() => receipts.data?.groups.flatMap(g => g.rows) ?? [], [receipts.data]);
-  const week = weekStrip(allRows);
   const ready = (jars.data?.jars ?? []).filter(j => j.state === "ready");
   const review = allRows.filter(r => r.status === "needs_review");
   const b = home.data?.balance;
@@ -117,7 +101,7 @@ export function Home() {
           <SwipeDeck
             items={deck}
             onAct={item => navigate(deck.find(d => d.id === item.id)!.path)}
-            empty={<div className="caught-up"><CheckCircle2 size={22} /><div><strong>You're all caught up</strong><span>We'll remind you on Sunday.</span></div></div>} />
+            empty={<div className="caught-up"><CheckCircle2 size={22} /><div><strong>You're all caught up</strong><span>Nothing needs your OK right now.</span></div></div>} />
         </section>}
 
         {!!jars.data?.jars.length && <section className="block" aria-labelledby="brands">
@@ -148,16 +132,7 @@ export function Home() {
       </div>
 
       <div className="home-side">
-        <section className="card ritual" aria-labelledby="ritual">
-          <div className="ritual-head">
-            <div><p className="micro">This week</p><h2 id="ritual" className="h-card">Buy day is Sunday</h2></div>
-            <span className="ritual-icon"><BellRing size={18} /></span>
-          </div>
-          <ol className="week" aria-label="Days you added a receipt this week">
-            {DAYS.map((d, i) => <li key={i} className={`${week.added[i] ? "on" : ""} ${i === week.today ? "today" : ""} ${i === 6 ? "sun" : ""}`}><span>{d}</span><i /></li>)}
-          </ol>
-          <p className="ritual-copy">{week.count ? `${week.count} ${week.count === 1 ? "day" : "days"} with a receipt this week.` : "No receipts yet this week."} Add the rest before Sunday and they're in this week's buy.</p>
-        </section>
+        <RewardsHomeCards />
 
         <section className="card jars-peek" aria-labelledby="next">
           <div className="block-head tight">

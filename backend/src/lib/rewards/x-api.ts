@@ -1,34 +1,20 @@
-/** Reads X lists to check follows, likes, reposts and replies (docs/20 § X checks). Signed as the owner's own X app (OAuth 1.0a). */
-import { createHmac, randomBytes } from 'node:crypto';
+/** Asks X about follows, likes, reposts and replies, as our own X account (docs/20 § X checks). */
 import type { XAction } from './config.js';
+import { X_HOST, xState, xToken } from './x-auth.js';
 
-const HOST = 'https://api.x.com';
-const PAGES = 3; // X bills per item read, so stop here and let a person look
-const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-
-const keys = () => {
-  const { X_API_KEY: ck, X_API_SECRET: cs, X_ACCESS_TOKEN: at, X_ACCESS_SECRET: as } = process.env;
-  return ck && cs && at && as ? { ck, cs, at, as } : null;
-};
-export const xConfigured = () => keys() !== null;
-/** Last failure, for the admin page. Never holds a key: only the status and path. */
+/** Last failure, for the admin page. Never holds a token: only the status and path. */
 export let xLastError: { at: string; message: string } | null = null;
+export const forgetXError = () => { xLastError = null; };
 
-export function oauthHeader(method: string, url: string, query: Record<string, string>, k: NonNullable<ReturnType<typeof keys>>, nonce = randomBytes(16).toString('hex'), ts = Math.floor(Date.now() / 1000)): string {
-  const o: Record<string, string> = { oauth_consumer_key: k.ck, oauth_nonce: nonce, oauth_signature_method: 'HMAC-SHA1', oauth_timestamp: String(ts), oauth_token: k.at, oauth_version: '1.0' };
-  const params = Object.entries({ ...query, ...o }).map(([a, b]) => [enc(a), enc(b)] as const).sort(([a, x], [b, y]) => (a === b ? (x < y ? -1 : 1) : a < b ? -1 : 1)).map((p) => p.join('=')).join('&');
-  const sig = createHmac('sha1', `${enc(k.cs)}&${enc(k.as)}`).update(`${method}&${enc(url)}&${enc(params)}`).digest('base64');
-  return `OAuth ${Object.entries({ ...o, oauth_signature: sig }).map(([a, b]) => `${enc(a)}="${enc(b)}"`).join(', ')}`;
-}
-
-type Page = { data?: { id: string; author_id?: string }[] | { id: string }; meta?: { next_token?: string } };
+type Row = { id: string; username?: string; author_id?: string; connection_status?: string[] };
+type Page = { data?: Row[] | Row; errors?: unknown };
 async function get(path: string, query: Record<string, string> = {}): Promise<Page> {
-  const k = keys();
-  if (!k) throw new Error('X keys not set');
-  const url = HOST + path;
+  const qs = Object.entries(query).map(([a, b]) => `${a}=${encodeURIComponent(b)}`).join('&');
+  const ask = (token: string) => fetch(`${X_HOST}${path}${qs ? `?${qs}` : ''}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
   try {
-    const qs = Object.entries(query).map(([a, b]) => `${enc(a)}=${enc(b)}`).join('&');
-    const r = await fetch(qs ? `${url}?${qs}` : url, { headers: { authorization: oauthHeader('GET', url, query, k) }, signal: AbortSignal.timeout(10_000) });
+    const token = await xToken();
+    let r = await ask(token);
+    if (r.status === 401) r = await ask(await xToken(token)); // ended early: renew once
     if (!r.ok) throw new Error(`X answered ${r.status} for ${path.replace(/\d{5,}/g, ':id')}`);
     xLastError = null;
     return (await r.json()) as Page;
@@ -37,30 +23,47 @@ async function get(path: string, query: Record<string, string> = {}): Promise<Pa
     throw e;
   }
 }
+const list = (p: Page): Row[] => (Array.isArray(p.data) ? p.data : []);
 
-const pageIds = new Map<string, string>(); // our handle → X id; it never changes
-async function userId(handle: string): Promise<string> {
-  const hit = pageIds.get(handle.toLowerCase());
+const accounts = new Map<string, Row>(); // path → account; ids never change
+async function account(path: string): Promise<Row> {
+  const hit = accounts.get(path);
   if (hit) return hit;
-  const d = (await get(`/2/users/by/username/${handle}`)).data;
+  const d = (await get(path)).data;
   if (!d || Array.isArray(d)) throw new Error('X page not found');
-  pageIds.set(handle.toLowerCase(), d.id);
-  return d.id;
+  accounts.set(path, d);
+  return d;
 }
 
-/** Which of `wanted` (X user ids) did it. One list answers everyone waiting on the same post or page. */
-export async function whoDid(action: XAction | 'follow', target: string, wanted: Set<string>): Promise<Set<string>> {
-  const path = action === 'follow' ? `/2/users/${await userId(target)}/followers` : action === 'like' ? `/2/tweets/${target}/liking_users` : action === 'repost' ? `/2/tweets/${target}/retweeted_by` : '/2/tweets/search/recent';
-  const query: Record<string, string> = { max_results: '100', ...(action === 'reply' ? { query: `conversation_id:${target} is:reply`, 'tweet.fields': 'author_id' } : {}) };
-  const found = new Set<string>();
-  for (let i = 0; i < PAGES && found.size < wanted.size; i++) {
-    const p = await get(path, query);
-    for (const row of Array.isArray(p.data) ? p.data : []) {
-      const id = action === 'reply' ? row.author_id : row.id;
-      if (id && wanted.has(id)) found.add(id);
+/** `did`: seen on X. `no`: X answered and it isn't there. In neither: X can't say, so a person looks. */
+export type Seen = { did: Set<string>; no: Set<string> };
+const chunks = <T>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+
+/** Which of `wanted` (X user ids) did it (docs/20 § X checks). */
+export async function whoDid(action: XAction | 'follow', target: string, wanted: Set<string>): Promise<Seen> {
+  const out: Seen = { did: new Set(), no: new Set() };
+  const ids = [...wanted];
+  if (action === 'follow' && (await xState()).account?.toLowerCase() === target.toLowerCase()) {
+    for (const part of chunks(ids, 100)) {
+      for (const u of list(await get('/2/users', { ids: part.join(','), 'user.fields': 'connection_status' }))) {
+        if (u.connection_status?.includes('followed_by')) out.did.add(u.id);
+        else if (u.connection_status) out.no.add(u.id); // field missing: X didn't say
+      }
     }
-    if (!p.meta?.next_token) break;
-    query[action === 'reply' ? 'next_token' : 'pagination_token'] = p.meta.next_token;
+    return out;
   }
-  return found;
+  if (action === 'reply') {
+    // Asks for these people only: X bills per post returned. Its query limit is 512 characters, which fits 14 ids.
+    for (const part of chunks(ids, 14)) {
+      for (const t of list(await get('/2/tweets/search/recent', { query: `in_reply_to_tweet_id:${target} (${part.map((i) => `from:${i}`).join(' OR ')})`, max_results: '100', 'tweet.fields': 'author_id' }))) if (t.author_id && wanted.has(t.author_id)) out.did.add(t.author_id);
+    }
+    for (const i of ids) if (!out.did.has(i)) out.no.add(i);
+    return out;
+  }
+  // Newest 100. A full or an empty list proves nothing about who is missing (X hides some lists and caps likes at 100).
+  const path = action === 'follow' ? `/2/users/${(await account(`/2/users/by/username/${target}`)).id}/followers` : action === 'like' ? `/2/tweets/${target}/liking_users` : `/2/tweets/${target}/retweeted_by`;
+  const rows = list(await get(path, { max_results: '100' }));
+  for (const r of rows) if (wanted.has(r.id)) out.did.add(r.id);
+  if (rows.length > 0 && rows.length < 100) for (const i of ids) if (!out.did.has(i)) out.no.add(i);
+  return out;
 }

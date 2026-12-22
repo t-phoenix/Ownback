@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { getSql } from '../src/db/client.js';
 import { newId } from '../src/lib/ids.js';
 import { claimCampaign, linkX, setX, syncActions, checkX } from '../src/lib/rewards/earn.js';
-import { readWallet, setReader, type Reading } from '../src/lib/rewards/holds.js';
+import { easeHolds, readWallet, setReader, type Reading } from '../src/lib/rewards/holds.js';
 import { memoryPool, poolId, setPool, uuidOf, type Pool } from '../src/lib/rewards/pool.js';
 import { claimRedemption, decideRedemption, reconcile, redeem, sendOne, setIdentify } from '../src/lib/rewards/redeem.js';
 import { approve, balanceOf, ensureUser, fileClaim, reject } from '../src/lib/rewards/store.js';
@@ -107,6 +107,8 @@ describe('campaign limits', () => {
     const b = await campaign({ maxPoints: 250, perUser: 9 });
     await file(b, u, '1'); await file(b, u, '2');
     expect(await reason(file(b, u, '3'))).toBe('budget');
+    forgetCampaigns();
+    expect((await rewardsPage({ id: await addUser() } as never)).campaigns.find((x) => x.id === b)!.status).toBe('full'); // no Start that can only fail
   });
   it('paused, ended, draft, blocked and invite-only refuse; the same thing twice returns the first', async () => {
     const u = await addUser();
@@ -177,6 +179,25 @@ describe('maturity on the whole portfolio', () => {
     expect(await events(u)).toEqual([]);
     value(u, 11, { atLeast: true });
     await run(u, t, 3);
+    expect(await balanceOf(getSql(), u)).toBe(1000n);
+  });
+  it('an easier goal reaches people already on it; a harder one does not', async () => {
+    const u = await addUser(), c = await campaign({ kind: 'hold', points: 1000, params: { minUsd6: '100000000', days: 14 } });
+    const edit = async (minUsd6: string, days: number) => { await getSql()`UPDATE reward_campaigns SET params = ${getSql().json({ minUsd6, days })} WHERE id = ${c}::uuid`; forgetCampaigns(); return easeHolds(c); };
+    const hold = async () => (await rewardsPage({ id: u } as never)).campaigns[0]!.holds[0]!;
+    value(u, 10.23);
+    await claimCampaign(u, c, {});
+    expect(await hold()).toMatchObject({ state: 'waiting', minUsd6: '100000000' });
+    expect(await edit('10000000', 14)).toBe(1);
+    expect(await hold()).toMatchObject({ minUsd6: '10000000', addUsd6: '0' });
+    const from = new Date();
+    await readWallet(u, undefined, from);
+    expect(await hold()).toMatchObject({ state: 'active', points: '1000' });
+    expect(await edit('100000000', 30)).toBe(0);
+    expect(await hold()).toMatchObject({ minUsd6: '10000000', needSeconds: 14 * 86_400 });
+    const t = await run(u, from, 5);
+    expect(await edit('100000000', 4)).toBe(1); // fewer days: already done
+    await readWallet(u, undefined, new Date(t.getTime() + 60_000));
     expect(await balanceOf(getSql(), u)).toBe(1000n);
   });
   it('a pause of the campaign keeps running holds', async () => {
@@ -259,32 +280,80 @@ describe('X', () => {
     await getSql()`DELETE FROM users WHERE id = ${a}::uuid`;
     expect(await reason(linkX(b, who('77')))).toBe('X_ALREADY_USED');
   });
-  it('checks each action by itself with one list read per post, and never says no by itself', async () => {
+  const post = { kind: 'x_engage', params: { postUrl: 'https://x.com/ownbacktech/status/1234567890', actions: { like: 10, reply: 30 } } };
+  const see = (did: string[], no: string[] = []) => ({ did: new Set(did), no: new Set(no) });
+  const claims = async (u: string) => (await getSql()<{ s: string }[]>`SELECT action || ':' || state || ':' || COALESCE(reason, '') AS s FROM reward_claims WHERE user_id = ${u}::uuid ORDER BY action`).map((r) => r.s);
+  it('pays at once when X already shows it, and asks once for everyone waiting later', async () => {
     const [a, b] = [await addUser(), await addUser()];
-    const c = await campaign({ kind: 'x_engage', params: { postUrl: 'https://x.com/ownbacktech/status/1234567890', actions: { like: 10, reply: 30 } } });
+    const c = await campaign(post);
     expect(await reason(claimCampaign(a, c, { action: 'like' }))).toBe('X_NOT_LINKED');
     await linkX(a, who('1')); await linkX(b, who('2'));
+    let done: string[] = ['1'];
     const calls: string[] = [];
-    let down = false;
-    setX({ whoDid: async (action, target, wanted) => { calls.push(`${action}:${target}:${wanted.size}`); if (down) throw new Error('X answered 503'); return new Set(['1']); } });
+    setX({ whoDid: async (action, target, wanted) => { calls.push(`${action}:${target}:${wanted.size}`); return see(done); } });
     expect(await reason(claimCampaign(a, c, { action: 'repost' }))).toBe('VALIDATION');
-    for (const u of [a, b]) await claimCampaign(u, c, { action: 'like' });
-    await claimCampaign(a, c, { action: 'reply' });
-    let now = Date.now() + 3 * 60_000;
-    down = true; await checkX(new Date(now)); down = false;
-    expect((await getSql()`SELECT max(checks) AS n FROM reward_claims`)[0]!.n).toBe(0); // X being down costs no try
-    calls.length = 0;
-    await checkX(new Date(now += 16 * 60_000));
-    expect(calls.sort()).toEqual(['like:1234567890:2', 'reply:1234567890:1']);
-    expect([await balanceOf(getSql(), a), await balanceOf(getSql(), b)]).toEqual([40n, 0n]);
-    for (let i = 0; i < 5; i++) await checkX(new Date(now += 25 * 3_600_000));
-    expect((await getSql()`SELECT state, reason FROM reward_claims WHERE user_id = ${b}::uuid`)[0]).toMatchObject({ state: 'review', reason: 'x_not_found' });
+    expect((await claimCampaign(a, c, { action: 'like' })).state).toBe('approved');
+    expect(await balanceOf(getSql(), a)).toBe(10n);
+    done = [];
+    for (const u of [a, b]) expect((await claimCampaign(u, c, { action: 'reply' })).state).toBe('pending');
+    expect(await claims(b)).toEqual(['reply:pending:x_not_yet']);
+    calls.length = 0; done = ['1', '2'];
+    await checkX(new Date(Date.now() + 2 * 60_000));
+    expect(calls).toEqual(['reply:1234567890:2']);
+    expect([await balanceOf(getSql(), a), await balanceOf(getSql(), b)]).toEqual([40n, 30n]);
   });
-  it('without X keys the claim waits for a person', async () => {
+  it('a miss ends in try again when X is sure, in review when it is not, and trying again works', async () => {
+    const [a, b] = [await addUser(), await addUser()], c = await campaign(post);
+    await linkX(a, who('1')); await linkX(b, who('2'));
+    let answer = see([], ['1']);
+    setX({ whoDid: async () => answer });
+    for (const u of [a, b]) await claimCampaign(u, c, { action: 'like' });
+    let now = Date.now();
+    for (let i = 0; i < 4; i++) await checkX(new Date(now += 7 * 3_600_000));
+    expect([await claims(a), await claims(b)]).toEqual([['like:rejected:x_not_done'], ['like:review:x_not_found']]);
+    expect((await rewardsPage({ id: a } as never)).campaigns[0]!.steps![0]).toMatchObject({ state: 'rejected', reason: 'x_not_done' });
+    answer = see(['1']);
+    expect((await claimCampaign(a, c, { action: 'like' })).state).toBe('approved');
+    expect(await balanceOf(getSql(), a)).toBe(10n);
+  });
+  it('X being down costs no try, and after a day a person looks', async () => {
+    const a = await addUser(), c = await campaign(post);
+    await linkX(a, who('1'));
+    setX({ whoDid: async () => { throw new Error('X answered 503'); } });
+    expect((await claimCampaign(a, c, { action: 'like' })).state).toBe('pending');
+    await checkX(new Date(Date.now() + 2 * 60_000));
+    expect((await getSql()`SELECT checks, state, reason FROM reward_claims`)[0]).toMatchObject({ checks: 0, state: 'pending', reason: 'x_down' });
+    await checkX(new Date(Date.now() + 25 * 3_600_000));
+    expect(await claims(a)).toEqual(['like:review:x_down']);
+  });
+  it('coming back from X awards what is there, files nothing for the rest, and cannot be hammered', async () => {
+    const a = await addUser(), c = await campaign(post);
+    await linkX(a, who('1'));
+    let calls = 0;
+    setX({ whoDid: async (action) => { calls++; return action === 'like' ? see(['1']) : see([], ['1']); } });
+    expect((await claimCampaign(a, c, { auto: true })).state).toBe('approved');
+    expect(await claims(a)).toEqual(['like:approved:']);
+    expect((await claimCampaign(a, c, { auto: true })).state).toBe('none');
+    expect(calls).toBe(2);
+    await claimCampaign(a, c, { action: 'reply' }); await claimCampaign(a, c, { action: 'reply' });
+    expect(calls).toBe(3); // Check again within 20 seconds doesn't ask X twice
+  });
+  it('connecting X before the campaign goes live still counts', async () => {
+    const a = await addUser(), c = await campaign({ kind: 'x_connect', status: 'draft' });
+    await linkX(a, who('1'));
+    expect(await balanceOf(getSql(), a)).toBe(0n);
+    await getSql()`UPDATE reward_campaigns SET status = 'live' WHERE id = ${c}::uuid`;
+    await syncActions(a); await syncActions(a);
+    expect(await balanceOf(getSql(), a)).toBe(100n);
+  });
+  it('before X is connected the claim waits for a person', async () => {
     const a = await addUser(), c = await campaign({ kind: 'x_follow', params: { handle: 'ownbacktech' } });
     await linkX(a, who('1'));
-    for (const k of ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET']) delete process.env[k];
     expect(await claimCampaign(a, c, {})).toMatchObject({ state: 'review' });
+    expect(await claimCampaign(a, c, { auto: true })).toMatchObject({ state: 'none' });
+    setX({ whoDid: async () => see(['1']) }); // it was connected
+    await checkX(new Date(Date.now() + 1000));
+    expect(await balanceOf(getSql(), a)).toBe(100n);
   });
   it('the same link from a second person is refused', async () => {
     const a = await addUser(), b = await addUser(), c = await campaign();

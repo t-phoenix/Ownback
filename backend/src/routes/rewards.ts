@@ -35,16 +35,20 @@ rewardRoutes.get('/rewards/leaderboard', route((_c, user) => leaderboard(user.id
 
 const READ_EVERY_MS = 3_600_000, SYNC_EVERY_MS = 20_000;
 const synced = new Map<string, number>();
-/** Opening Rewards books new receipts and buys at once, and reads the wallet at most hourly. */
-rewardRoutes.post('/rewards/refresh', route(async (_c, user) => {
+/** Opening Rewards books new receipts and buys at once, and reads the wallet at most hourly. `check`: the person tapped Check again, so read it now. */
+rewardRoutes.post('/rewards/refresh', route(async (c, user) => {
+  const { check } = z.object({ check: z.boolean().optional() }).parse(await c.req.json().catch(() => ({})));
   const now = Date.now();
-  if (now - (synced.get(user.id) ?? 0) < SYNC_EVERY_MS) return { changed: false };
+  if (!check && now - (synced.get(user.id) ?? 0) < SYNC_EVERY_MS) return { changed: false };
   synced.set(user.id, now);
   for (const [k, at] of synced) if (now - at > SYNC_EVERY_MS) synced.delete(k);
   const u = await ensureUser(getSql(), user.id);
   let changed = (await syncActions(user.id)) > 0;
-  const [due] = await getSql()<{ n: number }[]>`SELECT count(*)::int AS n FROM reward_holds WHERE subject_id = ${user.id}::uuid AND state IN ('waiting', 'active', 'below') AND (checked_at IS NULL OR checked_at < now() - interval '1 hour' OR next_check_at <= now())`;
-  if (due!.n || !u.last_read_at || now - u.last_read_at.getTime() > READ_EVERY_MS) { await readWallet(user.id); changed = true; }
+  const [due] = await getSql()<{ n: number }[]>`SELECT count(*)::int AS n FROM reward_holds WHERE subject_id = ${user.id}::uuid AND state IN ('waiting', 'active', 'below') AND (checked_at IS NULL OR checked_at < now() - ${check ? '20 seconds' : '1 hour'}::interval OR next_check_at <= now())`;
+  if (due!.n || !u.last_read_at || now - u.last_read_at.getTime() > READ_EVERY_MS) {
+    await readWallet(user.id); changed = true;
+    if (check && (await getSql()`SELECT 1 FROM reward_holds WHERE subject_id = ${user.id}::uuid AND state IN ('waiting', 'active', 'below') AND (checked_at IS NULL OR checked_at < now() - interval '1 minute') LIMIT 1`).length) throw new ApiError('UPSTREAM');
+  }
   if (changed) forgetCampaigns();
   return { changed };
 }));
@@ -60,10 +64,10 @@ rewardRoutes.post('/rewards/x/link', route(async (c, user) => {
 }));
 
 rewardRoutes.post('/rewards/campaigns/:id/claim', route(async (c, user) => {
-  const body = z.object({ action: z.string().max(20).optional(), url: z.string().max(500).optional() }).parse(await c.req.json().catch(() => ({})));
+  const body = z.object({ action: z.string().max(20).optional(), url: z.string().max(500).optional(), auto: z.boolean().optional() }).parse(await c.req.json().catch(() => ({})));
   const r = await claimCampaign(user.id, id(c), body);
   forgetCampaigns();
-  nudgeRewards(new Date(Date.now() + 130_000));
+  if (r.state === 'pending') nudgeRewards(new Date(Date.now() + 65_000));
   return { state: r.state };
 }));
 

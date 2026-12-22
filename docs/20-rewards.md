@@ -12,9 +12,9 @@ The points rate is fixed at 1,000 = $1 (`POINTS_PER_USD`): changing it would cha
 
 | Kind | Earns when | How it's checked | Settings (`params`) |
 |---|---|---|---|
-| `x_connect` | X account linked | Privy's server-side linked account, never the browser | none |
-| `x_follow` | Follows our X page | X API followers list, else review | `handle` |
-| `x_engage` | Likes, reposts or replies to a post | X API lists, else review. Each action has its own points | `postUrl`, `actions: { like, repost, reply }` |
+| `x_connect` | X account linked, before or after the campaign went live | Privy's server-side linked account, never the browser | none |
+| `x_follow` | Follows our X page | X API, per person, else review | `handle` |
+| `x_engage` | Likes, reposts or replies to a post | X API, else review. Each action has its own points | `postUrl`, `actions: { like, repost, reply }` |
 | `receipt_add` | A read receipt is saved | Our `purchases` row is `saved`; typed ones don't count; a copy of any other receipt goes to review | none |
 | `hold` | Portfolio stays at or above `minUsd6` for `days` | On-chain balances × live prices | `minUsd6`, `days` |
 | `buy_keep` | A buy of `minUsd6` or more, kept for `days` | Our filled buy, then on-chain token balance | `minUsd6`, `days` |
@@ -28,7 +28,14 @@ A new campaign of these kinds is a form. A new *kind* needs code (one entry in `
 - **Paused:** stays visible as "Paused". No new claims. Holds already running continue and pay out; what was promised is honoured.
 - **Hidden:** not on the page. People who already started it still see it.
 - **Full:** "100 of 100 spots taken". A spot is taken by the first claim or started hold that isn't rejected, so nobody loses a spot while waiting for a check.
-- **Points edits** apply to new claims. A claim keeps the points it was made with.
+- **Points edits** apply to new claims. A claim keeps the points it was made with. A campaign whose points budget can't cover one more claim shows "Full".
+
+### Editing a goal
+
+Tapping Start copies the amount and the days into that person's goal. Afterwards:
+
+- **Easier** (less money, fewer days) reaches everyone already on it at once, and they're read again right away. Raising it later doesn't undo that.
+- **Harder** counts only for people who start later. Nobody's promise gets worse.
 
 ## Maturity: "keep $X for N days"
 
@@ -59,13 +66,33 @@ Average value over the tier's days, from the same readings; at least 80% of the 
 
 ## X checks
 
-X has no "did this person follow" call for free, so claims are grouped: one list read answers everyone waiting on the same post. Read 2 min after the claim, then 10 min, 1 h, 6 h and 24 h. After the last miss it goes to **review**, not to "no", because X's lists aren't complete:
+Everything goes through X's own API. (twitterapi.io shut down on 19 Dec 2026; X bans scraping.)
 
-- Likes: X returns at most 100 likers per post, ever.
-- Followers: we read the newest 300.
-- Replies: the last 7 days.
+**When we look**
+1. **Coming back from X.** The person opens our page or post from the task and returns: we look once and award what X already shows. Nothing is filed for what isn't there.
+2. **Tapping "I followed" / "I liked it".** We look at once, then after 1 min, 5 min, 30 min and 6 h. "Check again" looks now, at most every 20 s.
 
-Needs the owner's X app keys (`X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_SECRET`). Without them every X claim goes to review. X bills per item read; set a spending limit in the X developer console. One X account counts for one Ownback account, forever (stored as a keyed hash that survives account deletion).
+Claims waiting on the same post or page share one question.
+
+| Task | Question to X | A missing person means | List price |
+|---|---|---|---|
+| Follow our page | `GET /2/users?ids=…&user.fields=connection_status`, contains `followed_by` | No | $0.010 per person asked about |
+| Reply | `GET /2/tweets/search/recent`, `in_reply_to_tweet_id:… (from:…)`, last 7 days | No | $0.005 per reply found |
+| Repost | `GET /2/tweets/:id/retweeted_by`, newest 100 | No, if the list has 1 to 99 people; otherwise unknown | per person listed |
+| Like | `GET /2/tweets/:id/liking_users`, at most 100 per post ever | Same | per person listed |
+| Follow another page | that page's newest 100 followers | Same | $0.010 per follower listed |
+
+**How it ends.** Seen → points at once. After the last look, "No" → rejected with **Try again**; "unknown" → **review**. X down or out of credit costs no look and is retried every 15 min; after 24 h it goes to review, so nothing waits forever.
+
+**Our own X sign-in.** The checks run as our X account through OAuth 2.0 with PKCE. (X turned the older OAuth 1.0a keys off for new apps and retires them on 31 Mar 2027.) An admin presses **Connect X** in Admin → Rewards and approves read-only access: `tweet.read users.read follows.read like.read offline.access`. X returns to `/admin/rewards/x`, and that page hands the one-time code to the server with the admin's own sign-in, so no public address accepts it. The `state` is sealed, tied to that admin, and good for 10 minutes.
+
+- Tokens are stored sealed (AES-256-GCM, `TOKEN_ENC_KEY`) in `reward_x_connection`, never logged or sent to a browser. The access token lasts 2 hours and is renewed under a row lock, because each renewal token works once.
+- If X ends the sign-in (access removed, or `TOKEN_ENC_KEY` changed), the desk says so, an alert goes out, and X claims go to review. Connecting again checks them by itself.
+- **It must be the page in the follow task** (`@ownbacktech`), because `connection_status` is about the account that asks. The desk warns when it isn't.
+
+Not checked: someone who unfollows or removes a like after earning keeps the points.
+
+Until X is connected every X claim goes to review; connecting later checks those claims by itself. X bills per item read; set a spending limit in the X developer console. One X account counts for one Ownback account, forever (stored as a keyed hash that survives account deletion).
 
 > X's developer policy bans rewarding people for actions on X. The owner chose to run these. X can remove API access or act on the account. Each X campaign can be paused alone.
 
@@ -101,7 +128,8 @@ Warn when the pool covers under 14 days of recent payouts (or `poolWarnUsd6`), u
 | Database down | "We couldn't load this. Your money isn't affected." | Nothing is written half: each award and redemption is one transaction | Worker retries every 5 min |
 | Database lost | Same | Restore from Neon history, or `npm run db:restore` from the last `npm run db:backup` | Then **Reconcile with chain** in admin: payments the restored copy doesn't know are read from the contract's `Paid` events and booked, so points already paid can't be spent again |
 | Arc RPC down while paying | "On its way" | Row stays `sending` | Worker asks the contract `paid(id)`, then marks it or sends it again |
-| X API down or out of credit | "Checking" | Claims wait | Retried, then review |
+| X API down or out of credit | "X isn't answering. We keep trying" | Claims wait | Retried every 15 min, review after 24 h |
+| Our X sign-in ended | "A person will check" | Claims go to review; alert | Connect X again in admin; they are checked by themselves |
 | Prices or Solana RPC down | Progress unchanged | Reading skipped | Retried after 15 min |
 | Server key stolen | Payouts paused | Loss is capped at the contract's daily limit | Owner calls `pause`, then `setPayer` |
 
@@ -109,16 +137,16 @@ Each worker run compares the contract's `totalPaid` with our book. If the contra
 
 **Backups:** `npm run db:backup -- <folder>` writes every table to one compressed file; `npm run db:restore -- <file>` loads it into an empty, migrated database. The file holds user data: keep it off the repo and out of public storage. Run it daily; Neon's own history on the free plan is short.
 
-## Tables (migration `0011_rewards.sql`)
+## Tables (migrations `0011_rewards.sql`, `0012_x_connection.sql`)
 
-`reward_settings` (one row) · `reward_campaigns` · `reward_users` · `reward_identities` (keyed hashes: one X account or Privy account, once) · `reward_invites` · `reward_claims` · `reward_holds` · `reward_readings` · `reward_ledger` · `reward_redemptions` · `reward_admin_log`.
+`reward_settings` (one row) · `reward_campaigns` · `reward_users` · `reward_identities` (keyed hashes: one X account or Privy account, once) · `reward_invites` · `reward_claims` · `reward_holds` · `reward_readings` · `reward_ledger` · `reward_redemptions` · `reward_admin_log` · `reward_x_connection` (one row, sealed tokens).
 
 Deleting an account deletes its points. Redemptions stay without the user, because money left the pool. The keyed hash stays, so deleting and rejoining can't earn twice; such accounts are blocked until an admin allows them.
 
 ## Turning it on
 
 1. Run the migration. 2. Set `REWARDS_ENABLED=1`. Points now work; Redeem says "Opens soon".
-3. For X: turn on Twitter/X login in the Privy dashboard, add the four X keys.
+3. For X: turn on Twitter/X login in the Privy dashboard, set `X_CLIENT_ID`, `X_CLIENT_SECRET` and `TOKEN_ENC_KEY`, add `https://app.ownback.tech/admin/rewards/x` to the X app's callback URLs, then press Connect X in Admin → Rewards while signed in to X as our page.
 4. For money: deploy the pool (`contracts/script/DeployRewardsPool.s.sol`), set `REWARDS_POOL_ADDRESS`, `REWARDS_POOL_BLOCK` and `REWARDS_SIGNER_KEY`, fund the pool, give the signer a little USDC for gas, then open redemptions in admin.
 
 Before step 4, ask a lawyer about paying rewards in the countries you serve.

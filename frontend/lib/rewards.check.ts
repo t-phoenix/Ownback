@@ -1,7 +1,7 @@
 // Self-check for the Rewards page helpers. Run: npx tsx lib/rewards.check.ts
 import assert from "node:assert/strict";
 import type { RewardCampaign } from "./api";
-import { dipOf, fmtPts, holdDone, holdLeft, holdPct, limitText, ptsToUsd6, redeemAmount, todoOf } from "./rewards";
+import { dipOf, fmtPts, holdDone, holdLeft, holdPct, homeRewards, limitText, keptGoal, ptsToUsd6, redeemAmount, todoOf, waitingOnX } from "./rewards";
 
 assert.equal(fmtPts("1234567"), "1,234,567");
 assert.equal(ptsToUsd6("1000"), "1000000");
@@ -23,5 +23,14 @@ assert.equal(todoOf(c({ status: "paused" }), true), "none");
 assert.equal(todoOf(c({ kind: "x_follow" }), false), "connect");
 assert.equal(todoOf(c({ kind: "x_follow", limit: { max: 1, per: "once", used: 1 } }), true), "none");
 assert.equal(todoOf(c({ kind: "x_engage", steps: [{ action: "like", points: "5", state: "approved" }, { action: "reply", points: "5" }] }), true), "steps");
+const follow = (state: "pending" | "rejected" | "review") => c({ kind: "x_follow", mine: { state }, limit: { max: 1, per: "once", used: state === "rejected" ? 0 : 1 } });
+assert.deepEqual((["pending", "rejected", "review"] as const).map(s => todoOf(follow(s), true)), ["recheck", "follow", "none"]);
+assert.deepEqual([waitingOnX({ campaigns: [follow("pending")] }), waitingOnX({ campaigns: [follow("review"), c({})] })], [true, false]);
+assert.deepEqual([keptGoal({ minUsd6: "100", days: 14 }, { minUsd6: "10", needSeconds: 14 * 86_400 }), keptGoal({ minUsd6: "10", days: 14 }, { minUsd6: "10", needSeconds: 14 * 86_400 })], [true, false]);
 assert.equal(limitText({ max: 5, per: "week", used: 0 }), "Up to 5 a week");
+const hold = (o: object) => ({ claimId: "x", state: "active", okSeconds: 50, needSeconds: 100, minUsd6: "10", valueUsd6: "10", ...o }) as RewardCampaign["holds"][number];
+const far = c({ id: "far", holds: [hold({ okSeconds: 90 })] }), low = c({ id: "low", holds: [hold({ state: "below", valueUsd6: "8", addUsd6: "2" })] });
+const hr = homeRewards({ x: null, campaigns: [far, low, c({ id: "off", status: "paused" }), c({ id: "x", kind: "x_connect" }), c({ id: "r", kind: "receipt_add" }), c({ id: "ref", kind: "referral" })] });
+assert.deepEqual([hr.goal?.c.id, hr.goal?.add, hr.next?.id, hr.more, hr.invite?.id], ["low", "2", "x", 1, "ref"]);
+assert.deepEqual(homeRewards({ x: null, campaigns: [] }), { goal: undefined, next: undefined, more: 0, invite: undefined });
 console.log("rewards ok");

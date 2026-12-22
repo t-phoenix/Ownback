@@ -3,10 +3,11 @@ import { getSql } from '../../db/client.js';
 import { formatUsd } from '../../shared/money.js';
 import { rewardsEnabled } from './config.js';
 import { checkX, syncActions } from './earn.js';
-import { readWallet } from './holds.js';
+import { easeHolds, readWallet } from './holds.js';
 import { nextSlot } from './maturity.js';
 import { poolInfo, promised, sendOne } from './redeem.js';
 import { settings } from './store.js';
+import { xState } from './x-auth.js';
 
 const LEASE_MS = 10 * 60_000, FAIL_MS = 5 * 60_000, MAX_SLEEP_MS = 24 * 3_600_000;
 
@@ -55,8 +56,10 @@ export async function runRewards(now = new Date()): Promise<Date | null> {
   if (!lease.length) return null;
   try {
     const s = await settings();
+    await easeHolds();
     await syncActions();
     await checkX(now);
+    if ((await xState()).broken) await alertOnce('x', 'Ownback rewards: our X sign-in ended, so X tasks wait for review. Open Admin → Rewards and connect X again.');
     const lowest = s.tiers.length ? s.tiers.map((t) => BigInt(t.minUsd6)).reduce((a, b) => (a < b ? a : b)) : null;
     const wallets = await sql<{ id: string }[]>`
       SELECT DISTINCT subject_id AS id FROM reward_holds WHERE state IN ('waiting', 'active', 'below') AND next_check_at <= ${now}

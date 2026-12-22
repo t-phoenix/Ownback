@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye, EyeOff, ExternalLink, Pause, Pencil, Play, Plus, RefreshCw } from "lucide-react";
 import { useApp } from "./app-context";
 import { ErrorState, Skeleton } from "./states";
@@ -42,6 +42,16 @@ export function AdminRewards({ token, ready, tab = "" }: { token: Token; ready: 
     catch (e) { setError(issue(e)); return null; }
     finally { setBusy(null); }
   };
+  // Back from X (/admin/rewards/x?code&state): hand the one-time code to the server, once, and take it out of the address.
+  const back = useRef(false);
+  useEffect(() => {
+    if (tab !== "x" || !ready || back.current) return;
+    back.current = true;
+    const q = new URLSearchParams(location.search), code = q.get("code"), state = q.get("state");
+    history.replaceState(history.state, "", "/admin/rewards/x");
+    if (code && state) void send<{ username: string }>("POST", "x/finish", { code, state }).then(r => { if (r) { notify(`Connected as @${r.username}`); navigate("/admin/rewards"); } });
+    else if (q.get("error")) setError("You didn't approve it on X, so nothing changed.");
+  }, [tab, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const d = desk.data;
   const waiting = d ? d.counts.claims + d.counts.redemptions + d.counts.stuck : 0;
 
@@ -50,7 +60,7 @@ export function AdminRewards({ token, ready, tab = "" }: { token: Token; ready: 
       <div><p className="kicker">Points and payouts</p><h1 className="admin-title">Rewards</h1></div>
       <button className="button secondary" disabled={!d || !!busy} onClick={async () => { const r = await send<{ busy: boolean }>("POST", "run"); if (r) notify(r.busy ? "Already running" : "Checked just now"); }}><RefreshCw size={16} className={busy === "run" ? "spin" : ""} /> Run checks now</button>
     </header>
-    <nav className="h-scroll arw-tabs" aria-label="Rewards sections">{TABS.map(([id, label]) => <button key={id} className={`chip sm ${tab === id ? "on" : ""}`} aria-current={tab === id ? "page" : undefined} onClick={() => navigate(`/admin/rewards${id ? `/${id}` : ""}`)}>{label}{id === "review" && waiting > 0 && <span className="chip-count warn">{waiting}</span>}</button>)}</nav>
+    <nav className="h-scroll arw-tabs" aria-label="Rewards sections">{TABS.map(([id, label]) => <button key={id} className={`chip sm ${(tab === "x" ? "" : tab) === id ? "on" : ""}`} aria-current={(tab === "x" ? "" : tab) === id ? "page" : undefined} onClick={() => navigate(`/admin/rewards${id ? `/${id}` : ""}`)}>{label}{id === "review" && waiting > 0 && <span className="chip-count warn">{waiting}</span>}</button>)}</nav>
     {error && <p className="rw-error" role="alert">{error}</p>}
     {desk.error && <ErrorState error={desk.error} onRetry={desk.reload} />}
     {!d ? !desk.error && <div aria-busy="true" aria-label="Loading"><Skeleton h={120} r={16} /><Skeleton h={260} r={16} mt={12} /></div>
@@ -70,6 +80,27 @@ const POOL: Record<AdminPool["level"], [string, string]> = {
   ok: ["up", "The pool covers everything promised."], low: ["warn", "The pool is running low. Top it up soon."], urgent: ["down", "Top up the pool now. New redemptions may be refused."],
   mismatch: ["down", "The pool has paid more than our records show. Redeeming is closed. Run Reconcile."],
 };
+/** Our own X account, which the automatic checks run as (docs/20 § X checks). */
+function XAccount({ d, send, busy }: { d: Desk; send: Send; busy: string | null }) {
+  const { x } = d;
+  const page = d.campaigns.find(c => c.kind === "x_follow" && c.status === "live")?.params.handle as string | undefined;
+  const wrong = !!x.account && !!page && page.toLowerCase() !== x.account.toLowerCase();
+  const callback = `${location.origin}/admin/rewards/x`;
+  const [tone, label, text] = x.missing.length ? ["warn", "X not set up", `You review every X claim for now. Set ${x.missing.join(", ")} on the server first.`]
+    : !x.account ? ["warn", "X not connected", "You review every X claim for now."]
+      : x.broken ? ["down", "X sign-in ended", `X no longer accepts our sign-in as @${x.account}. X claims wait for you until you connect again.`]
+        : wrong ? ["warn", `Connected as @${x.account}`, `The follow task is for @${page}. Sign in to X as @${page} and connect again, or most follows will need your review.`]
+          : x.lastError ? ["down", `Connected as @${x.account}`, `The last check failed: ${x.lastError.message} (${dt(x.lastError.at)}). We keep trying. If it stays, check credits in the X console.`]
+            : ["up", `Connected as @${x.account}`, "Follows, likes, reposts and comments are checked by themselves."];
+  const connect = async () => { const r = await send<{ url: string }>("POST", "x/connect", { redirectUri: callback }); if (r) location.assign(r.url); };
+  return <section className="card admin-section">
+    <div className="admin-status-row"><span className={`admin-badge ${tone}`}><i className={`svc-dot ${tone}`} aria-hidden="true" />{label}</span></div>
+    <p className="admin-what">{text}</p>
+    {(!x.account || x.broken || wrong) && <><p className="admin-muted arw-gap">In the X console, add this callback URL to the app. Then sign in to X as our page and press Connect X. We ask to read only, never to post.</p><code className="admin-address">{callback}</code></>}
+    <div className="admin-actions"><button className="button secondary" disabled={!!busy || x.missing.length > 0} onClick={connect}>{busy?.startsWith("x/") ? <Spinner /> : null} {x.account ? "Connect again" : "Connect X"}</button></div>
+  </section>;
+}
+
 function Overview({ d, send, busy }: { d: Desk; send: Send; busy: string | null }) {
   const { notify } = useApp();
   const p = d.pool, c = d.counts;
@@ -94,9 +125,9 @@ function Overview({ d, send, busy }: { d: Desk; send: Send; busy: string | null 
         <Stat label="Keeping money" value={fmtPts(c.holds)} sub={c.below ? `${c.below} below the minimum` : undefined} /><Stat label="Waiting for you" value={fmtPts(c.claims + c.redemptions)} sub={c.stuck ? `${c.stuck} payments retrying` : undefined} />
       </dl>
     </section>
-    <section className="card admin-section"><h2 className="admin-h2">Checks</h2>
+    <XAccount d={d} send={send} busy={busy} />
+    <section className="card admin-section"><h2 className="admin-h2">Alerts</h2>
       <dl className="admin-metrics">
-        <Stat label="X" value={!d.x.configured ? "No keys: you review every X claim" : d.x.lastError ? "Failing" : "Working"} sub={d.x.lastError ? `${d.x.lastError.message} · ${dt(d.x.lastError.at)}` : undefined} />
         <Stat label="Low-pool alerts" value={d.alertsSet ? "On" : "Only on this page"} sub={d.alertsSet ? undefined : "Set ALERT_WEBHOOK_URL to get a message"} />
       </dl>
     </section>
@@ -106,6 +137,7 @@ function Overview({ d, send, busy }: { d: Desk; send: Send; busy: string | null 
 
 function Campaigns({ list, send, busy, error }: { list: AdminCampaign[]; send: Send; busy: string | null; error: string | null }) {
   const [edit, setEdit] = useState<AdminCampaign | "new" | null>(null);
+  const { notify } = useApp();
   const put = (c: AdminCampaign, b: Partial<AdminCampaignInput>) => send("PUT", `campaigns/${c.id}`, b);
   return <div className="admin-page">
     <div className="admin-actions arw-top"><button className="button primary" onClick={() => setEdit("new")}><Plus size={16} /> New campaign</button><span className="admin-muted">Paused stays on the page. Hidden doesn&apos;t. Money already being kept still pays out.</span></div>
@@ -123,7 +155,7 @@ function Campaigns({ list, send, busy, error }: { list: AdminCampaign[]; send: S
       </div>
     </section>; })}
     <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit === "new" ? "New campaign" : "Edit campaign"}>
-      {edit && <CampaignForm key={edit === "new" ? "new" : edit.id} c={edit === "new" ? null : edit} busy={!!busy} error={error} save={async (kind, b) => { const ok = edit === "new" ? await send("POST", "campaigns", { kind, ...b }) : await send("PUT", `campaigns/${edit.id}`, b); if (ok) setEdit(null); }} />}
+      {edit && <CampaignForm key={edit === "new" ? "new" : edit.id} c={edit === "new" ? null : edit} busy={!!busy} error={error} save={async (kind, b) => { const ok = edit === "new" ? await send<{ eased?: number }>("POST", "campaigns", { kind, ...b }) : await send<{ eased?: number }>("PUT", `campaigns/${edit.id}`, b); if (ok) { setEdit(null); notify(ok.eased ? `Saved. ${ok.eased} running ${ok.eased === 1 ? "goal" : "goals"} made easier too` : "Saved"); } }} />}
     </Sheet>
   </div>;
 }
@@ -168,6 +200,7 @@ function CampaignForm({ c, save, busy, error }: { c: AdminCampaign | null; save:
     {kind === "x_engage" && <>{text("postUrl", "Link of the X post")}<div className="arw-3">{text("like", "Points: like", undefined, true)}{text("repost", "Points: repost", undefined, true)}{text("reply", "Points: comment", undefined, true)}</div></>}
     {kind !== "x_engage" && text("points", "Points", ` = ${/^\d{1,9}$/.test(f.points) ? fmtUsd6(ptsToUsd6(f.points)) : "—"}`, true)}
     {money && <div className="arw-2">{text("min", kind === "buy_keep" ? "Smallest buy, $" : "Keep at least, $")}{text("days", "For how many days", undefined, true)}</div>}
+    {money && c && <p className="admin-muted">People already on it: a lower amount or fewer days reaches them at once and can&apos;t be taken back. A higher one only counts for people who start later. Points stay as they were when each person started.</p>}
     <div className="arw-2">{text("maxUsers", "Most people", " empty = no limit", true)}{text("maxPoints", "Most points in total", " empty = no limit", true)}</div>
     <div className="arw-2">{text("perUser", "Times per person", undefined, true)}<label className="field">Counted<select value={f.per} onChange={e => setF({ ...f, per: e.target.value as typeof f.per })}><option value="once">In total</option><option value="day">Per day</option><option value="week">Per week</option><option value="month">Per month</option></select></label></div>
     <div className="arw-2"><label className="field">Starts<input type="datetime-local" value={f.startsAt} onChange={on("startsAt")} /></label><label className="field">Ends<input type="datetime-local" value={f.endsAt} onChange={on("endsAt")} /></label></div>

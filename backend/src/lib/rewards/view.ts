@@ -69,6 +69,8 @@ function holdJson(r: HoldRow, graceHours: number) {
   };
 }
 
+const stateJson = (c: Claim | undefined) => (c ? { state: c.state, ...(c.reason ? { reason: c.reason } : {}) } : {});
+
 export function redemptionJson(r: Redemption) {
   return { id: r.id, points: r.points, usd6: r.usd6, state: r.state, at: r.created_at.toISOString(), ...(r.claimed_at ? { claimedAt: r.claimed_at.toISOString() } : {}), ...(r.tx_hash && r.state === 'claimed' ? { txUrl: EXPLORER.arcTx(r.tx_hash) } : {}), ...(r.reason ? { reason: r.reason } : {}) };
 }
@@ -98,16 +100,19 @@ export async function rewardsPage(user: AuthedUser) {
     const latest = claims[0];
     const spots = c.max_users != null ? { max: c.max_users, left: Math.max(0, c.max_users - c.taken) } : undefined;
     const p = c.params as { handle?: string; postUrl?: string; minUsd6?: string; days?: number; actions?: Partial<Record<XAction, number>> };
-    const steps = p.actions ? xActions.flatMap((a) => (p.actions![a] ? [{ action: a, points: String(p.actions![a]), ...(claims.find((m) => m.action === a) ? { state: claims.find((m) => m.action === a)!.state } : {}) }] : [])) : undefined;
-    const status = why ? (why === 'not_started' ? 'soon' : why) : spots?.left === 0 && !held.length ? 'full' : 'live';
+    const steps = p.actions ? xActions.flatMap((a) => (p.actions![a] ? [{ action: a, points: String(p.actions![a]), ...stateJson(claims.find((m) => m.action === a)) }] : [])) : undefined;
+    const next = steps ? Math.min(...steps.map((x) => Number(x.points))) : Number(c.points);
+    const spent = c.max_points != null && BigInt(c.points_out) + BigInt(next) > BigInt(c.max_points); // no points left to give
+    const status = why ? (why === 'not_started' ? 'soon' : why) : (spots?.left === 0 || spent) && !held.length ? 'full' : 'live';
     return [{
       id: c.id, kind: c.kind, title: c.title, body: c.body, points: steps ? String(steps.reduce((n, x) => n + Number(x.points), 0)) : c.points, status, tierBonus: c.tier_bonus, inviteOnly: c.invite_only,
       ...(spots ? { spots } : {}), ...(c.ends_at ? { endsAt: c.ends_at.toISOString() } : {}), ...(why === 'not_started' ? { startsAt: c.starts_at.toISOString() } : {}),
       limit: { max: c.per_user, per: c.per, used: steps ? 0 : inPeriod.length },
       ...(p.handle ? { handle: p.handle } : {}), ...(p.postUrl ? { postUrl: p.postUrl } : {}), ...(p.minUsd6 ? { minUsd6: p.minUsd6, days: p.days } : {}), ...(steps ? { steps } : {}),
-      ...(latest && !steps ? { mine: { state: latest.state, ...(latest.reason ? { reason: latest.reason } : {}) } } : {}),
-      holds: claims.filter((m) => m.h_state && m.state === 'pending').map((m) => ({ claimId: m.id, ...holdJson(m, s.grace_hours)! })),
+      ...(latest && !steps ? { mine: stateJson(latest) } : {}),
+      holds: claims.filter((m) => m.h_state && m.state === 'pending').map((m) => ({ claimId: m.id, points: m.points, ...holdJson(m, s.grace_hours)! })),
       doneCount: held.filter((m) => m.state === 'approved').length,
+      earnedPoints: held.reduce((n, m) => (m.state === 'approved' ? n + BigInt(m.points) : n), 0n).toString(),
     }];
   });
   const [friends] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE referred_by = ${user.id}::uuid`;

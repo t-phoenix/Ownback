@@ -192,7 +192,7 @@ Migration `0007_markets.sql` also allows `buy_batches.trigger = 'market'` (D35) 
 
 ## Rewards tables
 
-`reward_settings`, `reward_campaigns`, `reward_users`, `reward_identities`, `reward_invites`, `reward_claims`, `reward_holds`, `reward_readings`, `reward_redemptions`, `reward_ledger` (append-only: a trigger blocks edits; balances are its sum) and `reward_admin_log`. Defined and commented in [0011_rewards.sql](migrations/0011_rewards.sql); the rules are in [docs/20](../docs/20-rewards.md).
+`reward_settings`, `reward_campaigns`, `reward_users`, `reward_identities`, `reward_invites`, `reward_claims`, `reward_holds`, `reward_readings`, `reward_redemptions`, `reward_ledger` (append-only: a trigger blocks edits; balances are its sum) and `reward_admin_log`, plus `reward_x_connection` ([0012](migrations/0012_x_connection.sql): our own X sign-in, tokens sealed with `TOKEN_ENC_KEY`). Defined and commented in [0011_rewards.sql](migrations/0011_rewards.sql); the rules are in [docs/20](../docs/20-rewards.md).
 
 ## Mirror rules
 

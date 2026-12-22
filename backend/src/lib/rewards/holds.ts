@@ -88,6 +88,19 @@ export async function readWallet(userId: string, s?: Settings, now = new Date())
   });
 }
 
+/**
+ * An edit that makes a goal easier (less money, fewer days) also reaches people already on it. A harder one never does:
+ * they keep what they were promised (docs/20 § Editing a goal). Returns how many clocks changed; they're read again at once.
+ */
+export async function easeHolds(campaignId?: string): Promise<number> {
+  const sql = getSql();
+  const r = await sql`
+    UPDATE reward_holds h SET min_raw = CASE WHEN h.asset_id IS NULL THEN LEAST(h.min_raw, g.min) ELSE h.min_raw END, need_seconds = LEAST(h.need_seconds, g.need), next_check_at = now()
+    FROM reward_claims r JOIN (SELECT id, (params->>'minUsd6')::numeric AS min, (params->>'days')::bigint * 86400 AS need FROM reward_campaigns WHERE kind IN ('hold', 'buy_keep', 'referral')) g ON g.id = r.campaign_id
+    WHERE r.id = h.claim_id AND h.state IN ('waiting', 'active', 'below') AND ${campaignId ? sql`g.id = ${campaignId}::uuid` : sql`true`} AND ((h.asset_id IS NULL AND h.min_raw > g.min) OR h.need_seconds > g.need)`;
+  return r.count;
+}
+
 /** Files the claim and its clock together. */
 export async function startHold(o: { campaignId: string; userId: string; subjectId: string; ref: string; assetId?: string; minRaw: bigint; days: number; since?: Date; evidence?: Record<string, unknown> }): Promise<{ claimId: string; fresh: boolean }> {
   return getSql().begin(async (tx) => {

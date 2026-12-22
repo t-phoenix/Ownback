@@ -233,13 +233,13 @@ export const rewards: Rewards = {
   campaigns: [
     task("hold", "hold", "Keep $10 for 14 days", "", "500", { minUsd6: "10000000", days: 14, holds: [{ claimId: "h1", state: "below", okSeconds: 5.5 * DAY_S, needSeconds: 14 * DAY_S, minUsd6: "10000000", valueUsd6: "8250000", addUsd6: "1750000", topUpBy: hoursAgo(-40), checkedAt: hoursAgo(1) }] }),
     task("keep", "buy_keep", "Buy and keep for 7 days", "", "300", { minUsd6: "5000000", days: 7, limit: limit(3, "month", 1), holds: [{ claimId: "h2", state: "active", okSeconds: 3 * DAY_S, needSeconds: 7 * DAY_S, asset: "NVDAx", finishAt: hoursAgo(-96), checkedAt: hoursAgo(3) }] }),
-    task("post", "x_engage", "Our Diwali post", "Like, repost or comment. Each one counts.", "60", { spots: { max: 500, left: 143 }, postUrl: "https://x.com/ownbacktech", endsAt: hoursAgo(-120), steps: [{ action: "like", points: "10", state: "approved" }, { action: "repost", points: "20", state: "pending" }, { action: "reply", points: "30" }] }),
-    task("follow", "x_follow", "Follow @ownbacktech", "See new brands and campaigns first.", "150", { handle: "ownbacktech", mine: { state: "review", reason: "x_not_found" }, limit: limit(1, "once", 1) }),
-    task("rec", "receipt_add", "Add a receipt", "From a photo or a screenshot.", "20", { limit: limit(5, "week", 2), tierBonus: true, doneCount: 2 }),
+    task("post", "x_engage", "Our Diwali post", "Like, repost or comment. Each one counts.", "60", { spots: { max: 500, left: 143 }, postUrl: "https://x.com/ownbacktech", endsAt: hoursAgo(-120), steps: [{ action: "like", points: "10", state: "approved" }, { action: "repost", points: "20", state: "pending", reason: "x_not_yet" }, { action: "reply", points: "30", state: "rejected", reason: "x_not_done" }], earnedPoints: "10" }),
+    task("follow", "x_follow", "Follow @ownbacktech", "See new brands and campaigns first.", "150", { handle: "ownbacktech", mine: { state: "pending", reason: "x_not_yet" }, limit: limit(1, "once", 1) }),
+    task("rec", "receipt_add", "Add a receipt", "From a photo or a screenshot.", "20", { limit: limit(5, "week", 2), tierBonus: true, doneCount: 2, earnedPoints: "40" }),
     task("inv", "referral", "Invite a friend", "You earn once they add a receipt and keep $10 for 14 days.", "2000", { limit: limit(10, "month"), minUsd6: "10000000", days: 14 }),
     task("reel", "link_review", "Make a reel", "Post it, then send us the link.", "5000", { inviteOnly: true, spots: { max: 20, left: 6 } }),
     task("old", "x_engage", "Launch post", "", "60", { status: "paused", steps: [{ action: "like", points: "10" }] }),
-    task("x", "x_connect", "Connect your X account", "", "100", { mine: { state: "approved" }, limit: limit(1, "once", 1), doneCount: 1 }),
+    task("x", "x_connect", "Connect your X account", "", "100", { mine: { state: "approved" }, limit: limit(1, "once", 1), doneCount: 1, earnedPoints: "100" }),
   ],
   redemptions: [{ id: "r1", points: "1000", usd6: "1000000", state: "claimable", at: hoursAgo(20) }],
   leaderboard: { total: 212, rows: [["A••••", "48200"], ["R••••", "31950"], ["S••••", "20400"], ["M••••", "18150"], ["K••••", "9800"]].map(([name, points], i) => ({ rank: i + 1, name: name!, points: points! })), me: { rank: 37, points: "3450" } },
@@ -252,7 +252,7 @@ const desk = (c: RewardCampaign, users: number, done: number, pointsOut: string)
 export const adminRewards: AdminRewards = {
   settings: { redeemOpen: true, minRedeemPoints: 1000, autoApproveUsd6: "0", userDailyUsd6: "25000000", totalDailyUsd6: "100000000", poolWarnUsd6: "20000000", minAccountAgeDays: 3, checksPerDay: 3, graceHours: 48, leaderboardOn: true, tiers: rewards.tiers },
   pool: { level: "low", balanceUsd6: "31500000", promisedUsd6: "14000000", freeUsd6: "17500000", daysLeft: 6, owedPointsUsd6: "88400000", address: "0x0000000000000000000000000000000000000000", signerGasUsd6: "1200000", signerOk: true, paused: false },
-  x: { configured: false, lastError: null }, alertsSet: false, counts: { people: 212, earned: "412300", balance: "88400", claimed: "310000000", claims: 1, redemptions: 1, holds: 41, below: 3, stuck: 0 },
+  x: { missing: [], account: null, broken: false, lastError: null }, alertsSet: false, counts: { people: 212, earned: "412300", balance: "88400", claimed: "310000000", claims: 1, redemptions: 1, holds: 41, below: 3, stuck: 0 },
   campaigns: rewards.campaigns.map((c, i) => desk(c, c.spots ? c.spots.max - c.spots.left : 12 * i, 14 * i, String(800 * i))), log: [{ action: "campaign_updated", target: "old", at: hoursAgo(5) }],
 };
 

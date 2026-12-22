@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Bell, Plus, RefreshCw, Upload } from "lucide-react";
+import { Plus, RefreshCw, Upload } from "lucide-react";
+import { RewardsSideCard } from "./rewards-card";
 import { ColorIcon, type IconName } from "./color-icon";
 import { Logo } from "./logo";
 import { App, type Navigate } from "./app-context";
@@ -263,10 +264,7 @@ function Sidebar({ path, navigate, rewards }: { path: string; navigate: Navigate
         </button>;
       })}
     </nav>
-    <div className="side-ritual">
-      <span className="ritual-icon"><Bell size={18} /></span>
-      <div><strong>Buy day is Sunday</strong><span>We'll remind you when jars are ready.</span></div>
-    </div>
+    {rewards && <RewardsSideCard />}
     <p className="side-foot">Drop a receipt anywhere, or paste a screenshot.</p>
   </aside>;
 }

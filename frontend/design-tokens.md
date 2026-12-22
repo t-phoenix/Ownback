@@ -126,7 +126,7 @@ Icons: Lucide, 20 px, stroke 1.75. Show company names as text, never as their lo
 
 **Why people come back** (no streak punishment, no fake urgency):
 - *Open loops:* "Waiting for you" lists only real pending items (jars ready, receipts to review, Gmail invoices).
-- *A weekly ritual:* "Buy day is Sunday", with a 7-day strip of the days a receipt was added. It matches the Sunday reminder push.
+- *Rewards at a glance:* Home shows the points balance, the money being kept (or an invite) and the next thing to earn; the laptop sidebar shows the balance. Every card opens `/rewards`, and none show when rewards are off.
 - *Goal gradient:* glass jars fill toward $5 and show "$1.82 to go".
 - *Collection:* "Brands you buy, owned" turns each shop into a company you own a piece of, with "of $955.00 spent · 6.5%".
 - *Peak-end:* Saved and Buy done end on a moment (gold slices falling into a jar, a coin burst), then the share card.

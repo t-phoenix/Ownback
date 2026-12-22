@@ -1,5 +1,5 @@
 /** Rewards display helpers (docs/20). Points and dollars stay bigint; nothing here decides anything. */
-import type { RewardCampaign, RewardHold } from "./api";
+import type { RewardCampaign, RewardHold, Rewards } from "./api";
 import { fmtUsd6 } from "./money";
 
 export const fmtPts = (p: string | number | bigint | null | undefined) => BigInt(p ?? 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -39,16 +39,31 @@ const PER = { once: "", day: "a day", week: "a week", month: "a month" };
 export const limitText = (l: RewardCampaign["limit"]) => (l.per === "once" ? (l.max === 1 ? "Once" : `Up to ${l.max} times`) : `Up to ${l.max} ${PER[l.per]}`);
 
 /** What the campaign card offers right now. */
-export type Todo = "start" | "follow" | "steps" | "link" | "connect" | "auto" | "none";
+export type Todo = "start" | "follow" | "recheck" | "steps" | "link" | "connect" | "auto" | "none";
 export function todoOf(c: RewardCampaign, hasX: boolean): Todo {
   if (c.status !== "live") return "none";
   if (c.kind === "x_connect") return hasX ? "none" : "connect";
   if (c.kind === "x_engage") return c.steps?.every(s => s.state && s.state !== "rejected") ? "none" : hasX ? "steps" : "connect";
+  if (c.kind === "x_follow" && c.mine?.state === "pending") return "recheck";
   if (c.limit.used >= c.limit.max) return "none";
   if (c.kind === "x_follow") return hasX ? "follow" : "connect";
   if (c.kind === "hold") return c.holds.length ? "none" : "start";
   if (c.kind === "link_review") return "link";
   return "auto";
+}
+
+/** An X task we're still looking for: the page looks again by itself. */
+export const waitingOnX = (d: Pick<Rewards, "campaigns">) => d.campaigns.some(c => (c.kind === "x_follow" && c.mine?.state === "pending") || c.steps?.some(s => s.state === "pending"));
+/** Running on an easier goal than the campaign has now (docs/20 § Editing a goal). */
+export const keptGoal = (c: Pick<RewardCampaign, "minUsd6" | "days">, h: Pick<RewardHold, "minUsd6" | "needSeconds">) =>
+  (!!h.minUsd6 && !!c.minUsd6 && BigInt(h.minUsd6) < BigInt(c.minUsd6)) || (!!c.days && h.needSeconds < c.days * DAY);
+
+/** What Home shows: the kept-money goal that most needs a look (money to add first, then nearest its finish), and the first thing left to earn. */
+export function homeRewards(d: Pick<Rewards, "campaigns" | "x">) {
+  const holds = d.campaigns.filter(c => c.kind === "hold").flatMap(c => c.holds.map(h => ({ c, h, add: dipOf(h) ?? (h.state === "below" || h.state === "waiting" ? h.addUsd6 ?? null : null) })));
+  holds.sort((a, b) => Number(!!b.add) - Number(!!a.add) || holdPct(b.h) - holdPct(a.h));
+  const open = d.campaigns.filter(c => c.kind !== "referral" && !["none", "recheck"].includes(todoOf(c, !!d.x)));
+  return { goal: holds[0], next: open[0], more: Math.max(0, open.length - 1), invite: d.campaigns.find(c => c.kind === "referral" && c.status === "live") };
 }
 
 /* An invite link (/r/CODE) is remembered until the first sign-in. */

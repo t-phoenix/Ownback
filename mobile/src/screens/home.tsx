@@ -1,8 +1,8 @@
 /** Port of frontend/components/screens/home.tsx (phone layout). */
-import { ArrowUpRight, BellRing, CheckCircle2, CircleDollarSign, Gauge, Inbox, Mail, Plus, ReceiptText, Send, Zap, Bell } from 'lucide-react-native';
+import { ArrowUpRight, CheckCircle2, CircleDollarSign, Gauge, Inbox, Mail, Plus, ReceiptText, Send, Zap, Bell } from 'lucide-react-native';
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { api, type MarketItem, type ReceiptRow as RowT } from '../../../frontend/lib/api';
+import { api, type MarketItem } from '../../../frontend/lib/api';
 import { assetName, toneFor } from '../../../frontend/lib/assets';
 import { activityTitle } from '../../../frontend/lib/copy';
 import { change, fmtPrice, usMarketCopy } from '../../../frontend/lib/markets';
@@ -20,20 +20,6 @@ function greeting() {
   const h = new Date().getHours();
   return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
-
-/** Monday-first index of today, and which days this week had a receipt. */
-function weekStrip(rows: RowT[]) {
-  const now = new Date();
-  const today = (now.getDay() + 6) % 7;
-  const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(now.getDate() - today);
-  const added = Array(7).fill(false) as boolean[];
-  for (const r of rows) {
-    const i = Math.floor((new Date(`${r.date.slice(0, 10)}T00:00:00`).getTime() - monday.getTime()) / 86_400_000);
-    if (i >= 0 && i < 7) added[i] = true;
-  }
-  return { added, today, count: added.filter(Boolean).length };
-}
-const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /** `onWhite`: drawn on a white pill, so keep light-theme colours in dark mode. */
 export function Logo({ onWhite }: { onWhite?: boolean }) {
@@ -57,7 +43,6 @@ export function Home() {
   const gmail = useApi('gmail', api.gmailState);
 
   const allRows = useMemo(() => receipts.data?.groups.flatMap(g => g.rows) ?? [], [receipts.data]);
-  const week = weekStrip(allRows);
   const ready = (jars.data?.jars ?? []).filter(j => j.state === 'ready');
   const review = allRows.filter(r => r.status === 'needs_review');
   const b = home.data?.balance;
@@ -104,7 +89,7 @@ export function Home() {
       {deck.length ? deck.map(d => <Card key={d.id} pad={false}>
         <Row lead={<View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}>{d.icon}</View>}
           title={d.title} sub={d.body} end={d.meta} onPress={() => navigate(d.path)} chevron style={{ borderBottomWidth: 0 }} />
-      </Card>) : <Card><HStack gap={12}><CheckCircle2 size={22} color={c.good} /><View style={{ flex: 1 }}><T v="body" bold>You&apos;re all caught up</T><T v="small">We&apos;ll remind you on Sunday.</T></View></HStack></Card>}
+      </Card>) : <Card><HStack gap={12}><CheckCircle2 size={22} color={c.good} /><View style={{ flex: 1 }}><T v="body" bold>You&apos;re all caught up</T><T v="small">Nothing needs your OK right now.</T></View></HStack></Card>}
     </Section>}
 
     {!!jars.data?.jars.length && <Section title="Brands you buy, owned" right={<LinkText label="All" onPress={() => navigate('/jars')} />}>
@@ -121,17 +106,6 @@ export function Home() {
         </Pressable>)}
       </ScrollView>
     </Section>}
-
-    <Card>
-      <HStack style={{ justifyContent: 'space-between' }}><View><T v="micro">This week</T><T v="h">Buy day is Sunday</T></View><BellRing size={18} color={c.accentInk} /></HStack>
-      <HStack style={{ justifyContent: 'space-between' }} >
-        {DAYS.map((d, i) => <View key={i} style={{ alignItems: 'center', gap: 4 }} accessibilityLabel={`${d}${week.added[i] ? ', receipt added' : ''}`}>
-          <T v="small" bold={i === week.today}>{d}</T>
-          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: week.added[i] ? c.primary : c.paper2, borderWidth: i === week.today ? 2 : 0, borderColor: c.primary }} />
-        </View>)}
-      </HStack>
-      <T v="sub">{week.count ? `${week.count} ${week.count === 1 ? 'day' : 'days'} with a receipt this week.` : 'No receipts yet this week.'} Add the rest before Sunday and they&apos;re in this week&apos;s buy.</T>
-    </Card>
 
     <Card>
       <HStack style={{ justifyContent: 'space-between' }}><T v="h">Next buy</T>{ready.length > 0 && <T v="small" bold color={c.good}>{ready.length} ready</T>}</HStack>

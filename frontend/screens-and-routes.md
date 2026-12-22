@@ -31,7 +31,7 @@ Phone tab bar (D34): **Home `/` · Holdings `/holdings` · + Add `/add` · Recei
 
 | Board | Route | Data | Links | States |
 |---|---|---|---|---|
-| Home | `/` | `GET /api/home` (refetch 60 s, and after any deposit, confirm or buy) | Bell → `/activity`; balance → `/holdings`; top holding → `/holdings/[assetId]`; USDC row → `/settings/wallet`; "See all 11" → `/holdings`; receipt row → `/receipts/[id]`; "All" → `/receipts`; Next buy → `/jars` | GlobalStates 1–5 |
+| Home | `/` | `GET /api/home` (refetch 60 s, and after any deposit, confirm or buy) | Bell → `/activity`; balance → `/holdings`; rewards cards (`GET /api/rewards`, only when `me.rewards`) → `/rewards`; top holding → `/holdings/[assetId]`; USDC row → `/settings/wallet`; "See all 11" → `/holdings`; receipt row → `/receipts/[id]`; "All" → `/receipts`; Next buy → `/jars` | GlobalStates 1–5 |
 | Holdings | `/holdings?type=&chain=` | `GET /api/holdings` | Wallet → `/settings/wallet`; USDC free → `/settings/wallet`; USDC in jars → `/jars`; any row → `/holdings/[assetId]` | Empty: crypto section text; GlobalStates |
 | Holding | `/holdings/[assetId]` | `GET /api/holdings/:assetId` | Each buy → `/buy/[batchId]`; share buttons; "Hide amounts" toggle (default on); proof steps open explorers in a new tab; "Open in wallet" (Phantom deep link) | Proof step "pending" while the Arkiv write is queued |
 | Activity | `/activity` | `GET /api/activity` | Each item's `link` (buy done → `/buy/[batchId]`, matched → `/receipts/[id]`, needs review → `/receipts/[id]`, jar ready → `/jars`, fallback → `/receipts/[id]`, limit → `/settings`) | Empty |

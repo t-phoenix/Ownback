@@ -6,10 +6,12 @@ import { jsonError } from '../lib/http.js';
 import { newId } from '../lib/ids.js';
 import { campaignPatch, checkCampaign, requireRewards, settingsPatch, type CampaignInput } from '../lib/rewards/config.js';
 import { decideRedemption, reconcile, type Redemption } from '../lib/rewards/redeem.js';
+import { easeHolds } from '../lib/rewards/holds.js';
 import { approve, notice, reject, settings, type Campaign } from '../lib/rewards/store.js';
 import { campaigns, forgetCampaigns, history, redemptionJson, totals } from '../lib/rewards/view.js';
-import { poolHealth, runRewards } from '../lib/rewards/worker.js';
-import { xConfigured, xLastError } from '../lib/rewards/x-api.js';
+import { nudgeRewards, poolHealth, runRewards } from '../lib/rewards/worker.js';
+import { forgetXError, xLastError } from '../lib/rewards/x-api.js';
+import { connectUrl, finishConnect, xState } from '../lib/rewards/x-auth.js';
 import { ApiError } from '../shared/errors.js';
 import { RewardKinds } from '../shared/states.js';
 import { requireAdmin } from './status.js';
@@ -41,7 +43,7 @@ const input = (c: Campaign): CampaignInput => ({
 
 rewardAdminRoutes.get('/admin/rewards', route(async () => {
   const sql = getSql();
-  const [s, pool, list, counts, logRows] = await Promise.all([
+  const [s, pool, list, counts, logRows, x] = await Promise.all([
     settings(), poolHealth(true), campaigns(true),
     sql<{ people: number; earned: string; balance: string; claimed: string; claims: number; redemptions: number; holds: number; below: number; stuck: number }[]>`SELECT
       (SELECT count(*) FROM reward_users)::int AS people, (SELECT COALESCE(sum(points), 0) FROM reward_ledger WHERE kind = 'earn')::text AS earned, (SELECT COALESCE(sum(points), 0) FROM reward_ledger)::text AS balance,
@@ -49,9 +51,10 @@ rewardAdminRoutes.get('/admin/rewards', route(async () => {
       (SELECT count(*) FROM reward_redemptions WHERE state = 'review')::int AS redemptions, (SELECT count(*) FROM reward_holds WHERE state = 'active')::int AS holds,
       (SELECT count(*) FROM reward_holds WHERE state = 'below')::int AS below, (SELECT count(*) FROM reward_redemptions WHERE state = 'sending' AND error IS NOT NULL)::int AS stuck`,
     sql<{ action: string; target: string | null; at: Date }[]>`SELECT action, target, at FROM reward_admin_log ORDER BY id DESC LIMIT 20`,
+    xState(),
   ]);
   return {
-    settings: settingsJson(s), pool, x: { configured: xConfigured(), lastError: xLastError }, alertsSet: !!process.env.ALERT_WEBHOOK_URL, counts: counts[0],
+    settings: settingsJson(s), pool, x: { ...x, lastError: xLastError }, alertsSet: !!process.env.ALERT_WEBHOOK_URL, counts: counts[0],
     campaigns: list.map((c) => ({ id: c.id, kind: c.kind, ...input(c), users: c.taken, done: c.done, pointsOut: c.points_out })),
     log: logRows.map((l) => ({ ...l, at: l.at.toISOString() })),
   };
@@ -99,8 +102,10 @@ rewardAdminRoutes.put('/admin/rewards/campaigns/:id', route(async (c, admin) => 
   // Going live for the first time counts from now, not from when the draft was made.
   if (patch.status === 'live' && old.status === 'draft' && !patch.startsAt && old.starts_at < new Date()) next.startsAt = new Date().toISOString();
   await save(cid, old.kind, checkCampaign(old.kind, next));
-  await log(admin, 'campaign_edit', cid, patch);
-  return { id: cid };
+  const eased = await easeHolds(cid);
+  if (eased) nudgeRewards(new Date());
+  await log(admin, 'campaign_edit', cid, eased ? { ...patch, eased } : patch);
+  return { id: cid, eased };
 }));
 
 rewardAdminRoutes.get('/admin/rewards/review', route(async () => {
@@ -170,6 +175,22 @@ rewardAdminRoutes.post('/admin/rewards/people/:id', route(async (c, admin) => {
   await log(admin, 'person', uid, b);
   forgetCampaigns();
   return { ok: true };
+}));
+
+rewardAdminRoutes.post('/admin/rewards/x/connect', route(async (c, admin) => {
+  // X itself also refuses any address that isn't listed in our app there.
+  const { redirectUri } = z.object({ redirectUri: z.string().max(200).regex(/^(https:\/\/[a-z0-9.-]+|http:\/\/localhost:\d+)\/admin\/rewards\/x$/) }).parse(await c.req.json());
+  return { url: connectUrl(admin, redirectUri) };
+}));
+rewardAdminRoutes.post('/admin/rewards/x/finish', route(async (c, admin) => {
+  const { code, state } = z.object({ code: z.string().min(1).max(1000), state: z.string().min(1).max(1000) }).parse(await c.req.json());
+  const username = await finishConnect(admin, code, state);
+  forgetXError();
+  // People who waited a day while X wasn't answering get checked too.
+  await getSql()`UPDATE reward_claims SET state = 'pending', next_check_at = now() WHERE state = 'review' AND reason = 'x_down'`;
+  nudgeRewards(new Date());
+  await log(admin, 'x_connect', username);
+  return { username };
 }));
 
 rewardAdminRoutes.post('/admin/rewards/run', route(async (_c, admin) => {

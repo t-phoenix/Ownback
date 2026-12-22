@@ -236,6 +236,8 @@ Each item has a category with its own icon and colour: receipt (amber), buy (gre
 
 ## Rewards (docs/20)
 
+Home cards: "Worth {usd}" / "Earn points, get USDC" at zero · "{usd} to claim" / "Ready to redeem" · "{n} more to redeem $1.00" · goal: "5 of 14 days" / "Add {usd} to stay on track" / "Add {usd} to start" · invite: "Share your link" / "{n} joined with your link" · next: "{n} more to earn" / "Earn points". Sidebar: "{n} points", "Worth {usd}" / "{usd} to claim". Nothing waiting on Home: "You're all caught up" / "Nothing needs your OK right now."
+
 Points are always "points" or "pts". 1,000 points = $1.
 
 | Code or reason | Copy |
@@ -250,7 +252,14 @@ Points are always "points" or "pts". 1,000 points = $1.
 | `REDEEM_CLOSED` daily_limit / account_new / wallet | "That's over today's limit. Try a smaller amount or come back tomorrow." / "New accounts wait a few days before the first redemption." / "Your wallet doesn't match your sign-in. Sign out, sign in and try again." |
 | Hold, one low reading | "You're {add} under the minimum. We look again within 30 minutes, then the clock pauses." · Top up |
 | Hold, below | "Add {add} by {time} to keep your progress." · Top up |
-| Hold, waiting | "Add {add} and the clock starts." · Top up |
+| Hold, waiting | "Add {add} and the clock starts." · Top up · Check again. Enough already: "You have enough. The clock starts at the next check." |
+| Hold, campaign made harder since | "This task got harder after you started. Yours stays as it was." |
+| X, not seen yet | "We don't see it on X yet. We keep looking for a few hours." · Check again |
+| X, not done | "We couldn't see it on X. Do it there, then tap Try again. Your X account has to be public." · Try again |
+| X, no answer | "X isn't answering. We keep trying, so there's nothing to do." · Check again |
+| X, can't tell | "X doesn't show us this one, so a person will check." |
+
+**How every task ends.** Success: "+{n} points added" and "✓ {n} points earned" on the task. Waiting: "Checking" or "In review" with the reason. Refused: "Not approved" reason with Try again, Start again or the link field. Request failed: the error with Try again. Closed meanwhile: the reason, and the task shows its new state.
 
 The rest of the reasons are in `rewardReason` in [lib/copy.ts](lib/copy.ts).
 
