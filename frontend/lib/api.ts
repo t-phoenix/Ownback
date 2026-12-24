@@ -201,6 +201,14 @@ export type AdminRewardSettings = { redeemOpen: boolean; minRedeemPoints: number
 export type AdminCampaignInput = { title: string; body: string; status: "draft" | "live" | "paused" | "ended"; hidden: boolean; points: number; maxUsers: number | null; maxPoints: number | null; perUser: number; per: "once" | "day" | "week" | "month"; inviteOnly: boolean; tierBonus: boolean; params: Record<string, unknown>; startsAt: string; endsAt: string | null; sort: number };
 export type AdminCampaign = AdminCampaignInput & { id: string; kind: RewardKind; users: number; done: number; running: number; pointsOut: string };
 export type AdminPool = { level: "off" | "unknown" | "ok" | "low" | "urgent" | "mismatch"; balanceUsd6?: Usd6; promisedUsd6: Usd6; freeUsd6?: string; daysLeft?: number | null; owedPointsUsd6: Usd6; address?: string; signerGasUsd6?: Usd6; signerOk?: boolean; paused?: boolean };
+export type HeldToken = { address: string; symbol: string; decimals: number; raw: string; qty: string };
+/** Admin → Rewards → Pool. `tokens: null` = the network couldn't list them. */
+export type AdminPoolDesk = {
+  missing: string[]; wallet: { address: string; usdcUsd6: Usd6 | null; maxUsd6: Usd6 | null; isOwner: boolean } | null;
+  key: { address: string; gasUsd6: Usd6 | null; perPayoutUsd6: Usd6 | null; payoutsLeft: number | null; low: boolean; tokens: HeldToken[] | null } | null;
+  pool: { address: string; owner: string; payer: string; keyOk: boolean; paused: boolean; balanceUsd6: Usd6; promisedUsd6: Usd6; totalPaidUsd6: Usd6; maxPerPaymentUsd6: Usd6; maxPerDayUsd6: Usd6; leftTodayUsd6: Usd6; tokens: HeldToken[] | null } | null;
+};
+export type AdminPoolAction = { do: "fund" | "gas"; amountUsd6: Usd6 } | { do: "withdraw"; token?: string; amountRaw: string; to: string } | { do: "pause" | "unpause" | "useKey" } | { do: "limits"; perPaymentUsd6: Usd6; perDayUsd6: Usd6 };
 export type AdminRewards = {
   settings: AdminRewardSettings; pool: AdminPool; x: { missing: string[]; account: string | null; broken: boolean; lastError: { at: string; message: string } | null }; alertsSet: boolean;
   counts: { people: number; earned: string; balance: string; claimed: Usd6; claims: number; redemptions: number; holds: number; below: number; stuck: number };
@@ -335,6 +343,7 @@ export const api = {
   adminRewardsReview: (token: string) => apiJson<AdminReview>("/admin/rewards/review", admin(token)),
   adminRewardsPeople: (token: string, q: string) => apiJson<{ people: AdminPerson[] }>(`/admin/rewards/people?q=${encodeURIComponent(q)}`, admin(token)),
   adminRewardsPerson: (token: string, id: string, cursor?: string) => apiJson<AdminPersonDetail>(`/admin/rewards/people/${id}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, admin(token)),
+  adminPool: (token: string) => apiJson<AdminPoolDesk>("/admin/rewards/pool", admin(token)),
   /** Every admin change: settings, campaigns, claims, redemptions, people, run, reconcile. */
   adminRewardsSend: <T = { ok: true }>(token: string, method: "POST" | "PUT", path: string, body: unknown = {}) => apiJson<T>(`/admin/rewards/${path}`, admin(token, { method, body: JSON.stringify(body) })),
   loanOpSubmit: (opId: string, signedTx: string) => send<LoanOpSubmit>("POST", `/loans/ops/${opId}/submit`, { signedTx }),

@@ -1,6 +1,6 @@
 // Self-check for arc-guard. Run: npx tsx lib/arc-guard.check.ts
 import assert from "node:assert/strict";
-import { isArcBuyCalls, isArcSendCalls } from "./arc-guard";
+import { isArcBuyCalls, isArcSendCalls, isPoolCall } from "./arc-guard";
 
 const pad = (h: string) => h.replace(/^0x/, "").padStart(64, "0");
 const n = (v: bigint) => pad(v.toString(16));
@@ -28,4 +28,11 @@ assert.equal(isArcSendCalls([transfer(DEST, 6_000_000n)], DEST, 5_000_000n), fal
 assert.equal(isArcSendCalls([approve(DEST, 5_000_000n)], DEST), false, "approve is not a send");
 assert.equal(isArcSendCalls([transfer(DEST, 1n), transfer(DEST, 1n)], DEST), false, "two transfers");
 assert.equal(isArcSendCalls([bridge(1n), transfer(DEST, 1n)], DEST), false, "bridge before transfer");
+const take = (token: string, to: string, amt: bigint, pool = VAULT) => ({ to: pool, value: "0", data: "0xd9caed12" + pad(token) + pad(to) + n(amt) });
+assert.equal(isPoolCall([take(USDC, DEST, 5n)], VAULT, "withdraw", [USDC, DEST, 5n]), true);
+assert.equal(isPoolCall([take(USDC, VAULT, 5n)], VAULT, "withdraw", [USDC, DEST, 5n]), false, "other recipient");
+assert.equal(isPoolCall([take(USDC, DEST, 6n)], VAULT, "withdraw", [USDC, DEST, 5n]), false, "other amount");
+assert.equal(isPoolCall([take(USDC, DEST, 5n, DEST)], VAULT, "withdraw", [USDC, DEST, 5n]), false, "other contract");
+assert.equal(isPoolCall([{ to: VAULT, value: "0", data: "0x8456cb59" }], VAULT, "pause"), true);
+assert.equal(isPoolCall([{ to: VAULT, value: "0", data: "0x8456cb59" }], VAULT, "unpause"), false, "pause is not start");
 console.log("arc-guard ok");

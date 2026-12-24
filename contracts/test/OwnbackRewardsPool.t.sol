@@ -71,7 +71,7 @@ contract OwnbackRewardsPoolTest is Test {
 
     function test_failed_transfer_leaves_id_unpaid() public {
         vm.prank(owner);
-        pool.withdraw(owner, 500e6);
+        pool.withdraw(usdc, owner, 500e6);
         vm.prank(payer);
         vm.expectRevert();
         pool.pay("a", user, 1e6);
@@ -100,11 +100,25 @@ contract OwnbackRewardsPoolTest is Test {
         vm.expectRevert(OwnbackRewardsPool.NotOwner.selector);
         pool.setPayer(user);
         vm.expectRevert(OwnbackRewardsPool.NotOwner.selector);
-        pool.withdraw(payer, 1);
+        pool.withdraw(usdc, payer, 1);
         vm.stopPrank();
         vm.prank(user);
         vm.expectRevert(OwnbackRewardsPool.NotOwner.selector);
         pool.pause();
+    }
+
+    function test_owner_takes_out_any_token() public {
+        MockUSDC other = new MockUSDC();
+        other.mint(address(pool), 7e6);
+        vm.expectEmit(address(pool));
+        emit OwnbackRewardsPool.Withdrawn(address(other), user, 7e6);
+        vm.startPrank(owner);
+        pool.withdraw(other, user, 7e6);
+        pool.withdraw(usdc, owner, 100e6);
+        vm.stopPrank();
+        assertEq(other.balanceOf(user), 7e6);
+        assertEq(usdc.balanceOf(owner), 100e6);
+        assertEq(usdc.balanceOf(address(pool)), 400e6);
     }
 
     function test_replaced_payer_stops_working() public {
@@ -122,7 +136,7 @@ contract OwnbackRewardsPoolTest is Test {
         vm.expectRevert(OwnbackRewardsPool.ZeroAddress.selector);
         pool.setPayer(address(0));
         vm.expectRevert(OwnbackRewardsPool.ZeroAddress.selector);
-        pool.withdraw(address(0), 1);
+        pool.withdraw(usdc, address(0), 1);
     }
 
     function testFuzz_never_over_limits(uint96[8] calldata amounts) public {

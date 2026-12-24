@@ -111,6 +111,8 @@ export async function claimRedemption(userId: string, id: string, accessToken: s
   return now!;
 }
 
+/** Below this the payout key can't be sure to pay Arc's fee (about $0.005 a payment), so nothing is sent until it is topped up. */
+export const MIN_KEY_GAS_USD6 = 10_000n;
 const RESEND_MS = 2 * 60_000;
 let queue: Promise<unknown> = Promise.resolve(); // one signer, one nonce at a time
 /** Moves one `sending` payment forward. Safe to call at any time, from anywhere, after any crash. */
@@ -132,6 +134,7 @@ async function pay(id: string): Promise<void> {
     if (r.tx_hash && r.sent_at && Date.now() - r.sent_at.getTime() < RESEND_MS && (await pool.receipt(r.tx_hash)) === null) return;
     const info = await poolInfo(true);
     if (!info || info.paused || info.leftToday < BigInt(r.usd6) || info.balance < BigInt(r.usd6)) throw new Error(info?.paused ? 'pool_paused' : info && info.leftToday < BigInt(r.usd6) ? 'pool_day_limit' : 'pool_low');
+    if (info.signerGas < MIN_KEY_GAS_USD6) throw new Error('key_no_gas');
     const tx = await pool.prepare(id, r.to_address, BigInt(r.usd6));
     // Save the hash first; if another process got here before us, the row has changed and we stop.
     const mine = await sql`UPDATE reward_redemptions SET tx_hash = ${tx.hash}, sent_at = now(), attempts = attempts + 1, error = NULL WHERE id = ${id}::uuid AND state = 'sending' AND attempts = ${r.attempts} RETURNING id`;
@@ -161,7 +164,7 @@ async function paidNow(id: string, hash: string | null) {
 export async function reconcile(): Promise<{ checked: number; fixed: number }> {
   const pool = getPool();
   if (!pool) throw closed('off');
-  const events = await pool.history();
+  const events = await pool.history().catch((e: Error) => { console.error('reconcile read failed', e.message?.slice(0, 160)); throw new ApiError('UPSTREAM', { reason: 'arc' }); });
   let fixed = 0;
   for (const e of events) {
     const id = uuidOf(e.id);

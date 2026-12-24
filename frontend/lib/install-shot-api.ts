@@ -16,6 +16,7 @@ export function installShotApi() {
   api.rewardsHistory = async () => f.rewardHistory;
   api.rewardsBoard = async () => ({ ...f.rewards.leaderboard!, rows: Array.from({ length: 40 }, (_, i) => ({ rank: i + 1, name: "A••••", points: String(48_200 - i * 1_000) })) });
   api.adminRewards = async () => f.adminRewards;
+  api.adminPool = async () => f.adminPool;
   api.home = async () => f.home;
   api.jars = async () => f.jars;
   api.holdings = async () => f.holdings;

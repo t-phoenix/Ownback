@@ -5,7 +5,8 @@ import { getSql } from '../db/client.js';
 import { jsonError } from '../lib/http.js';
 import { newId } from '../lib/ids.js';
 import { campaignPatch, checkCampaign, requireRewards, settingsPatch, type CampaignInput } from '../lib/rewards/config.js';
-import { decideRedemption, reconcile, type Redemption } from '../lib/rewards/redeem.js';
+import { decideRedemption, MIN_KEY_GAS_USD6, reconcile, type Redemption } from '../lib/rewards/redeem.js';
+import { buildPoolAction, poolAction, poolDesk, readPoolTx } from '../lib/rewards/admin-pool.js';
 import { easeHolds } from '../lib/rewards/holds.js';
 import { approve, notice, reject, settings, type Campaign } from '../lib/rewards/store.js';
 import { campaigns, forgetCampaigns, history, redemptionJson, totals } from '../lib/rewards/view.js';
@@ -14,16 +15,16 @@ import { forgetXError, xLastError } from '../lib/rewards/x-api.js';
 import { connectUrl, finishConnect, xState } from '../lib/rewards/x-auth.js';
 import { ApiError } from '../shared/errors.js';
 import { RewardKinds } from '../shared/states.js';
-import { requireAdmin } from './status.js';
+import { adminIdentity } from './status.js';
 
 export const rewardAdminRoutes = new Hono();
 
-const route = (run: (c: Context, admin: string) => Promise<unknown>) => async (c: Context) => {
+const route = (run: (c: Context, admin: string, wallet: string | null) => Promise<unknown>) => async (c: Context) => {
   try {
-    const admin = await requireAdmin(c);
+    const who = await adminIdentity(c);
     requireRewards();
     c.header('Cache-Control', 'no-store');
-    return c.json((await run(c, admin)) as object);
+    return c.json((await run(c, who.did, who.evmAddress)) as object);
   } catch (e) {
     return jsonError(c, e instanceof z.ZodError ? new ApiError('VALIDATION', { issues: e.issues }) : e);
   }
@@ -65,6 +66,7 @@ rewardAdminRoutes.put('/admin/rewards/settings', route(async (c, admin) => {
   if (b.redeemOpen) {
     const p = await poolHealth(true);
     if (p.level === 'off' || p.level === 'unknown' || p.level === 'mismatch' || !p.signerOk || p.paused) throw new ApiError('REDEEM_CLOSED', { reason: p.level === 'mismatch' ? 'mismatch' : p.paused ? 'paused' : 'no_pool' });
+    if (BigInt(p.signerGasUsd6 ?? 0) < MIN_KEY_GAS_USD6) throw new ApiError('REDEEM_CLOSED', { reason: 'no_gas' });
   }
   const s = { ...settingsJson(await settings()), ...b };
   const sql = getSql();
@@ -194,6 +196,15 @@ rewardAdminRoutes.post('/admin/rewards/x/finish', route(async (c, admin) => {
   nudgeRewards(new Date());
   await log(admin, 'x_connect', username);
   return { username };
+}));
+
+rewardAdminRoutes.get('/admin/rewards/pool', route(async (_c, _admin, wallet) => poolDesk(wallet)));
+rewardAdminRoutes.post('/admin/rewards/pool/action', route(async (c, _admin, wallet) => buildPoolAction(poolAction.parse(await c.req.json()), wallet)));
+rewardAdminRoutes.post('/admin/rewards/pool/sent', route(async (c, admin, wallet) => {
+  const { txHash } = z.object({ txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }).parse(await c.req.json());
+  const { action, detail } = await readPoolTx(txHash, wallet);
+  if (!(await getSql()`SELECT 1 FROM reward_admin_log WHERE action = ${action} AND target = ${txHash}`).length) await log(admin, action, txHash, detail);
+  return { ok: true };
 }));
 
 rewardAdminRoutes.post('/admin/rewards/run', route(async (_c, admin) => {

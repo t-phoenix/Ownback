@@ -5,8 +5,8 @@ import {Script} from "forge-std/Script.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {OwnbackRewardsPool} from "../src/OwnbackRewardsPool.sol";
 
-/// Arc mainnet rewards pool (docs/20). Then set REWARDS_POOL_ADDRESS and REWARDS_POOL_BLOCK on the backend and fund it.
-/// REWARDS_POOL_OWNER = your own wallet, never the server's. REWARDS_PAYER = address of REWARDS_SIGNER_KEY.
+/// Arc mainnet rewards pool (docs/20). Then set REWARDS_POOL_ADDRESS on the backend and fund it in Admin → Rewards → Pool.
+/// REWARDS_POOL_OWNER = your own wallet, never the server's; use the one shown on that page to manage the pool there. It can't be changed. REWARDS_PAYER = address of REWARDS_SIGNER_KEY.
 /// forge script script/DeployRewardsPool.s.sol --rpc-url $RPC_ARC --broadcast --verify
 contract DeployRewardsPool is Script {
     address constant ARC_USDC = 0x3600000000000000000000000000000000000000;

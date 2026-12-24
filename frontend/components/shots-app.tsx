@@ -65,6 +65,7 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   rewards: { path: "/rewards" },
   "rewards-wide": { path: "/rewards" },
   "admin-rewards-wide": { path: "/admin/rewards", bare: true },
+  "admin-pool-wide": { path: "/admin/rewards/pool", bare: true },
 };
 
 installShotApi();
@@ -105,6 +106,7 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "admin-wide") body = <AdminDesk />;
   else if (screen === "rewards" || screen === "rewards-wide") body = <Rewards />;
   else if (screen === "admin-rewards-wide") body = <AdminDesk serviceId="rewards" />;
+  else if (screen === "admin-pool-wide") body = <AdminDesk serviceId="rewards" sub="pool" />;
   else if (screen === "admin-service-wide") body = <AdminDesk serviceId="gas" />;
   else body = <BuyDone batchId={SHOT_IDS.batch} />;
 
@@ -170,6 +172,7 @@ function labelFor(s: ShotScreen) {
     rewards: "23 · Rewards — points and USDC",
     "rewards-wide": "23b · Rewards on laptop",
     "admin-rewards-wide": "24 · Admin desk — rewards",
+    "admin-pool-wide": "25 · Admin desk — rewards pool",
     "admin-service-wide": "21b · Admin desk — gas wallet top-up",
   } as const)[s];
 }

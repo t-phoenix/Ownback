@@ -128,9 +128,16 @@ redeem: claimable | review ──approve──► claimable ──user taps Clai
 
 ### The pool contract (`contracts/src/OwnbackRewardsPool.sol`)
 
-Holds the USDC on Arc. The server's key (`REWARDS_SIGNER_KEY`) can only call `pay(id, to, amount)` within a per-payment and per-day limit, and can pause. Only the owner's wallet can raise limits, unpause, replace the key or withdraw.
+Holds the USDC on Arc. The server's key (`REWARDS_SIGNER_KEY`) can only call `pay(id, to, amount)` within a per-payment and per-day limit, and can pause. Only the owner's wallet can raise limits, unpause, replace the key or withdraw. It can withdraw any token, so one sent by mistake is never stuck. The owner is fixed when the contract is deployed.
 
 **Never paid twice:** `id` is the redemption's id and the contract refuses an id it has paid. So any crash, timeout or retry is safe.
+
+### Pool page (`/admin/rewards/pool`)
+
+Shows the contract, its owner, the payout key and the admin's own Ownback wallet, each with its address and balance. From it an admin can add reward money or gas money; the owner can also withdraw, pause, start, change the contract's limits and point it at this server's key. The server only builds each call and trial-runs it on Arc; the browser checks it is exactly what was asked (`isPoolCall`), the admin's own wallet signs, and the log records what the transaction did, read from Arc.
+
+- **Gas:** Arc's fee is paid in USDC by the payout key, not by the pool or the user. One payout uses up to 157,000 gas (about $0.004 at 25 gwei). Under $0.01 nothing is sent and redeeming can't be opened. The key holds at most $5, because the contract can't take gas money back.
+- **Other tokens:** listed through Alchemy's `alchemy_getTokenBalances`, so `RPC_ARC` must be an Alchemy address. Reconcile needs it too. Names come from the tokens themselves and can be faked. Money sent to these addresses on another network isn't found or recoverable here.
 
 ### Low balance
 
@@ -164,6 +171,6 @@ Deleting an account deletes its points. Redemptions stay without the user, becau
 
 1. Run the migration. 2. Set `REWARDS_ENABLED=1`. Points now work; Redeem says "Opens soon".
 3. For X: turn on Twitter/X login in the Privy dashboard, set `X_CLIENT_ID`, `X_CLIENT_SECRET` and `TOKEN_ENC_KEY`, add `https://app.ownback.tech/admin/rewards/x` to the X app's callback URLs, then press Connect X in Admin → Rewards while signed in to X as our page.
-4. For money: deploy the pool (`contracts/script/DeployRewardsPool.s.sol`), set `REWARDS_POOL_ADDRESS`, `REWARDS_POOL_BLOCK` and `REWARDS_SIGNER_KEY`, fund the pool, give the signer a little USDC for gas, then open redemptions in admin.
+4. For money: deploy the pool (`contracts/script/DeployRewardsPool.s.sol`), with `REWARDS_POOL_OWNER` = the wallet shown on the Pool page; set `REWARDS_POOL_ADDRESS` and `REWARDS_SIGNER_KEY`; add reward money and gas on the Pool page; then open redemptions in admin.
 
 Before step 4, ask a lawyer about paying rewards in the countries you serve.

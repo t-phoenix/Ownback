@@ -2,7 +2,7 @@
  * Wireframe demo numbers (docs/03). Used only by /shots for presentable screenshots.
  * shortcut: fixture-only, replace with live seed when demo user has real data
  */
-import type { AdminCampaign, AdminRewards, RewardCampaign, RewardHistory, Rewards, Activity,
+import type { AdminCampaign, AdminPoolDesk, AdminRewards, RewardCampaign, RewardHistory, Rewards, Activity,
   SellSize,
   Balance, Loan, LoanDetail, LoanHistoryPage, LoanMarkets, LoanStocks, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailState, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
 } from "./api";
@@ -197,7 +197,7 @@ export const rules: Rules = {
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "borrow-mix", "loans", "loans-wide", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "borrow-mix", "loans", "loans-wide", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide", "admin-pool-wide"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {
@@ -254,6 +254,13 @@ export const adminRewards: AdminRewards = {
   pool: { level: "low", balanceUsd6: "31500000", promisedUsd6: "14000000", freeUsd6: "17500000", daysLeft: 6, owedPointsUsd6: "88400000", address: "0x0000000000000000000000000000000000000000", signerGasUsd6: "1200000", signerOk: true, paused: false },
   x: { missing: [], account: null, broken: false, lastError: null }, alertsSet: false, counts: { people: 212, earned: "412300", balance: "88400", claimed: "310000000", claims: 1, redemptions: 1, holds: 41, below: 3, stuck: 0 },
   campaigns: rewards.campaigns.map((c, i) => desk(c, c.spots ? c.spots.max - c.spots.left : 12 * i, 14 * i, String(800 * i))), log: [{ action: "campaign_updated", target: "old", at: hoursAgo(5) }],
+};
+
+const demo = (d: string) => `0x${d.repeat(40)}`;
+export const adminPool: AdminPoolDesk = {
+  missing: [], wallet: { address: demo("1"), usdcUsd6: "42500000", maxUsd6: "42490000", isOwner: true },
+  key: { address: demo("2"), gasUsd6: "88000", perPayoutUsd6: "4378", payoutsLeft: 20, low: false, tokens: [] },
+  pool: { address: demo("3"), owner: demo("1"), payer: demo("2"), keyOk: true, paused: false, balanceUsd6: "31500000", promisedUsd6: "14000000", totalPaidUsd6: "310000000", maxPerPaymentUsd6: "25000000", maxPerDayUsd6: "100000000", leftTodayUsd6: "86000000", tokens: [{ address: demo("4"), symbol: "EURC", decimals: 6, raw: "7250000", qty: "7.25" }] },
 };
 
 /* ───── Markets (docs/12-markets.md). Example prices only; never shown as live quotes. ───── */

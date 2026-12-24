@@ -47,7 +47,7 @@ describe('who may call', () => {
   });
   it('hides every admin address from everyone else', async () => {
     const id = '00000000-0000-4000-8000-000000000000';
-    for (const [m, p] of [['GET', ''], ['PUT', '/settings'], ['POST', '/campaigns'], ['PUT', `/campaigns/${id}`], ['GET', '/review'], ['POST', `/claims/${id}`], ['POST', `/redemptions/${id}`], ['GET', '/people'], ['GET', `/people/${id}`], ['POST', `/people/${id}`], ['POST', '/run'], ['POST', '/reconcile'], ['POST', '/x/connect'], ['POST', '/x/finish']] as const) {
+    for (const [m, p] of [['GET', ''], ['PUT', '/settings'], ['POST', '/campaigns'], ['PUT', `/campaigns/${id}`], ['GET', '/review'], ['POST', `/claims/${id}`], ['POST', `/redemptions/${id}`], ['GET', '/people'], ['GET', `/people/${id}`], ['POST', `/people/${id}`], ['POST', '/run'], ['POST', '/reconcile'], ['GET', '/pool'], ['POST', '/pool/action'], ['POST', '/pool/sent'], ['POST', '/x/connect'], ['POST', '/x/finish']] as const) {
       expect((await call(m, `/admin/rewards${p}`)).status, `${m} ${p}`).toBe(404);
       expect((await call(m, `/admin/rewards${p}`, { admin: 'amy' })).status, `${m} ${p}`).toBe(404);
     }

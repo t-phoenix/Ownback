@@ -400,6 +400,9 @@ Admin (same auth as the desk; every write is logged in `reward_admin_log`):
 | POST | `/api/admin/rewards/run` | Run the checks now |
 | POST | `/api/admin/rewards/x/connect` | `{ redirectUri }` (`…/admin/rewards/x`) → `{ url }` on X to approve our own account |
 | POST | `/api/admin/rewards/x/finish` | `{ code, state }` from X → `{ username }`. Stores the sealed tokens and checks waiting X claims. `VALIDATION` with the reason if X refused |
+| GET | `/api/admin/rewards/pool` | `{ missing, wallet, key, pool }`: the admin's own Arc wallet, the payout key (gas, fee per payout, payouts left), the contract (owner, limits, balance), and other tokens each holds (`tokens: null` = couldn't look) |
+| POST | `/api/admin/rewards/pool/action` | `{ do: fund \| gas, amountUsd6 }`, `{ do: withdraw, amountRaw, to, token? }`, `{ do: pause \| unpause \| useKey }` or `{ do: limits, perPaymentUsd6, perDayUsd6 }` → `{ action }` for the admin's wallet to sign. Trial-run on Arc first. All but `fund` and `gas` need the owner's wallet |
+| POST | `/api/admin/rewards/pool/sent` | `{ txHash }`: logs what that transaction did, read from Arc |
 | POST | `/api/admin/rewards/reconcile` | Book pool payments our database doesn't know |
 
 ## Errors

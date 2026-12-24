@@ -59,3 +59,13 @@ export function isArcSendCalls(calls: Call[], to: string, amount?: bigint): bool
   return amount === undefined || word(t.data, 1) === amount;
 }
 // shortcut: the withdraw's vault address isn't pinned client-side (no NEXT_PUBLIC vault env); pin it if the server is ever untrusted.
+
+const POOL = { withdraw: "0xd9caed12", pause: "0x8456cb59", unpause: "0x3f4ba83a", setLimits: "0xc4590d3f", setPayer: "0xd55e6975" } as const;
+
+/** Admin → Rewards → Pool: exactly one call to this pool, with exactly these arguments (addresses as 0x…, amounts as bigint). */
+export function isPoolCall(calls: Call[], pool: string, fn: keyof typeof POOL, args: (string | bigint)[] = []): boolean {
+  const c = calls[0];
+  const data = POOL[fn] + args.map(a => (typeof a === "bigint" ? a.toString(16) : a.slice(2).toLowerCase()).padStart(64, "0")).join("");
+  return calls.length === 1 && c.value === "0" && c.to.toLowerCase() === pool.toLowerCase() && c.data.toLowerCase() === data;
+}
+export const ARC_USDC_ADDRESS = ARC_USDC;

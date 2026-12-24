@@ -26,7 +26,7 @@ contract OwnbackRewardsPool {
     event PayerSet(address payer);
     event LimitsSet(uint256 maxPerPayment, uint256 maxPerDay);
     event PausedSet(bool paused);
-    event Withdrawn(address indexed to, uint256 amount);
+    event Withdrawn(address indexed token, address indexed to, uint256 amount);
 
     error NotOwner();
     error NotPayer();
@@ -116,9 +116,10 @@ contract OwnbackRewardsPool {
         emit LimitsSet(perPayment, perDay);
     }
 
-    function withdraw(address to, uint256 amount) external onlyOwner {
+    /// Takes any token, so something sent here by mistake is never stuck.
+    function withdraw(IERC20 token, address to, uint256 amount) external onlyOwner {
         if (to == address(0)) revert ZeroAddress();
-        emit Withdrawn(to, amount);
-        usdc.safeTransfer(to, amount);
+        emit Withdrawn(address(token), to, amount);
+        token.safeTransfer(to, amount);
     }
 }

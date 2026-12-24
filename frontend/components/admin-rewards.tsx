@@ -3,17 +3,20 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleStop, Eye, EyeOff, ExternalLink, Pause, Pencil, Play, Plus, RefreshCw, TriangleAlert } from "lucide-react";
 import { useApp } from "./app-context";
+import { RewardsPool, type Sign } from "./admin-pool";
 import { ErrorState, Skeleton } from "./states";
 import { Sheet, Spinner } from "./ui";
 import { useApi } from "../lib/use-api";
-import { api, ApiError, type AdminCampaign, type AdminCampaignInput, type AdminPersonDetail, type AdminPool, type AdminRewards as Desk, type AdminRewardSettings, type RewardKind, type RewardTier } from "../lib/api";
+import { api, ApiError, type AdminCampaign, type AdminCampaignInput, type AdminPersonDetail, type AdminPool, type AdminRewards as Desk, type AdminRewardSettings, type EvmAction, type RewardKind, type RewardTier } from "../lib/api";
+import { signAction } from "../lib/sign-action";
+import { sendErrorCopy } from "../lib/wallet-send";
 import { errorCopy, rewardReason } from "../lib/copy";
 import { dollarsToUsd6, usd6ToDollarsInput } from "../lib/amounts";
 import { centsOf, fmtUsd, fmtUsd6 } from "../lib/money";
 import { fmtPts, ptsToUsd6 } from "../lib/rewards";
 import { adjustEffect, blockCaution, editEffects, hideCaution, oncePerPost, redeemSwitch, settingsEffects, statusCaution, type Caution, type Effect } from "../lib/reward-effects";
 
-const TABS = [["", "Overview"], ["campaigns", "Campaigns"], ["review", "Review"], ["people", "People"], ["settings", "Settings"]] as const;
+const TABS = [["", "Overview"], ["campaigns", "Campaigns"], ["review", "Review"], ["pool", "Pool"], ["people", "People"], ["settings", "Settings"]] as const;
 const KIND: Record<RewardKind, string> = { x_connect: "Connect X", x_follow: "Follow on X", x_engage: "Like, repost, comment on a post", receipt_add: "Add receipts", hold: "Keep money for some days", buy_keep: "Buy and keep", referral: "Invite a friend", link_review: "Send a link (reel, post)" };
 type Token = () => Promise<string>;
 type Send = <T = { ok: true }>(method: "POST" | "PUT", path: string, body?: unknown) => Promise<T | null>;
@@ -32,7 +35,8 @@ const issue = (e: unknown) => {
   if (!(e instanceof ApiError)) return errorCopy(undefined);
   const d = e.details as { issues?: { path?: string | string[]; message: string }[]; reason?: string } | undefined;
   if (e.code === "VALIDATION" && d?.issues?.length) return d.issues.map(i => { const at = [i.path ?? []].flat().join("."); return !at || at.startsWith("params") ? i.message : `${at}: ${i.message}`; }).join(" · ");
-  if (e.code === "REDEEM_CLOSED") return ({ no_pool: "The pool isn't ready: check its address, the payout key and the network.", paused: "The pool contract is paused. Only the owner wallet can start it again.", mismatch: "The pool paid more than our records show. Run Reconcile first." } as Record<string, string>)[d?.reason ?? ""] ?? errorCopy(e.code, d);
+  if (e.code === "REDEEM_CLOSED") return ({ no_gas: "The payout key has no gas money. Add some under Pool first.", no_pool: "The pool isn't ready: check its address, the payout key and the network.", paused: "The pool contract is paused. Only the owner wallet can start it again.", mismatch: "The pool paid more than our records show. Run Reconcile first." } as Record<string, string>)[d?.reason ?? ""] ?? errorCopy(e.code, d);
+  if (e.code === "INSUFFICIENT_FREE") return "Your Ownback wallet doesn't have enough USDC on Arc for this and its gas fee.";
   if (e.code === "NOT_FOUND") return "That was already decided or doesn't exist any more. Refresh the page.";
   return errorCopy(e.code, d);
 };
@@ -52,6 +56,20 @@ export function AdminRewards({ token, ready, tab = "" }: { token: Token; ready: 
     setBusy(path); setError(null);
     try { const r = await api.adminRewardsSend<never>(await token(), method, path, body); await desk.reload(); setSeen(n => n + 1); return r; }
     catch (e) { setError(issue(e)); return null; }
+    finally { setBusy(null); }
+  };
+  /** Pool calls: the server builds, this checks what it built, the admin's wallet signs, then the server reads the result from Arc. */
+  const sign: Sign = async (body, safe) => {
+    setBusy("pool"); setError(null);
+    try {
+      const { action } = await api.adminRewardsSend<{ action: EvmAction }>(await token(), "POST", "pool/action", body);
+      if (!safe(action.calls)) throw Object.assign(new Error("CHALLENGE_FAILED"), { code: "CHALLENGE_FAILED" });
+      const { txHash } = await signAction(action);
+      // Only for the log below: the money has already moved, so a missed log never fails it.
+      await api.adminRewardsSend(await token(), "POST", "pool/sent", { txHash }).catch(() => {});
+      await desk.reload(); setSeen(n => n + 1); notify("Done on Arc");
+      return true;
+    } catch (e) { setError(e instanceof ApiError ? issue(e) : sendErrorCopy(e)); return null; }
     finally { setBusy(null); }
   };
   // Back from X (/admin/rewards/x?code&state): hand the one-time code to the server, once, and take it out of the address.
@@ -79,6 +97,7 @@ export function AdminRewards({ token, ready, tab = "" }: { token: Token; ready: 
     {!d ? !desk.error && <div aria-busy="true" aria-label="Loading"><Skeleton h={120} r={16} /><Skeleton h={260} r={16} mt={12} /></div>
       : tab === "campaigns" ? <Campaigns list={d.campaigns} send={send} ask={ask} busy={busy} error={error} />
         : tab === "review" ? <Review token={token} send={send} ask={ask} busy={busy} seen={seen} />
+          : tab === "pool" ? <RewardsPool token={token} sign={sign} ask={ask} busy={busy} seen={seen} />
           : tab === "people" ? <People token={token} send={send} ask={ask} busy={busy} seen={seen} campaigns={d.campaigns} error={error} />
             : tab === "settings" ? <Settings s={d.settings} send={send} ask={ask} busy={busy} />
               : <Overview d={d} send={send} ask={ask} busy={busy} />}
@@ -123,7 +142,7 @@ function XAccount({ d, send, busy }: { d: Desk; send: Send; busy: string | null 
 }
 
 function Overview({ d, send, ask, busy }: { d: Desk; send: Send; ask: Ask; busy: string | null }) {
-  const { notify } = useApp();
+  const { notify, navigate } = useApp();
   const p = d.pool, c = d.counts;
   const [tone, text] = POOL[p.level];
   return <div className="admin-page">
@@ -137,8 +156,7 @@ function Overview({ d, send, ask, busy }: { d: Desk; send: Send; ask: Ask; busy:
         <Stat label="If everyone redeemed all points" value={signed(p.owedPointsUsd6)} />
         <Stat label="Payout key gas" value={p.signerGasUsd6 ? fmtUsd6(p.signerGasUsd6) : "—"} sub={p.level === "off" ? undefined : p.signerOk ? "Key matches the pool" : "Key doesn't match the pool"} />
       </dl>
-      {p.address && <><p className="admin-muted arw-gap">Top up by sending USDC on Arc from your own wallet to:</p><code className="admin-address">{p.address}</code></>}
-      <div className="admin-actions"><button className="button secondary" disabled={!!busy || p.level === "off"} onClick={() => ask({ title: "Reconcile with chain?", label: "Reconcile", rows: [{ who: "What it does", text: "Reads every payment the pool made on Arc and adds the ones our records don't have." }, { who: "People", text: "Someone who was paid but whose points had been returned loses those points again, because they have the money.", warn: true }, { who: "Money", text: "Nothing is sent." }] }, async () => { const r = await send<{ checked: number; fixed: number }>("POST", "reconcile"); if (r) notify(r.fixed ? `Added ${r.fixed} missing payments` : `All ${r.checked} payments match`); return r; })}>{busy === "reconcile" ? <Spinner /> : null} Reconcile with chain</button></div>
+      <div className="admin-actions"><button className="button primary" onClick={() => navigate("/admin/rewards/pool")}>{p.level === "off" ? "Set up the pool" : "Add money or manage"}</button><button className="button secondary" disabled={!!busy || p.level === "off"} onClick={() => ask({ title: "Reconcile with chain?", label: "Reconcile", rows: [{ who: "What it does", text: "Reads every payment the pool made on Arc and adds the ones our records don't have." }, { who: "People", text: "Someone who was paid but whose points had been returned loses those points again, because they have the money.", warn: true }, { who: "Money", text: "Nothing is sent." }] }, async () => { const r = await send<{ checked: number; fixed: number }>("POST", "reconcile"); if (r) notify(r.fixed ? `Added ${r.fixed} missing payments` : `All ${r.checked} payments match`); return r; })}>{busy === "reconcile" ? <Spinner /> : null} Reconcile with chain</button></div>
     </section>
     <section className="card admin-section"><h2 className="admin-h2">Totals</h2>
       <dl className="admin-metrics">

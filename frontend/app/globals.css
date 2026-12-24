@@ -1330,7 +1330,7 @@ svg.spin { animation: spin .8s linear infinite; }
 .admin-tile-top { display: flex; align-items: center; gap: 8px; } .admin-tile-top strong { flex: 1; font-size: 15px; }
 .admin-tile-status, .admin-tile-metric { font-size: 13px; color: var(--muted); }
 .admin-tile-metric b { color: var(--ink); }
-.admin-page { display: grid; gap: 12px; }
+.admin-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .admin-section { padding: 18px 20px; }
 .admin-h2 { margin: 0 0 10px; font: 700 16px/1.2 var(--font-display); }
 .admin-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -1567,6 +1567,7 @@ a.row { text-decoration: none; }
 .arw-review + .arw-review { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); } .arw-review p { margin: 0 0 4px; font-size: 14.5px; line-height: 1.5; } .arw-review .link, .admin-table .link { display: inline; }
 .arw-log { margin: 0; padding: 0; list-style: none; font-size: 14px; } .arw-log li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--line); } .arw-log li:first-child { border-top: 0; } .arw-log li > :last-child { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; } .arw-log a, .arw-review a { color: var(--primary-text); font-weight: 600; }
 .arw-person p { margin: 0; } .arw-person .admin-h2 { margin: 6px 0 0; } .arw-adjust { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; } .arw-adjust .button { min-height: 50px; }
+.arw-steps { margin: 14px 0; padding-left: 20px; display: grid; gap: 10px; font-size: 14.5px; line-height: 1.5; } .arw-steps code { overflow-wrap: anywhere; }
 .arw-hint { flex-basis: 100%; margin: 0; } .arw-ask { display: grid; gap: 12px; } .arw-ask .button + .button { margin-top: 0; } .button.danger { background: var(--bad); color: #fff; }
 .arw-effects { padding: 14px 16px; border-radius: var(--r-md); background: var(--paper-2); font-size: 14.5px; line-height: 1.5; } .arw-effects > strong { display: block; margin-bottom: 8px; }
 .arw-effects dl { margin: 0; display: grid; gap: 10px; } .arw-effects dt { display: flex; align-items: center; gap: 6px; font-weight: 700; } .arw-effects dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; } .arw-effects .warn dt { color: var(--warn); }
