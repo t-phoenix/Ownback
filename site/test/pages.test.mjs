@@ -60,6 +60,14 @@ for (const [path, file] of Object.entries(PAGES)) {
   });
 }
 
+test('the opened phone: five layers, and a green dot only on what the app offers', () => {
+  const home = pub('index.html');
+  const part = home.slice(home.indexOf('id="inside"'), home.indexOf('</section>', home.indexOf('id="inside"')));
+  assert.equal(part.match(/\/img\/phone\//g).length, 5);
+  const own = [...part.matchAll(/<li class="([^"]*)"[^>]*><b>([^<]+)/g)].filter((m) => m[1].split(' ').includes('own')).map((m) => m[2]);
+  assert.deepEqual(own, ['Apple', 'Gold', 'TSMC', 'SK hynix', 'Broadcom']);
+});
+
 test('every internal link, image and script exists', () => {
   for (const { path, html } of [...all, { path: '/story', html: pub('story.html') }]) {
     for (const [, u] of html.matchAll(/(?:href|src)="(\/[^"#]*)/g)) {

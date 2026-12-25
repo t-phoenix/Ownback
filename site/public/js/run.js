@@ -183,24 +183,60 @@
   paper.animate([{ transform: 'translateY(-62%)' }, { transform: 'none' }], { duration: 800, easing: 'steps(18)' });
   $('goods').animate([{ transform: 'translateX(220px)' }, { transform: 'none' }], { duration: 1100, easing: 'cubic-bezier(.2,.8,.2,1)' });
 
-  // ---------- the exploding phone: three.js loads only when it's about to be seen ----------
-  const inside = $('inside'), sstage = $('splitstage');
-  const add = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
-  new IntersectionObserver(async ([e], io) => {
-    if (!e.isIntersecting) return;
-    io.disconnect();
-    try {
-      await add('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
-      inside.classList.add('live');
-      await add('/js/split3d.js');
-    } catch { inside.classList.remove('live'); return; }
-    let seen = false;
-    new IntersectionObserver(([x]) => { const was = seen; seen = x.isIntersecting; if (seen && !was) requestAnimationFrame(loop); }).observe(sstage);
-    function loop(now) {
-      if (!seen) return;
-      const r = inside.getBoundingClientRect(), p = cl(-r.top / Math.max(1, r.height - sstage.clientHeight));
-      window.OBSplit.render(lerp(.2, .84, p), now);
-      requestAnimationFrame(loop);
-    }
-  }, { rootMargin: '1200px' }).observe(inside);
+  // ---------- the opened phone: each layer slides from its closed place to its open one ----------
+  const inside = $('inside'), opened = $('opened'), rig = $('rig'), list = $('makers');
+  const nums = (t) => t.split(',').map(Number), RW = 2322, RH = 1325, CX = (RW - 485) / 2;
+  const layers = [...rig.children].map((el) => ({ el, c: nums(el.dataset.c), e: nums(el.dataset.e) }));
+  const makers = [...list.children].map((el) => ({ el, at: nums(el.dataset.at), up: el.classList.contains('up') }));
+  const NSV = 'http://www.w3.org/2000/svg', leads = document.createElementNS(NSV, 'svg');
+  leads.setAttribute('class', 'leads'); leads.setAttribute('aria-hidden', 'true');
+  leads.innerHTML = makers.map((m) => `<g class="${m.el.className}"><path class="halo"/><path/><circle r="5"/></g>`).join('');
+  makers.forEach((m, i) => { const g = leads.children[i]; m.lines = g.querySelectorAll('path'); m.dot = g.querySelector('circle'); m.g = g; });
+  rig.after(leads);
+  let on = false, S = 0, ox = 0, oy = 0, pan = false, areaW = 0, areaH = 0;
+  function fit() {
+    const box = rig.parentNode; pan = matchMedia('(max-width: 1100px)').matches;
+    // too short for the pinned stage (a phone on its side): show the still version
+    on = innerHeight >= (pan ? 480 : 600); inside.classList.toggle('live', on);
+    if (!on) { rig.style.cssText = ''; layers.forEach((L) => { L.el.style.transform = L.el.style.clipPath = ''; }); makers.forEach((m) => { m.el.style.cssText = ''; }); return; }
+    areaW = box.clientWidth; areaH = box.clientHeight;
+    S = pan ? (areaH - 146) / RH : Math.min(areaW / RW, (areaH - 192) / RH);
+    rig.style.width = RW * S + 'px'; rig.style.height = RH * S + 'px';
+    ox = pan ? 0 : (areaW - RW * S) / 2; oy = pan ? 8 : 66 + (areaH - 192 - RH * S) / 2;
+    leads.setAttribute('viewBox', `0 0 ${areaW} ${areaH}`);
+    makers.forEach((m) => {
+      const x = ox + m.at[0] * S;
+      if (pan) { m.el.style.left = ''; m.el.style.right = ''; m.el.style.top = areaH - 126 + 'px'; return; }
+      m.el.style.top = m.up ? oy - 62 + 'px' : oy + RH * S + 14 + 'px';
+      if (m.el.classList.contains('l')) { m.el.style.left = 'auto'; m.el.style.right = areaW - x + 12 + 'px'; } else { m.el.style.right = 'auto'; m.el.style.left = x + 12 + 'px'; }
+    });
+  }
+  function openUp() {
+    if (!on) return;
+    const r = inside.getBoundingClientRect(), p = cl(-r.top / Math.max(1, r.height - opened.clientHeight));
+    const end = pan ? .3 : .52;
+    // on a phone the camera walks along the parts, one company at a time
+    const n = makers.length, walk = cl((p - end) / (.97 - end)) * (n - 1), at = Math.floor(walk), hold = ease(cl((walk - at - .3) / .4));
+    const spot = (i) => cl(areaW / 2 - makers[Math.min(n - 1, i)].at[0] * S, areaW - RW * S - 20, 20);
+    const camX = pan ? lerp(areaW / 2 - RW * S / 2, lerp(spot(at), spot(at + 1), hold), ease(seg(p, .06, end))) : ox;
+    rig.style.transform = `translate(${camX.toFixed(1)}px,${oy.toFixed(1)}px)`;
+    layers.forEach((L, i) => {
+      const k = ease(seg(p, .06 + (4 - i) * .025, end - i * .02));
+      L.el.style.transform = `translate(${((L.c[0] + CX - L.e[0]) * (1 - k) * S).toFixed(1)}px,${((L.c[1] - L.e[1]) * (1 - k) * S).toFixed(1)}px)`;
+      if (i === 3) L.el.style.clipPath = `inset(0 ${(13 * (1 - seg(k, 0, .35))).toFixed(1)}% 0 0)`; // the display's connectors stay tucked in while it's closed
+    });
+    const now = Math.round(at + hold);
+    makers.forEach((m, i) => {
+      const k = pan ? (i === now && p > end - .04 ? 1 : 0) : seg(p, end - .06 + i * .035, end + .02 + i * .035);
+      const x = camX + m.at[0] * S, y = oy + m.at[1] * S, y1 = pan ? oy + RH * S + 14 : m.up ? oy - 60 : oy + RH * S + 56;
+      m.el.style.transform = pan ? `translateX(${cl(x - areaW / 2, 100 - areaW / 2, areaW / 2 - 100).toFixed(1)}px)` : '';
+      m.el.style.opacity = k; m.g.style.opacity = k;
+      m.lines.forEach((l) => l.setAttribute('d', `M${x.toFixed(1)},${y.toFixed(1)}V${lerp(y, y1, ease(k)).toFixed(1)}`));
+      m.dot.setAttribute('cx', x.toFixed(1)); m.dot.setAttribute('cy', y.toFixed(1));
+    });
+  }
+  let due = false;
+  const ask = () => { if (!due) { due = true; requestAnimationFrame(() => { due = false; openUp(); }); } };
+  addEventListener('scroll', ask, { passive: true });
+  new ResizeObserver(() => { fit(); ask(); }).observe(rig.parentNode);
 })();

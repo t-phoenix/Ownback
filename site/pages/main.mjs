@@ -84,6 +84,14 @@ const homeFaqs = [
   ['Do I need crypto to start?', 'You sign in with Google. You only ever hold USDC; network fees are shown in dollars and capped by your own limit. Our beginner guide explains the rest in plain words.'],
   ['Who can’t use Ownback?', `Residents of ${NOT_FOR}, because the tokens aren’t offered there. Other countries have their own rules on foreign shares and crypto, so check yours before you start.`],
 ];
+// The opened phone, back to front: image, where it rests when open (x, y, w, h), where it sits when the phone is closed (x, y).
+const RIG = [2322, 1325], share = (v, of) => `${(v / of * 100).toFixed(3)}%`;
+const LAYERS = [['back', 1880, 13, 442, 1310, 40, 13], ['body', 1290, 0, 485, 1325, 0, 0], ['battery', 760, 80, 424, 1231, 15, 60], ['display', 150, 17, 506, 1307, 3, 10], ['glass', 0, 16, 442, 1308, 2, 9]];
+// Company, what it does in this phone, the spot it points to, label above or below, text left or right of its line, token.
+const MAKERS = [
+  ['Corning', 'Ceramic Shield', 70, 120, 'up', 'r', 'GLWx'], ['Apple', 'Designs the phone', 225, 1246, 'down', 'r', 'AAPLx'], ['Gold', 'Contacts, connectors', 1054, 108, 'up', 'l', 'GLDx'],
+  ['TSMC', 'Builds the A15 chip', 1588, 480, 'up', 'l', 'TSMx'], ['SK hynix', 'Memory', 1640, 500, 'up', 'r', 'SKHYx'], ['Qualcomm', '5G modem', 1655, 735, 'down', 'l', 'QCOMx'], ['Broadcom', 'Wireless charging', 2165, 800, 'down', 'l', 'AVGOx'],
+];
 const HABITS = [['takeaway', 160], ['coffee', 90], ['subscriptions', 45], ['gadget', 80]];
 // Everything the race can compare is on the tradable list, so a visitor can look it up on /stocks.
 const RACERS = [['SPYx', 'pie'], ['QQQx', 'bars'], ['GLDx', 'ring'], ['NVDAx', 'gpu'], ['AAPLx', 'phone'], ['MSFTx', 'pad'], ['GOOGLx', 'tv'], ['AMZNx', 'box'], ['METAx', 'glasses'], ['TSLAx', 'charger'], ['AMDx', 'chip'], ['KOx', 'cans'], ['PEPx', 'crisps'], ['MCDx', 'burger'], ['WMTx', 'basket'], ['PGx', 'shampoo'], ['XOMx', 'fuel'], ['BRK.Bx', 'battery']]
@@ -143,11 +151,17 @@ export const home = {
 </section>
 
 <section class="inside" id="inside" aria-labelledby="insideh">
-  <div class="splitstage" id="splitstage">
-    <canvas id="split" aria-hidden="true"></canvas><svg id="leaders" aria-hidden="true"></svg><div id="pins" aria-hidden="true"></div>
-    <div class="say"><h2 class="cap" id="insideh"><b>Every product is</b><br><em>many companies.</em><i>your share, split 70 / 20 / 10</i></h2>
-    <p>Apple designs the iPhone. TSMC makes its chip, Corning the glass, Qualcomm the modem, and there’s gold and silver inside. Buy one, and you can save a little for each. <a href="/learn/whos-behind-your-iphone">Who’s behind your iPhone?</a></p></div>
-    <div class="splitbar" id="splitbar" aria-hidden="true"><span>70 maker</span><span>20 parts</span><span>10</span></div>
+  <div class="opened" id="opened">
+    <div class="say"><h2 class="cap" id="insideh"><b>Every product</b><br><b>is</b> <em>many companies.</em></h2>
+      <p>Open up one iPhone and you find a supply chain. Ownback reads it off your receipt and saves a little for the companies inside. <a href="/learn/whos-behind-your-iphone">Who’s behind your iPhone?</a></p>
+      <div class="ledger"><p>Where your share goes</p><div class="ledgerbar" aria-hidden="true"><i></i><i></i><i></i></div>
+        <dl><div><dt>Made it <span>Apple</span></dt><dd>70%</dd></div><div><dt>Behind it <span>TSMC, Qualcomm, Corning</span></dt><dd>20%</dd></div><div><dt>Raw materials <span>gold, silver</span></dt><dd>10%</dd></div></dl></div>
+    </div>
+    <div class="teardown">
+      <div class="rig" id="rig" role="img" aria-label="An iPhone taken apart into five layers: cover glass, display, battery, the body with its logic board, and the back with its charging coil">${LAYERS.map(([k, x, y, w, h, cx, cy]) => `<img src="/img/phone/${k}.webp" alt="" width="${w}" height="${h}" loading="lazy" decoding="async" data-c="${cx},${cy}" data-e="${x},${y}" style="left:${share(x, RIG[0])};top:${share(y, RIG[1])};width:${share(w, RIG[0])}">`).join('')}</div>
+      <ul class="makers" id="makers">${MAKERS.map(([co, what, x, y, side, align, sym]) => `<li class="${side} ${align}${asset[sym] ? ' own' : ''}" data-at="${x},${y}"><b>${co}</b><span>${what}</span></li>`).join('')}</ul>
+      <p class="fine"><i class="owndot"></i>Green: you can own it on Ownback today. Illustration based on an iPhone 13 Pro, chip positions simplified.<span class="src"> Chip makers from the <a href="https://www.ifixit.com/Guide/iPhone+13+Pro+Chip+ID/144993" rel="noopener">iFixit</a> and <a href="https://www.techinsights.com/blog/teardown/apple-iphone-13-pro-teardown" rel="noopener">TechInsights</a> teardowns.</span> Not affiliated with Apple.</p>
+    </div>
   </div>
 </section>
 

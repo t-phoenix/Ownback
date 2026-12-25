@@ -88,11 +88,17 @@
 </section>
 
 <section class="inside" id="inside" aria-labelledby="insideh">
-  <div class="splitstage" id="splitstage">
-    <canvas id="split" aria-hidden="true"></canvas><svg id="leaders" aria-hidden="true"></svg><div id="pins" aria-hidden="true"></div>
-    <div class="say"><h2 class="cap" id="insideh"><b>Every product is</b><br><em>many companies.</em><i>your share, split 70 / 20 / 10</i></h2>
-    <p>Apple designs the iPhone. TSMC makes its chip, Corning the glass, Qualcomm the modem, and there’s gold and silver inside. Buy one, and you can save a little for each. <a href="/learn/whos-behind-your-iphone">Who’s behind your iPhone?</a></p></div>
-    <div class="splitbar" id="splitbar" aria-hidden="true"><span>70 maker</span><span>20 parts</span><span>10</span></div>
+  <div class="opened" id="opened">
+    <div class="say"><h2 class="cap" id="insideh"><b>Every product</b><br><b>is</b> <em>many companies.</em></h2>
+      <p>Open up one iPhone and you find a supply chain. Ownback reads it off your receipt and saves a little for the companies inside. <a href="/learn/whos-behind-your-iphone">Who’s behind your iPhone?</a></p>
+      <div class="ledger"><p>Where your share goes</p><div class="ledgerbar" aria-hidden="true"><i></i><i></i><i></i></div>
+        <dl><div><dt>Made it <span>Apple</span></dt><dd>70%</dd></div><div><dt>Behind it <span>TSMC, Qualcomm, Corning</span></dt><dd>20%</dd></div><div><dt>Raw materials <span>gold, silver</span></dt><dd>10%</dd></div></dl></div>
+    </div>
+    <div class="teardown">
+      <div class="rig" id="rig" role="img" aria-label="An iPhone taken apart into five layers: cover glass, display, battery, the body with its logic board, and the back with its charging coil"><img src="/img/phone/back.webp" alt="" width="442" height="1310" loading="lazy" decoding="async" data-c="40,13" data-e="1880,13" style="left:80.965%;top:0.981%;width:19.035%"><img src="/img/phone/body.webp" alt="" width="485" height="1325" loading="lazy" decoding="async" data-c="0,0" data-e="1290,0" style="left:55.556%;top:0.000%;width:20.887%"><img src="/img/phone/battery.webp" alt="" width="424" height="1231" loading="lazy" decoding="async" data-c="15,60" data-e="760,80" style="left:32.730%;top:6.038%;width:18.260%"><img src="/img/phone/display.webp" alt="" width="506" height="1307" loading="lazy" decoding="async" data-c="3,10" data-e="150,17" style="left:6.460%;top:1.283%;width:21.792%"><img src="/img/phone/glass.webp" alt="" width="442" height="1308" loading="lazy" decoding="async" data-c="2,9" data-e="0,16" style="left:0.000%;top:1.208%;width:19.035%"></div>
+      <ul class="makers" id="makers"><li class="up r" data-at="70,120"><b>Corning</b><span>Ceramic Shield</span></li><li class="down r own" data-at="225,1246"><b>Apple</b><span>Designs the phone</span></li><li class="up l own" data-at="1054,108"><b>Gold</b><span>Contacts, connectors</span></li><li class="up l own" data-at="1588,480"><b>TSMC</b><span>Builds the A15 chip</span></li><li class="up r own" data-at="1640,500"><b>SK hynix</b><span>Memory</span></li><li class="down l" data-at="1655,735"><b>Qualcomm</b><span>5G modem</span></li><li class="down l own" data-at="2165,800"><b>Broadcom</b><span>Wireless charging</span></li></ul>
+      <p class="fine"><i class="owndot"></i>Green: you can own it on Ownback today. Illustration based on an iPhone 13 Pro, chip positions simplified.<span class="src"> Chip makers from the <a href="https://www.ifixit.com/Guide/iPhone+13+Pro+Chip+ID/144993" rel="noopener">iFixit</a> and <a href="https://www.techinsights.com/blog/teardown/apple-iphone-13-pro-teardown" rel="noopener">TechInsights</a> teardowns.</span> Not affiliated with Apple.</p>
+    </div>
   </div>
 </section>
 
