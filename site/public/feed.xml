@@ -4,8 +4,72 @@
   <title>Ownback guides</title>
   <link>https://www.ownback.tech/</link>
   <atom:link href="https://www.ownback.tech/feed.xml" rel="self" type="application/rss+xml"/>
-  <description>Own what you buy: guides on spending, stocks and the companies behind your purchases.</description>
+  <description>Plain guides to tokenized stocks, gold, index funds and the companies behind what you buy.</description>
   <language>en</language>
+  <item>
+    <title>Crypto basics, for people who just want to buy a stock</title>
+    <link>https://www.ownback.tech/learn/crypto-basics</link>
+    <guid>https://www.ownback.tech/learn/crypto-basics</guid>
+    <pubDate>Fri, 25 Dec 2026 09:00:00 GMT</pubDate>
+    <description>New to crypto? What a wallet, a blockchain, USDC and a network fee are, in plain words, plus the five safety rules to know before you put any money in.</description>
+    <media:content url="https://www.ownback.tech/img/og.png" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>Are tokenized stocks safe?</title>
+    <link>https://www.ownback.tech/learn/are-tokenized-stocks-safe</link>
+    <guid>https://www.ownback.tech/learn/are-tokenized-stocks-safe</guid>
+    <pubDate>Fri, 25 Dec 2026 09:00:00 GMT</pubDate>
+    <description>Tokenized stocks from known issuers are backed by real shares, but you can still lose money. Seven risks, what happens if an issuer fails, and a checklist.</description>
+    <media:content url="https://www.ownback.tech/img/og.png" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>How to buy tokenized stocks</title>
+    <link>https://www.ownback.tech/learn/how-to-buy-tokenized-stocks</link>
+    <guid>https://www.ownback.tech/learn/how-to-buy-tokenized-stocks</guid>
+    <pubDate>Fri, 25 Dec 2026 09:00:00 GMT</pubDate>
+    <description>How to buy tokenized stocks step by step: check your country, choose where to buy, get USDC, check the cost, then start small. With real measured costs.</description>
+    <media:content url="https://www.ownback.tech/img/og.png" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>Buying the S&amp;P 500 as a token</title>
+    <link>https://www.ownback.tech/learn/tokenized-sp500</link>
+    <guid>https://www.ownback.tech/learn/tokenized-sp500</guid>
+    <pubDate>Fri, 25 Dec 2026 09:00:00 GMT</pubDate>
+    <description>SPYx is a token that tracks an S&amp;P 500 fund. What it costs to buy, how it compares with a normal index fund, and when each one makes sense.</description>
+    <media:content url="https://www.ownback.tech/img/og.png" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>Buying gold as a token</title>
+    <link>https://www.ownback.tech/learn/tokenized-gold</link>
+    <guid>https://www.ownback.tech/learn/tokenized-gold</guid>
+    <pubDate>Fri, 25 Dec 2026 09:00:00 GMT</pubDate>
+    <description>Three ways to buy gold with USDC. PAXG and XAUT stand for bars in a vault, GLDx follows a gold fund. How they differ, what they cost, and the risks.</description>
+    <media:content url="https://www.ownback.tech/img/og.png" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>xStocks vs Ondo: which tokenized stocks are better?</title>
+    <link>https://www.ownback.tech/learn/xstocks-vs-ondo</link>
+    <guid>https://www.ownback.tech/learn/xstocks-vs-ondo</guid>
+    <pubDate>Fri, 25 Dec 2026 09:00:00 GMT</pubDate>
+    <description>xStocks and Ondo both back tokens with real shares. Who can use each, how dividends and fees work, and what a $50 buy of each really got us on Solana.</description>
+    <media:content url="https://www.ownback.tech/img/og.png" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>How to buy US stocks from outside the US</title>
+    <link>https://www.ownback.tech/learn/buy-us-stocks-from-abroad</link>
+    <guid>https://www.ownback.tech/learn/buy-us-stocks-from-abroad</guid>
+    <pubDate>Fri, 25 Dec 2026 09:00:00 GMT</pubDate>
+    <description>Local broker, international broker, or tokenized stocks: how to buy US stocks from another country, what each costs, and the US taxes people miss.</description>
+    <media:content url="https://www.ownback.tech/img/og.png" medium="image" width="1200"/>
+  </item>
+  <item>
+    <title>What is a tokenized stock?</title>
+    <link>https://www.ownback.tech/learn/tokenized-stocks</link>
+    <guid>https://www.ownback.tech/learn/tokenized-stocks</guid>
+    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+    <description>A tokenized stock is a token that tracks a real share held by a custodian. What you own, how dividends work, and how far prices drift from the real share.</description>
+    <media:content url="https://www.ownback.tech/img/guides/tokenized-stocks.jpg" medium="image" width="1200"/>
+  </item>
   <item>
     <title>What if you’d bought the stock instead?</title>
     <link>https://www.ownback.tech/what-if</link>
@@ -23,19 +87,11 @@
     <media:content url="https://www.ownback.tech/img/guides/what-is-a-stock-back-app.jpg" medium="image" width="1200"/>
   </item>
   <item>
-    <title>What is a tokenized stock?</title>
-    <link>https://www.ownback.tech/learn/tokenized-stocks</link>
-    <guid>https://www.ownback.tech/learn/tokenized-stocks</guid>
-    <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
-    <description>A tokenized stock is a token on a blockchain that tracks a real share, backed by shares a custodian holds. How they work, what you get, the risks, and who can’t buy them.</description>
-    <media:content url="https://www.ownback.tech/img/guides/tokenized-stocks.jpg" medium="image" width="1200"/>
-  </item>
-  <item>
     <title>Who’s behind your iPhone?</title>
     <link>https://www.ownback.tech/learn/whos-behind-your-iphone</link>
     <guid>https://www.ownback.tech/learn/whos-behind-your-iphone</guid>
     <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
-    <description>Apple designs it, TSMC makes the chip, Corning makes the glass, Qualcomm made the modem, and there’s gold inside. The companies behind an iPhone, and how to own a piece.</description>
+    <description>Apple designs the iPhone. Foxconn and others assemble it, TSMC makes the chip and Corning makes the glass. Every main part, who makes it, and its stock.</description>
     <media:content url="https://www.ownback.tech/img/guides/whos-behind-your-iphone.jpg" medium="image" width="1200"/>
   </item>
   <item>

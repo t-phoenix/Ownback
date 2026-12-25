@@ -15,17 +15,17 @@
   // updates form (stored with the waitlist, so /admin keeps one list of everyone)
   const form = $('joinform'), err = $('joinerr'), btn = $('joinbtn'), why = $('why'), count = $('whycount');
   const idle = btn.textContent;
-  why.addEventListener('input', () => { count.textContent = `${why.value.length} / 500`; });
+  if (why) why.addEventListener('input', () => { count.textContent = `${why.value.length} / 500`; });
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); err.textContent = '';
     const email = $('email').value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = 'Enter an email like you@example.com.'; $('email').focus(); return; }
     btn.disabled = true; btn.textContent = 'Saving…';
     try {
-      const r = await post('/api/join', { email, why: why.value, newsletter: true, company: $('company').value });
+      const r = await post('/api/join', { email, why: why ? why.value : '', newsletter: true, company: $('company').value });
       form.innerHTML = OB.gated
         ? `<div class="done"><span class="eyebrow">You’re on the list</span><span class="big">#${r.position || '—'}</span><p class="muted">${r.status === 'approved' ? 'You’re already approved. Tap Launch app and enter' : 'When you’re approved, tap Launch app and enter'} <b style="color:var(--ink)"></b>.</p></div>`
-        : `<div class="done"><span class="eyebrow">You’re in the loop</span><span class="big">Thanks.</span><p class="muted">We’ll write to <b style="color:var(--ink)"></b> when there’s something worth knowing. Spots are free for the first 1,000 people, so why wait?</p><a class="btn btn-green" href="${OB.appUrl}">Launch the app</a></div>`;
+        : `<div class="done"><span class="eyebrow">You’re in the loop</span><span class="big">Thanks.</span><p class="muted">We’ll write to <b style="color:var(--ink)"></b> when there’s something worth knowing.</p><a class="btn btn-green" href="${OB.appUrl}">Open the app</a></div>`;
       form.querySelector('b').textContent = email;
     } catch (x) {
       err.textContent = x.message; btn.disabled = false; btn.textContent = idle;

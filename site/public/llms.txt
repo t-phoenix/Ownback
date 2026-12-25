@@ -1,37 +1,44 @@
 # Ownback
 
-> Ownback is a borderless onchain app: a small share of every purchase goes into USDC jars for the companies behind it, and you approve each buy of tokenized shares into your own wallet. Not related to OwnBackup.
+> Ownback is an app for people outside the US to buy tokenized stocks, index funds and gold into their own wallet. You can pick a stock directly, or save a share of each purchase for the companies behind it. You approve every buy. Not related to OwnBackup.
 
-- Snap a receipt or an order screenshot. A private AI model on 0G reads it and finds who is behind each item: the maker (an iPhone points to Apple), the companies behind it (TSMC, Qualcomm) and the raw materials (gold).
-- 5% of the purchase by default (2–10%) goes into a USDC jar for each, split 70% maker, 20% companies behind it, 10% materials. The jars live in a vault on Arc.
-- When a jar is full, the app shows the live price, maximum slippage and every fee in dollars. Nothing buys without the user's signature.
-- The money moves to the user's own Solana account with Circle CCTP, and a Jupiter swap buys tokenized shares (xStocks) into the user's own wallet. Ownback pays the Solana gas.
-- Sign in with Google; wallets are created for the user, with no seed phrase.
-- Free for the first 1,000 people. Market and network fees still apply and are shown before each buy.
-- Tokenized stocks are not offered to US persons. Not financial advice; tokenized stocks carry market risk.
-- Built in 36 hours at ETHGlobal in November 2026; live on mainnet.
-- Why it exists: one of the founders spent about $8,250 on Apple products over ten years. The same money put into Apple stock at each year-end from 2016 to 2025 would be worth about $38,224 at Apple's November 2026 close.
+- The tokens are backed one-to-one by real shares held by the issuer (xStocks or Ondo). They track the share price. Holders aren't registered shareholders and can't vote; dividends are reinvested.
+- Not available to residents of the US, UK, Canada, Australia or sanctioned countries.
+- The smallest buy is $0.10 and the smallest deposit is $1, in USDC. Sign in with Google; a wallet is created for the user.
+- Every fee is shown in dollars and percent before approval. If fees are over the user's limit (5% by default), the buy doesn't happen. No subscription.
+- Receipts: add one and a private AI model works out who made the item. A share of the price (5% by default) is saved for the maker, its suppliers and the raw materials.
+- Rewards: 1,000 points are worth $1 in USDC. Redeeming opens when the reward pool is funded; the app shows whether it's open.
+- Not financial advice. Prices can fall and you can lose money.
+- Started in November 2026 at an ETHGlobal hackathon; live on mainnet.
 
 ## Pages
 
-- [Home](https://www.ownback.tech/): the story, the four steps and the FAQ
-- [How it works](https://app.ownback.tech/how-it-works): every step, with the FAQ
-- [Risks](https://app.ownback.tech/risks): what can go wrong, in plain words
-- [Terms](https://app.ownback.tech/terms)
-- [App](https://app.ownback.tech)
+- [Home](https://www.ownback.tech/)
+- [Tokenized stocks you can trade](https://www.ownback.tech/stocks): measured buy cost, pool size and price for each token, with the date
+- [Rewards](https://www.ownback.tech/rewards)
+- [Learn](https://www.ownback.tech/learn): all guides
+- [About](https://www.ownback.tech/about): how we check facts and make money
+- [The story, as a film](https://www.ownback.tech/story)
+- [App](https://app.ownback.tech), [risks](https://app.ownback.tech/risks), [terms](https://app.ownback.tech/terms)
 
 ## Guides
 
-- [What if you'd bought the stock instead?](https://www.ownback.tech/what-if): calculator with real year-end prices for Apple, Amazon, Tesla, Netflix, McDonald's, Coca-Cola, Starbucks and Nike
-- [What is a stock-back app?](https://www.ownback.tech/learn/what-is-a-stock-back-app)
+- [Crypto basics for stock investors](https://www.ownback.tech/learn/crypto-basics)
 - [What is a tokenized stock?](https://www.ownback.tech/learn/tokenized-stocks)
+- [Are tokenized stocks safe?](https://www.ownback.tech/learn/are-tokenized-stocks-safe)
+- [How to buy tokenized stocks](https://www.ownback.tech/learn/how-to-buy-tokenized-stocks)
+- [Buying the S&P 500 as a token](https://www.ownback.tech/learn/tokenized-sp500)
+- [Buying gold as a token](https://www.ownback.tech/learn/tokenized-gold)
+- [xStocks vs Ondo](https://www.ownback.tech/learn/xstocks-vs-ondo)
+- [Buying US stocks from another country](https://www.ownback.tech/learn/buy-us-stocks-from-abroad)
+- [What is a stock-back app?](https://www.ownback.tech/learn/what-is-a-stock-back-app)
 - [Who's behind your iPhone?](https://www.ownback.tech/learn/whos-behind-your-iphone)
+- [What if you'd bought the stock instead?](https://www.ownback.tech/what-if): calculator with real year-end prices
 - [Ownback vs Stash Stock-Back](https://www.ownback.tech/compare/ownback-vs-stash-stock-back)
 - [Ownback vs Acorns](https://www.ownback.tech/compare/ownback-vs-acorns)
 
 ## Onchain proof
 
-- [OwnbackVault on Arc mainnet](https://explorer.arc.io/address/0x273104299Bb7795aC06ef1cAac59C88E3EFEB864)
 - [Solana buy relay](https://solscan.io/account/DakifiCe43yFhZTctiAEMh4bRT7ZYwFJbBC7fMsMARwN)
 - [A real mainnet buy: USDC to AAPLx through Jupiter](https://solscan.io/tx/z8KApSXD4pjJBSokMvfRJqbcr7ChNjbGndwDv2XLoCUDNM1to8CfG8H23poEZCTmHsHb8j1h4hiySbNiyqZ3wxr)
 

@@ -3,223 +3,284 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ownback · Stock-back app: own a piece of what you buy</title>
-<meta name="description" content="A small share of every purchase goes into the companies behind it. You approve every buy, and the shares land in your own wallet. Free for the first 1,000 people.">
+<title>Ownback · Own a piece of what you buy, in tokenized stocks and gold</title>
+<meta name="description" content="A small share of every purchase goes into the companies behind it: Apple, Amazon, even gold. You approve every buy, and the shares land in your own wallet.">
 <meta name="theme-color" content="#eeebe3">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="robots" content="max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://www.ownback.tech/">
 <link rel="alternate" type="application/rss+xml" title="Ownback guides" href="https://www.ownback.tech/feed.xml">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Ownback">
 <meta property="og:url" content="https://www.ownback.tech/">
-<meta property="og:title" content="Ownback · Own what you buy">
-<meta property="og:description" content="A small share of every purchase goes into the companies behind it. You approve every buy.">
+<meta property="og:title" content="Ownback · Own a piece of what you buy, in tokenized stocks and gold">
+<meta property="og:description" content="A small share of every purchase goes into the companies behind it: Apple, Amazon, even gold. You approve every buy, and the shares land in your own wallet.">
 <meta property="og:image" content="https://www.ownback.tech/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@ownbacktech">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.ownback.tech/#org","name":"Ownback","url":"https://www.ownback.tech/","logo":"https://app.ownback.tech/brand/ownback-mark-1024.png","slogan":"Own what you buy","description":"Ownback is a borderless onchain app: a small share of every purchase goes into USDC jars for the companies behind it, and the user approves each buy of tokenized shares into their own wallet.","disambiguatingDescription":"Ownback is a consumer app for owning shares in what you buy. Not related to OwnBackup.","sameAs":["https://x.com/ownbacktech","https://www.youtube.com/@ownbacktech","https://github.com/t-phoenix/Ownback","https://www.producthunt.com/posts/ownback"]},{"@type":"WebSite","@id":"https://www.ownback.tech/#site","url":"https://www.ownback.tech/","name":"Ownback","publisher":{"@id":"https://www.ownback.tech/#org"},"inLanguage":"en"},{"@type":"WebApplication","@id":"https://www.ownback.tech/#app","name":"Ownback","url":"https://app.ownback.tech","applicationCategory":"FinanceApplication","operatingSystem":"Web (installable PWA)","description":"Snap a receipt and a private AI model finds the companies behind each item. 5% goes into USDC jars onchain; when a jar is full you approve, and tokenized shares land in your own wallet.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free for the first 1,000 people. Market and network fees are shown before each buy."},"publisher":{"@id":"https://www.ownback.tech/#org"}},{"@type":"FAQPage","@id":"https://www.ownback.tech/#faq","mainEntity":[{"@type":"Question","name":"Is this real money?","acceptedAnswer":{"@type":"Answer","text":"Yes. The app runs on mainnet. You hold USDC, and the shares you buy are tokenized and go to your own wallet."}},{"@type":"Question","name":"Does Ownback buy anything on its own?","acceptedAnswer":{"@type":"Answer","text":"No. Every buy needs your approval. You see the live price, the quantity and the fees in dollars before you sign."}},{"@type":"Question","name":"Do I need crypto to start?","acceptedAnswer":{"@type":"Answer","text":"You sign in with Google. You only ever hold USDC; network fees are shown in dollars and capped by your own limit."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes, for the first 1,000 people, wherever they are. Ownback takes nothing from those accounts. Each buy still has its market and network fees, which you see in dollars, capped by your own limit, before you approve."}}]}]}</script>
 <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css">
-<link rel="preload" as="image" href="/img/01-salary.webp">
+<link rel="stylesheet" href="/css/main.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.ownback.tech/#org","name":"Ownback","url":"https://www.ownback.tech/","logo":"https://app.ownback.tech/brand/ownback-mark-1024.png","slogan":"Own what you buy","email":"contact@ownback.tech","description":"Ownback is an app for people outside the US to buy tokenized stocks, index funds and gold into their own wallet, directly or by saving a share of each purchase.","disambiguatingDescription":"Ownback is a consumer app for owning shares in what you buy. Not related to OwnBackup.","sameAs":["https://x.com/ownbacktech","https://www.youtube.com/@ownbacktech","https://github.com/t-phoenix/Ownback","https://www.producthunt.com/posts/ownback"]},{"@type":"WebSite","@id":"https://www.ownback.tech/#site","url":"https://www.ownback.tech/","name":"Ownback","publisher":{"@id":"https://www.ownback.tech/#org"},"inLanguage":"en"},{"@type":"WebApplication","@id":"https://www.ownback.tech/#app","name":"Ownback","url":"https://app.ownback.tech","applicationCategory":"FinanceApplication","operatingSystem":"Web (installable PWA)","description":"Turn receipts into tokenized stocks, index funds and gold in your own wallet, by saving a share of each purchase for the companies behind it. You approve every buy.","publisher":{"@id":"https://www.ownback.tech/#org"}},{"@type":"FAQPage","@id":"https://www.ownback.tech/#faq","mainEntity":[{"@type":"Question","name":"Is this real money?","acceptedAnswer":{"@type":"Answer","text":"Yes. The app runs on mainnet. You hold USDC, a digital dollar, and the shares you buy are tokenized and go to your own wallet."}},{"@type":"Question","name":"Does Ownback buy anything on its own?","acceptedAnswer":{"@type":"Answer","text":"No. Every buy needs your approval. You see the live price, the quantity and the fees in dollars before you sign."}},{"@type":"Question","name":"Do I own real shares?","acceptedAnswer":{"@type":"Answer","text":"You own a token that tracks the share. The issuer holds one real share for every token, but you aren’t a registered shareholder and you can’t vote. Dividends are reinvested, so your balance grows instead of cash arriving."}},{"@type":"Question","name":"How little can I start with?","acceptedAnswer":{"@type":"Answer","text":"The smallest buy is $0.10 and the smallest deposit is $1. Fees take a bigger share of very small buys, so check the percentage before you approve."}},{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"There’s no subscription. Each buy has a trading cost and a network fee, both shown in dollars and percent before you approve. If the total is over your limit (5% unless you change it), the buy doesn’t happen."}},{"@type":"Question","name":"Do I need crypto to start?","acceptedAnswer":{"@type":"Answer","text":"You sign in with Google. You only ever hold USDC; network fees are shown in dollars and capped by your own limit. Our beginner guide explains the rest in plain words."}},{"@type":"Question","name":"Who can’t use Ownback?","acceptedAnswer":{"@type":"Answer","text":"Residents of the US, UK, Canada, Australia or sanctioned countries, because the tokens aren’t offered there. Other countries have their own rules on foreign shares and crypto, so check yours before you start."}}]}]}</script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
-<body>
-<div class="progress" id="progress"></div>
-<header class="nav">
-  <a class="logo" href="/" aria-label="Ownback home">
-    <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8a24 24 0 1 0 24 24H32z" fill="#4CC38A"/><path d="M37 3a24 24 0 0 1 24 24H37z" fill="#E9B949"/></svg>Ownback
-  </a>
-  <div class="right">
-    <a class="skip" href="#join">skip the film ↓</a>
-    <a class="btn btn-ink" href="https://app.ownback.tech" data-launch>Launch app</a>
+<body class="home">
+<a class="skiplink" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="Ownback home"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8a24 24 0 1 0 24 24H32z" fill="#0F7B4F"/><path d="M37 3a24 24 0 0 1 24 24H37z" fill="#E9B949"/></svg>Ownback</a>
+    <nav aria-label="Main"><a href="/stocks">Stocks</a><a href="/learn">Learn</a><a href="/rewards">Rewards</a><a href="/about">About</a></nav>
+    <a class="btn btn-green" href="https://app.ownback.tech" data-launch>Launch app</a>
   </div>
 </header>
-
-<main>
-<section id="film" aria-label="The Ownback story">
+<main id="main">
+<svg class="sprite" aria-hidden="true" width="0" height="0"><symbol id="g-phone" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="27" y="6" width="42" height="87" rx="9" fill="#121212"/><rect x="32" y="13" width="32" height="73" rx="4" fill="#0f7b4f"/><circle cx="48" cy="44" r="10" fill="#e9b949"/><path d="M38 70h20M38 77h12" stroke="#fffdf8"/></g></symbol><symbol id="g-box" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M12 40l11-17h50l11 17z" fill="#eac48f"/><path d="M12 40h72v53H12z" fill="#d8a765"/><path d="M41 23h14l3 17v18H38V40z" fill="#e9b949"/><path d="M19 84h16M19 77h10"/></g></symbol><symbol id="g-tv" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M34 93l6-16h16l6 16" fill="none"/><rect x="7" y="20" width="82" height="58" rx="7" fill="#121212"/><rect x="13" y="26" width="70" height="46" rx="3" fill="#ff2e88"/><path d="M41 37l20 12-20 12z" fill="#fffdf8"/></g></symbol><symbol id="g-burger" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M13 52c0-23 15-32 35-32s35 9 35 32z" fill="#e9b949"/><path d="M31 33h.1M45 28h.1M59 34h.1M50 40h.1" stroke="#fffdf8" stroke-width="5"/><path d="M10 54c6-5 10 6 19 0s12 6 19 0 12 6 19 0 13 5 19 0v8H10z" fill="#0f7b4f"/><rect x="12" y="62" width="72" height="13" rx="6" fill="#6b3a1e"/><path d="M14 77h68v5a11 11 0 0 1-11 11H25a11 11 0 0 1-11-11z" fill="#e9b949"/></g></symbol><symbol id="g-cans" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M14 40l4-7h22l4 7v47l-4 6H18l-4-6z" fill="#ff2e88"/><path d="M14 58c11-9 18 7 30-3v14c-12 9-19-6-30 3z" fill="#fffdf8"/><path d="M50 27l4-7h26l4 7v59l-4 7H54l-4-7z" fill="#ff2e88"/><path d="M50 50c12-11 21 8 34-4v17c-13 11-22-7-34 4z" fill="#fffdf8"/><path d="M50 27h34M14 40h30"/></g></symbol><symbol id="g-crisps" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 12l5 4 5-4 5 4 6-4 5 4 5-4 6 4 5-4 5 4 5-4-4 18c4 17 4 31 0 46l4 17-5-4-5 4-5-4-6 4-5-4-5 4-6-4-5 4-5-4-5 4 4-17c-4-15-4-29 0-46z" fill="#e9b949"/><circle cx="48" cy="50" r="17" fill="#0f7b4f"/><ellipse cx="48" cy="50" rx="11" ry="7.500" transform="rotate(-24 48 50)" fill="#f7dc93"/></g></symbol><symbol id="g-shampoo" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M41 24V12h20v7H49" fill="#121212"/><rect x="38" y="22" width="20" height="10" fill="#121212"/><rect x="28" y="32" width="40" height="61" rx="11" fill="#2b5fd0"/><rect x="34" y="49" width="28" height="29" rx="3" fill="#fffdf8"/><path d="M48 54c6 8 7 11 7 13a7 7 0 0 1-14 0c0-2 1-5 7-13z" fill="#2b5fd0"/></g></symbol><symbol id="g-pad" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M26 40h44c12 0 19 18 20 36 .600 11-9 14-15 6l-8-11H29l-8 11c-6 8-15.600 5-15-6 1-18 8-36 20-36z" fill="#0f7b4f"/><path d="M26 50v14M19 57h14" stroke="#fffdf8" stroke-width="5"/><circle cx="66" cy="51" r="4" fill="#e9b949"/><circle cx="75" cy="59" r="4" fill="#ff2e88"/><path d="M48 40V28c0-7 10-6 10-13" fill="none"/></g></symbol><symbol id="g-gpu" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M8 32v61" stroke-width="5"/><rect x="11" y="37" width="78" height="42" rx="5" fill="#121212"/><rect x="25" y="79" width="40" height="8" fill="#e9b949"/><circle cx="33" cy="58" r="14" fill="#0f7b4f"/><circle cx="67" cy="58" r="14" fill="#0f7b4f"/><path d="M33 47v22M22 58h22M67 47v22M56 58h22" stroke="#fffdf8"/></g></symbol><symbol id="g-charger" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="16" y="10" width="40" height="83" rx="8" fill="#fffdf8"/><rect x="22" y="17" width="28" height="17" rx="3" fill="#121212"/><path d="M39 42L26 62h9l-3 17 15-23h-9l4-14z" fill="#e9b949"/><path d="M56 48h9c8 0 6 9 6 17s2 15 8 15 8-7 6-15l-3-17" fill="none"/><path d="M75 32h14v10l-3 7h-8l-3-7z" fill="#ff2e88"/></g></symbol><symbol id="g-fuel" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="15" y="12" width="43" height="81" rx="6" fill="#ff2e88"/><rect x="22" y="20" width="29" height="20" rx="3" fill="#fffdf8"/><path d="M36.500 52c7 9 8 13 8 16a8 8 0 0 1-16 0c0-3 1-7 8-16z" fill="#121212"/><path d="M58 52h6c6 0 5 6 5 12s1 14 7 14 7-6 7-12V38L71 25" fill="none"/><path d="M76 30l7 8v10h-9V38z" fill="#e9b949"/></g></symbol><symbol id="g-basket" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M25 44L38 15l9 5-9 26z" fill="#d8a765"/><path d="M50 45V20l5-8h13l5 8v25z" fill="#fffdf8"/><path d="M50 28h23" stroke="#2b5fd0" stroke-width="6"/><circle cx="33" cy="41" r="10" fill="#ff2e88"/><path d="M8 45h80l-9 48H17z" fill="#0f7b4f"/><path d="M28 55l3 28M48 55v28M68 55l-3 28" stroke="#fffdf8"/><path d="M6 45h84" stroke-width="6"/></g></symbol><symbol id="g-glasses" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M10 60C8 38 14 30 24 30M86 60c2-22-4-30-14-30" fill="none" stroke-width="5"/><rect x="7" y="57" width="36" height="29" rx="11" fill="#0f7b4f"/><rect x="53" y="57" width="36" height="29" rx="11" fill="#0f7b4f"/><path d="M43 66c3-4 7-4 10 0" fill="none" stroke-width="5"/><path d="M15 76l9-12M61 76l9-12" stroke="#fffdf8"/><circle cx="82" cy="63" r="2.500" fill="#e9b949"/></g></symbol><symbol id="g-battery" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M22 28v-6h10v6" fill="#c9d6cf"/><rect x="13" y="28" width="28" height="65" rx="5" fill="#121212"/><path d="M13 48V33a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v15z" fill="#d8a765"/><path d="M62 18v-6h11v6" fill="#c9d6cf"/><rect x="52" y="18" width="31" height="75" rx="5" fill="#121212"/><path d="M52 41V23a5 5 0 0 1 5-5h21a5 5 0 0 1 5 5v18z" fill="#d8a765"/><path d="M67.500 56v14M60.500 63h14M27 61v12M21 67h12" stroke="#fffdf8"/></g></symbol><symbol id="g-ring" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="48" cy="62" r="25" fill="none" stroke-width="15"/><circle cx="48" cy="62" r="25" fill="none" stroke="#e9b949" stroke-width="9.500"/><path d="M34 17h28l9 10-23 21-23-21z" fill="#fffdf8"/><path d="M25 27h46M40 17l-3 10 11 21 11-21-3-10" fill="none"/></g></symbol><symbol id="g-pie" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M44 52V12a40 40 0 1 0 40 40z" fill="#0f7b4f"/><path d="M53 43V5a38 38 0 0 1 38 38z" fill="#e9b949"/><path d="M44 52L16 80M44 52L8 40" stroke="#fffdf8"/></g></symbol><symbol id="g-bars" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="8" y="64" width="17" height="29" fill="#e9b949"/><rect x="29" y="49" width="17" height="44" fill="#0f7b4f"/><rect x="50" y="32" width="17" height="61" fill="#ff2e88"/><rect x="71" y="10" width="17" height="83" fill="#2b5fd0"/></g></symbol><symbol id="g-chip" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M32 13v80M48 13v80M64 13v80M8 37h80M8 53h80M8 69h80" stroke-width="5"/><rect x="18" y="23" width="60" height="60" rx="6" fill="#0f7b4f"/><rect x="33" y="38" width="30" height="30" rx="3" fill="#e9b949"/></g></symbol><symbol id="g-cup" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M24 32h48l-6 61H30z" fill="#fffdf8"/><path d="M20 22h56v11H20z" fill="#121212"/><path d="M26 50h44l-2.500 24h-39z" fill="#0f7b4f"/><path d="M40 14c-4-5 4-6 0-11M54 14c-4-5 4-6 0-11" fill="none"/></g></symbol><symbol id="g-shoe" viewBox="0 0 96 96"><g stroke="#121212" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M9 48c7 5 15 4 21-6l24 21c7 6 33 4 34 20H9z" fill="#ff2e88"/><path d="M7 82h83v6a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5z" fill="#fffdf8"/><path d="M37 49l-7 8M44 55l-7 8M51 61l-7 8" stroke="#fffdf8"/></g></symbol></svg>
+<section class="run" id="run" aria-label="How a receipt becomes a portfolio">
   <div class="stage" id="stage">
-
-    <div class="shot hero" data-shot="hero">
-      <div class="mast"><span>Ownback ★ free for the first 1,000</span><span>Issue 01 · Onchain · 2026</span></div>
-      <div class="copy">
-        <span class="tag">free for the first 1,000 people</span>
-        <h1>Own what<br>you <span class="blk">buy.</span></h1>
-        <p class="lede">A small share of every purchase goes into the companies behind it. You approve every buy. The shares land in your own wallet.</p>
-        <div class="ctas"><a class="btn btn-green" href="https://app.ownback.tech" data-launch>Launch the app</a><a class="btn btn-line" href="#join">How it works</a></div>
-      </div>
-      <canvas id="coin" aria-label="A gold Ownback coin. Drag to spin it, tap its gold corner to save a piece."></canvas>
-      <span class="coinhint tag" id="coinhint">spin me · tap the gold corner</span>
-      <div class="minijar" id="minijar" aria-live="polite"><div class="mj-glass"><div class="mj-fill" id="mjfill"></div></div><div><b id="mjamt">$0.00</b><span id="mjmsg">your jar</span></div></div>
+    <svg class="sun" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8a24 24 0 1 0 24 24H32z" fill="#0F7B4F"/><path d="M37 3a24 24 0 0 1 24 24H37z" fill="#E9B949"/></svg>
+    <div class="copy" id="copy">
+      <span class="tag">you approve every buy</span>
+      <h1>Own what<br>you <span class="blk">buy.</span></h1>
+      <p class="lede">A small share of every purchase goes into the companies behind it. You approve every buy. The shares land in your own wallet.</p>
+      <div class="ctas"><a class="btn btn-green" href="https://app.ownback.tech" data-launch>Launch the app</a><a class="btn btn-line" href="#steps" id="howlink">How it works</a></div>
     </div>
-
-    <div class="shot" data-shot="salary" data-src="/img/01-salary.webp" data-focus=".56,.6" hidden></div>
-
-    <div class="shot phoneui" data-shot="phone" hidden>
-      <div class="pframe" id="pframe">
-        <div class="app">
-          <div class="lock" id="lock"><span class="lt">9:41</span><span class="ld">Monday, 1 December</span><div class="ln"><i>BANK · NOW</i><b>$4,200.00 credited</b>Salary · December</div></div>
-          <header><span class="av">CG</span><div><b>College gang</b><span>Rohan, Aisha, Kabir, you</span></div></header>
-          <div class="thread" id="thread">
-            <span class="day">Today</span>
-            <div class="msg"><i style="color:#0f7b4f">Rohan</i>NVDA did 3x since I bought 😭</div>
-            <div class="msg"><i style="color:#c2185b">Aisha</i>should've bought Apple in college fr</div>
-            <div class="msg"><i style="color:#0f7b4f">Rohan</i>everyone's on US stocks now</div>
-            <div class="msg"><i style="color:#8a6417">Kabir</i>which app?? broker minimums? fees? 💀</div>
-            <div class="msg me">wait how do you even start</div>
-          </div>
-          <div class="composer"><span class="field">Message</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
-          <div class="order" id="order">
-            <span class="tick">✓</span>
-            <h4>Order placed</h4>
-            <div class="item"><span class="pic" id="orderpic"></span><div><b>Running shoes</b><span>$79.99 · paid by card</span></div></div>
-            <span class="eta">Arriving tomorrow by 9 PM</span>
-          </div>
-        </div>
-      </div>
+    <div class="belt" id="belt" role="group" aria-labelledby="pickh">
+      <div class="belthead"><p id="pickh">What did you buy? <span>Tap it through the till.</span></p><div class="nudge"><button type="button" data-dir="-1" aria-label="Earlier products">←</button><button type="button" data-dir="1" aria-label="More products">→</button></div></div>
+      <div class="track" id="track"><div class="goods" id="goods"><button type="button" class="good" data-i="0" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-burger"/></svg><span><b>Big Mac meal</b><i>$12.40</i></span></button><button type="button" class="good" data-i="1" aria-pressed="true"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-phone"/></svg><span><b>iPhone</b><i>$799.00</i></span></button><button type="button" class="good" data-i="2" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-tv"/></svg><span><b>YouTube Premium</b><i>$13.99</i></span></button><button type="button" class="good" data-i="3" aria-pressed="true"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-box"/></svg><span><b>Amazon order</b><i>$49.99</i></span></button><button type="button" class="good" data-i="4" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-crisps"/></svg><span><b>Lay’s</b><i>$4.50</i></span></button><button type="button" class="good" data-i="5" aria-pressed="true"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-cans"/></svg><span><b>Coca-Cola</b><i>$9.50</i></span></button><button type="button" class="good" data-i="6" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-pad"/></svg><span><b>Xbox game</b><i>$69.99</i></span></button><button type="button" class="good" data-i="7" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-shampoo"/></svg><span><b>Head &amp; Shoulders</b><i>$8.99</i></span></button><button type="button" class="good" data-i="8" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-charger"/></svg><span><b>Tesla charging</b><i>$18.20</i></span></button><button type="button" class="good" data-i="9" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-gpu"/></svg><span><b>Graphics card</b><i>$599.00</i></span></button><button type="button" class="good" data-i="10" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-basket"/></svg><span><b>Walmart shop</b><i>$84.30</i></span></button><button type="button" class="good" data-i="11" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-battery"/></svg><span><b>Duracell</b><i>$11.99</i></span></button><button type="button" class="good" data-i="12" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-fuel"/></svg><span><b>Esso fuel</b><i>$62.00</i></span></button><button type="button" class="good" data-i="13" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-glasses"/></svg><span><b>Ray-Ban Meta</b><i>$299.00</i></span></button><button type="button" class="good" data-i="14" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-ring"/></svg><span><b>Gold ring</b><i>$420.00</i></span></button></div></div>
     </div>
-
-    <div class="shot" data-shot="bedroom" data-src="/img/04-chat.webp" data-focus=".62,.5" hidden></div>
-    <div class="shot" data-shot="doorway" data-src="/img/02-orders.webp" data-focus=".66,.55" data-focus-m=".74,.55" hidden></div>
-    <div class="shot" data-shot="box" data-src="/img/06-turn.webp" data-focus=".5,.5" hidden></div>
-
-    <div class="shot split" data-shot="split" hidden>
-      <canvas id="split"></canvas>
-      <svg id="leaders" aria-hidden="true"></svg>
-      <div id="pins"></div>
-      <div class="splitbar" id="splitbar" aria-hidden="true"><span>70 maker</span><span>20 parts</span><span>10</span></div>
+    <div class="dock" id="dock" aria-hidden="true"></div>
+    <div class="beat b2 scene" id="jars">
+      <div class="plate" id="plate"><img src="/img/09-jars.webp" alt="Three glass jars filling with gold slices" width="1376" height="768">
+        <span class="jartag" style="left:29.6%">Makers<b id="j0"></b></span><span class="jartag" style="left:50%">Parts<b id="j1"></b></span><span class="jartag" style="left:70.4%">Materials<b id="j2"></b></span></div>
     </div>
-
-    <div class="shot" data-shot="jars" data-src="/img/09-jars.webp" data-focus=".5,.62" data-focus-m=".36,.62" hidden>
-      <span class="ov jartag" data-at=".295,.88">Apple · $0.00</span>
-      <span class="ov jartag" data-at=".5,.88">Chips &amp; glass · $0.00</span>
-      <span class="ov jartag" data-at=".705,.88">Gold · $0.00</span>
+    <div class="printer" id="printer">
+      <div class="slot" id="slot" aria-hidden="true"></div>
+      <div class="feed"><div class="paper" id="paper">
+        <div class="phead"><b><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8a24 24 0 1 0 24 24H32z" fill="#0F7B4F"/><path d="M37 3a24 24 0 0 1 24 24H37z" fill="#E9B949"/></svg>Ownback</b><span>What you bought</span></div>
+        <ul id="lines" aria-live="polite"><li><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-phone"/></svg><b>iPhone</b><span>$799.00</span></li><li><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-box"/></svg><b>Amazon order</b><span>$49.99</span></li><li><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-cans"/></svg><b>Coca-Cola</b><span>$9.50</span></li></ul>
+        <dl><div><dt>You spent</dt><dd id="spent"></dd></div><div class="back"><dt>Owned back, 5%</dt><dd id="saved"></dd></div></dl>
+        <p>Example shelf prices. Token prices from 24 Dec 2026.</p>
+      </div></div>
     </div>
-
-    <div class="shot" data-shot="sunday" data-src="/img/10-sunday.webp" data-focus=".55,.6" hidden>
-      <span class="ov ripple" data-at=".64,.67" id="ripple"></span>
-      <span class="ov chip" data-at=".66,.42" id="approved">✓ Bought 0.0216 AAPL · fee $0.04</span>
+    <div id="steps"></div>
+    <div class="beat b1">
+      
+      <div class="say"><h3 class="cap"><b>What if every order</b><br><b>came with</b> <em>a piece of the company</em><i>inside the box</i></h3><p><b>01 Add a purchase.</b> Snap the receipt or an order screenshot, from any shop, in any currency.</p></div>
     </div>
-
-    <div class="shot goldshot" data-shot="gold" hidden></div>
-    <div class="shot vaultshot" data-shot="vault" hidden><canvas id="vault"></canvas></div>
-    <div class="shot papershot" data-shot="paper" hidden><div class="endmark"><span class="lockup"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8a24 24 0 1 0 24 24H32z" fill="#0F7B4F"/><path d="M37 3a24 24 0 0 1 24 24H37z" fill="#E9B949"/></svg>Ownback</span><span class="blk">Own what you buy.</span></div></div>
-
-    <canvas id="fx" aria-hidden="true"></canvas>
-    <div class="vignette" aria-hidden="true"></div>
-    <div class="hud" id="hud"><span class="tag">spent this month</span><b id="spent">$0</b></div>
-    <p class="cap" id="cap"></p>
-    <div class="endcta" id="endcta"><a class="btn btn-green" href="https://app.ownback.tech" data-launch>Launch the app</a><a class="btn btn-ink" href="#join">Get updates</a></div>
-    <div class="scrollhint" id="scrollhint"><span>scroll to play</span><i></i></div>
+    <div class="beat b2">
+      
+      <div class="say"><h3 class="cap"><em>5% of every order,</em><br><b>saved in your own jars.</b><i>in digital dollars</i></h3><p><b>02 Save a share.</b> 2–10% of it (5% by default) goes into USDC jars, split between the maker, the companies behind it and the raw materials.</p></div>
+    </div>
+    <div class="beat b3">
+      <div class="handset" id="handset" aria-hidden="true"><div class="hs">
+        <small>Ready to buy</small><strong id="a-name"></strong>
+        <dl><div><dt>You pay</dt><dd id="a-pay"></dd></div><div><dt>Price</dt><dd id="a-price"></dd></div><div><dt>Trading cost</dt><dd id="a-cost"></dd></div><div><dt>Network fee</dt><dd>shown live</dd></div><div class="get"><dt>You get</dt><dd id="a-get"></dd></div></dl>
+        <span class="approve" id="approve"><i></i><b>Approve buy</b></span><small class="eg">Example screen</small></div></div>
+      <div class="say"><h3 class="cap"><b>You see the price</b><br><em>and every fee.</em><i>nothing buys until you tap</i></h3><p><b>03 Approve the buy.</b> When a jar is ready, you see the live price and every fee. Nothing buys until you tap.</p></div>
+    </div>
+    <div class="beat b4">
+      <div class="folio"><svg id="pie" viewBox="-120 -120 240 240" role="img" aria-label="Your example portfolio as a pie"></svg><ul id="folio"></ul><p class="fine">70% to makers, 30% to the companies behind them and the raw materials. The app works out the real split for each product.</p></div>
+      <div class="say"><h3 class="cap"><b>Own a piece of</b><br><em>what you buy.</em><i>in your own wallet, not ours</i></h3><p><b>04 Own it.</b> Tokenized shares land in your own wallet, with a public proof of every step.</p></div>
+    </div>
+    <canvas id="fly" aria-hidden="true"></canvas>
+    <nav class="rail" id="rail" aria-label="Four steps"><button type="button" data-step="0"><i>01</i>Add a purchase</button><button type="button" data-step="1"><i>02</i>Save a share</button><button type="button" data-step="2"><i>03</i>Approve the buy</button><button type="button" data-step="3"><i>04</i>Own it</button></nav>
   </div>
 </section>
 
-<section class="section" id="join" aria-labelledby="joinh">
-  <div class="wrap">
-    <div>
-      <div class="joinhead">
-        <span class="eyebrow">Free for the first 1,000 people</span>
-        <h2 id="joinh">Claim your <span class="blk">spot.</span></h2>
-        <p class="muted" style="font-size:19px;max-width:40ch">The app is live with real money on mainnet. The first 1,000 people use it free, everywhere. Start now, or leave your email and we'll tell you what's new.</p>
-        <div class="ctas"><a class="btn btn-green" href="https://app.ownback.tech" data-launch>Launch the app</a></div>
-      </div>
-      <form class="form" id="joinform" novalidate>
-        <label for="email">Email
-          <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com">
-        </label>
-        <label for="why">What would you love to own a piece of? <span style="font-weight:400">(optional)</span>
-          <textarea id="why" name="why" maxlength="500" placeholder="The phone I’m holding, my running shoes, my coffee…"></textarea>
-        </label>
-        <span class="count" id="whycount">0 / 500</span>
-                <div class="hp" aria-hidden="true"><label for="company">Company</label><input id="company" name="company" tabindex="-1" autocomplete="off"></div>
-        <p class="err" id="joinerr" role="alert"></p>
-        <button class="btn btn-ink" id="joinbtn" type="submit">Keep me posted</button>
-        <p class="fine">Only for the occasional Ownback update. No spam, unsubscribe any time, and we never sell it.</p>
-      </form>
-    </div>
-
-    <div class="play" aria-labelledby="playh">
-      <div class="head">
-        <div>
-          <span class="eyebrow">Try it with last month's orders</span>
-          <h3 id="playh">Scratch to see what you'd own</h3>
-        </div>
-        <button class="linkbtn" type="button" id="deal">Deal new cards</button>
-      </div>
-      <div class="cards" id="cards"></div>
-      <div class="tally" id="tally"><span class="muted">Scratch all three. Every card pays.</span></div>
-      <p class="fine muted" style="font-size:12px">Example stock prices, for illustration. Ownback buys only after you approve, at the live price shown in the app.</p>
-    </div>
+<section class="inside" id="inside" aria-labelledby="insideh">
+  <div class="splitstage" id="splitstage">
+    <canvas id="split" aria-hidden="true"></canvas><svg id="leaders" aria-hidden="true"></svg><div id="pins" aria-hidden="true"></div>
+    <div class="say"><h2 class="cap" id="insideh"><b>Every product is</b><br><em>many companies.</em><i>your share, split 70 / 20 / 10</i></h2>
+    <p>Apple designs the iPhone. TSMC makes its chip, Corning the glass, Qualcomm the modem, and there’s gold and silver inside. Buy one, and you can save a little for each. <a href="/learn/whos-behind-your-iphone">Who’s behind your iPhone?</a></p></div>
+    <div class="splitbar" id="splitbar" aria-hidden="true"><span>70 maker</span><span>20 parts</span><span>10</span></div>
   </div>
 </section>
 
-<section class="section" id="how" aria-labelledby="howh" style="padding-top:0">
+<section class="why" aria-labelledby="whyh">
   <div class="wrap">
-    <span class="eyebrow">How it works</span>
-    <h2 id="howh" style="font-size:clamp(36px,4.6vw,60px);margin-top:12px">Four steps, <span class="blk">all yours.</span></h2>
-    <div class="how">
-      <div><span class="eyebrow">01</span><b>Add a purchase</b><p class="muted">Snap the receipt or an order screenshot, from any shop, in any currency.</p></div>
-      <div><span class="eyebrow">02</span><b>Save a share</b><p class="muted">2–10% of it (5% by default) goes into USDC jars, split between the maker, the companies behind it and the raw materials.</p></div>
-      <div><span class="eyebrow">03</span><b>Approve the buy</b><p class="muted">When a jar is ready, you see the live price and every fee. Nothing buys until you tap.</p></div>
-      <div><span class="eyebrow">04</span><b>Own it</b><p class="muted">Tokenized shares land in your own wallet, with a public proof of every step.</p></div>
+    <h2 id="whyh">$8,250 on Apple. <span class="blk">$0 of Apple.</span></h2>
+    <div class="bars" role="img" aria-label="$8,250 spent on Apple products compared with about $38,200 if the same money had bought Apple stock">
+      <div><span style="width:21.6%"></span><b>$8,250</b><em>spent on Apple things, 2016 to 2025</em></div>
+      <div class="win"><span style="width:100%"></span><b>$38,200</b><em>if it had bought Apple stock each year instead</em></div>
     </div>
+    <div class="cols2"><p>In ten years one of us bought iPhones, a MacBook and AirPods. We bought everything Apple makes, and never a piece of Apple. Ownback is the fix.</p>
+    <p class="fine">One buy at each year-end, valued at Apple’s Nov 2026 close, before dividends and fees. Apple did unusually well. Nike, bought the same way, lost money. <a href="/what-if">Run your own numbers</a></p></div>
+  </div>
+</section>
+
+<section class="rewindband" id="play" aria-labelledby="labh">
+  <div class="wrap">
+    <div class="rhead"><h2 id="labh">Rewind <span class="blk">your month.</span></h2>
+    <p class="sub">Pick a match, or build your own. Press play and watch ten years go by, month by month.</p></div>
+    <div class="tickets" id="matchups" role="group" aria-label="Popular matches"><button type="button" class="ticket" data-m="receipt" aria-pressed="true">My receipt vs S&amp;P 500</button><button type="button" class="ticket" data-m="NVDAx,TSLAx" aria-pressed="false">NVIDIA vs Tesla</button><button type="button" class="ticket" data-m="GLDx,SPYx" aria-pressed="false">Gold vs S&amp;P 500</button><button type="button" class="ticket" data-m="KOx,PEPx" aria-pressed="false">Coke vs Pepsi</button><button type="button" class="ticket" data-m="AAPLx,MSFTx" aria-pressed="false">Apple vs Microsoft</button><button type="button" class="ticket" data-m="SPYx,QQQx" aria-pressed="false">S&amp;P 500 vs Nasdaq-100</button><button type="button" class="ticket" data-m="NVDAx,AMDx" aria-pressed="false">NVIDIA vs AMD</button><button type="button" class="ticket" data-m="AAPLx,AMZNx,GOOGLx,METAx" aria-pressed="false">Big tech</button></div>
+    <div class="slot" aria-hidden="true"></div>
+    <div class="sheetwrap"><form class="sheet" id="rewind">
+      <p class="madlib">What if my <select id="r-habit" aria-label="Habit"><option value="160">takeaway</option><option value="90">coffee</option><option value="45">subscriptions</option><option value="80">gadget</option><option value="">spending</option></select> money, <span class="amt">$<input id="r-amt" type="number" inputmode="numeric" min="1" max="100000" step="1" value="160" aria-label="Amount in dollars"></span> <select id="r-mode" aria-label="How often"><option value="">every month</option><option value="1">just once</option></select>, had bought these since <select id="r-from" aria-label="Start year"><option>2015</option><option selected>2016</option><option>2017</option><option>2018</option><option>2019</option><option>2020</option><option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option></select>?</p>
+      <div class="race">
+        <div class="track-c">
+          <div class="plot" id="plot"></div>
+          <div class="deck"><button type="button" class="btn btn-ink" id="r-play">▶ Play</button><input type="range" id="scrub" min="0" max="1" value="1" aria-label="Month shown"></div>
+        </div>
+        <div class="podium"><p class="when" id="when"></p><ul class="ranks" id="ranks"></ul></div>
+      </div>
+      <p class="lesson" id="r-lesson" aria-live="polite"></p>
+      <fieldset class="tray"><legend>Swap in anything. <span>Up to four at a time.</span></legend><div class="tiles" id="tray"><button type="button" class="tile" data-s="SPYx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-pie"/></svg><span>S&amp;P 500</span></button><button type="button" class="tile" data-s="QQQx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-bars"/></svg><span>Nasdaq-100</span></button><button type="button" class="tile" data-s="GLDx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-ring"/></svg><span>Gold</span></button><button type="button" class="tile" data-s="NVDAx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-gpu"/></svg><span>NVIDIA</span></button><button type="button" class="tile" data-s="AAPLx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-phone"/></svg><span>Apple</span></button><button type="button" class="tile" data-s="MSFTx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-pad"/></svg><span>Microsoft</span></button><button type="button" class="tile" data-s="GOOGLx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-tv"/></svg><span>Alphabet</span></button><button type="button" class="tile" data-s="AMZNx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-box"/></svg><span>Amazon</span></button><button type="button" class="tile" data-s="METAx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-glasses"/></svg><span>Meta</span></button><button type="button" class="tile" data-s="TSLAx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-charger"/></svg><span>Tesla</span></button><button type="button" class="tile" data-s="AMDx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-chip"/></svg><span>AMD</span></button><button type="button" class="tile" data-s="KOx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-cans"/></svg><span>Coca-Cola</span></button><button type="button" class="tile" data-s="PEPx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-crisps"/></svg><span>PepsiCo</span></button><button type="button" class="tile" data-s="MCDx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-burger"/></svg><span>McDonald's</span></button><button type="button" class="tile" data-s="WMTx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-basket"/></svg><span>Walmart</span></button><button type="button" class="tile" data-s="PGx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-shampoo"/></svg><span>Procter &amp; Gamble</span></button><button type="button" class="tile" data-s="XOMx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-fuel"/></svg><span>Exxon Mobil</span></button><button type="button" class="tile" data-s="BRK.Bx" aria-pressed="false"><svg class="ico" viewBox="0 0 96 96" aria-hidden="true"><use href="#g-battery"/></svg><span>Berkshire Hathaway</span></button></div></fieldset>
+      <details class="tbl"><summary>See the numbers</summary><div class="tablewrap" id="r-table" tabindex="0" role="region" aria-label="Year by year values"></div></details>
+      <p class="fine">Bought at each month’s closing price and valued at the Nov 2026 close. Uses the real shares, and the SPY, QQQ and GLD funds. Dividends and fees are left out. The past doesn’t predict the next ten years. <a href="/stocks">See what the tokens cost to buy</a></p>
+    </form></div>
+  </div>
+</section>
+
+<section class="lab" id="quiz" aria-label="Quiz">
+  <div class="wrap">
+    <div class="card guess" id="guess">
+      <div class="ghead"><h2>Which <span class="blk">grew more?</span></h2><p id="g-count" aria-live="polite"></p></div>
+      <p id="g-ask">You put $100 in each at the end of 2016. Which is worth more in Nov 2026?</p>
+      <div class="duel" id="duel"></div>
+      <div class="glesson" id="g-lesson" aria-live="polite"></div>
+    </div>
+  </div>
+  <script type="application/json" id="labdata">{"items":[{"name":"Big Mac meal","usd":12.4,"symbol":"MCDx","icon":"burger","maker":"McDonald's","price":285.5899565639153,"costBps":250},{"name":"iPhone","usd":799,"symbol":"AAPLx","icon":"phone","maker":"Apple","price":345.6697878398053,"costBps":41},{"name":"YouTube Premium","usd":13.99,"symbol":"GOOGLx","icon":"tv","maker":"Alphabet","price":291.58828038170856,"costBps":26},{"name":"Amazon order","usd":49.99,"symbol":"AMZNx","icon":"box","maker":"Amazon","price":273.39683034691814,"costBps":26},{"name":"Lay’s","usd":4.5,"symbol":"PEPx","icon":"crisps","maker":"PepsiCo","price":141.80482933186275,"costBps":435},{"name":"Coca-Cola","usd":9.5,"symbol":"KOx","icon":"cans","maker":"Coca-Cola","price":94.01907194221646,"costBps":262},{"name":"Xbox game","usd":69.99,"symbol":"MSFTx","icon":"pad","maker":"Microsoft","price":463.45192475657586,"costBps":93},{"name":"Head & Shoulders","usd":8.99,"symbol":"PGx","icon":"shampoo","maker":"Procter & Gamble","price":176.0337170166597,"costBps":430},{"name":"Tesla charging","usd":18.2,"symbol":"TSLAx","icon":"charger","maker":"Tesla","price":391.9615610135,"costBps":0},{"name":"Graphics card","usd":599,"symbol":"NVDAx","icon":"gpu","maker":"NVIDIA","price":140.62144155944628,"costBps":46},{"name":"Walmart shop","usd":84.3,"symbol":"WMTx","icon":"basket","maker":"Walmart","price":121.54597701597241,"costBps":306},{"name":"Duracell","usd":11.99,"symbol":"BRK.Bx","icon":"battery","maker":"Berkshire Hathaway","price":586.8797590580624,"costBps":11},{"name":"Esso fuel","usd":62,"symbol":"XOMx","icon":"fuel","maker":"Exxon Mobil","price":159.8356391355747,"costBps":239},{"name":"Ray-Ban Meta","usd":299,"symbol":"METAx","icon":"glasses","maker":"Meta","price":733.6203140759578,"costBps":57},{"name":"Gold ring","usd":420,"symbol":"GLDx","icon":"ring","maker":"Gold","price":332.85405724533933,"costBps":2}],"racers":[{"symbol":"SPYx","icon":"pie","name":"S&P 500"},{"symbol":"QQQx","icon":"bars","name":"Nasdaq-100"},{"symbol":"GLDx","icon":"ring","name":"Gold"},{"symbol":"NVDAx","icon":"gpu","name":"NVIDIA"},{"symbol":"AAPLx","icon":"phone","name":"Apple"},{"symbol":"MSFTx","icon":"pad","name":"Microsoft"},{"symbol":"GOOGLx","icon":"tv","name":"Alphabet"},{"symbol":"AMZNx","icon":"box","name":"Amazon"},{"symbol":"METAx","icon":"glasses","name":"Meta"},{"symbol":"TSLAx","icon":"charger","name":"Tesla"},{"symbol":"AMDx","icon":"chip","name":"AMD"},{"symbol":"KOx","icon":"cans","name":"Coca-Cola"},{"symbol":"PEPx","icon":"crisps","name":"PepsiCo"},{"symbol":"MCDx","icon":"burger","name":"McDonald's"},{"symbol":"WMTx","icon":"basket","name":"Walmart"},{"symbol":"PGx","icon":"shampoo","name":"Procter & Gamble"},{"symbol":"XOMx","icon":"fuel","name":"Exxon Mobil"},{"symbol":"BRK.Bx","icon":"battery","name":"Berkshire Hathaway"}],"icons":{"Apple":"phone","Amazon":"box","Tesla":"charger","Netflix":"tv","McDonald's":"burger","Coca-Cola":"cans","Starbucks":"cup","Nike":"shoe","S&P 500":"pie","Gold":"ring"},"brands":[{"name":"Apple","spendOn":"iPhones, Macs and AirPods","latest":354,"base":28.955},{"name":"Amazon","spendOn":"Amazon orders and Prime","latest":258.74,"base":37.4935},{"name":"Tesla","spendOn":"a Tesla and charging","latest":413.73,"base":14.246},{"name":"Netflix","spendOn":"a Netflix subscription","latest":61.58,"base":12.38},{"name":"McDonald's","spendOn":"McDonald's meals","latest":278.42,"base":121.72},{"name":"Coca-Cola","spendOn":"Coke and other Coca-Cola drinks","latest":95.94,"base":41.46},{"name":"Starbucks","spendOn":"Starbucks coffee","latest":109.26,"base":55.52},{"name":"Nike","spendOn":"Nike shoes and kit","latest":36.27,"base":50.83}],"bench":{"sp500":{"name":"S&P 500","ticker":"SPY","latest":732.92,"dec":{"2014":205.54,"2015":203.87,"2016":223.53,"2017":266.86,"2018":249.92,"2019":321.86,"2020":373.88,"2021":474.96,"2022":382.43,"2023":475.31,"2024":586.08,"2025":681.92}},"gold":{"name":"Gold","ticker":"GLD","latest":332.15,"dec":{"2014":113.58,"2015":101.46,"2016":109.61,"2017":123.65,"2018":121.25,"2019":142.9,"2020":178.36,"2021":170.96,"2022":169.64,"2023":191.17,"2024":242.13,"2025":396.31}}}}</script>
+</section>
+
+<section class="market" aria-labelledby="mkth">
+  <div class="wrap slab">
+    <div class="slabhead"><h2 id="mkth">Or skip the receipt and pick a stock</h2><p><span data-px-note>Prices from 24 Dec 2026.</span> Buy costs and pools checked 21 Dec 2026.</p></div>
+    <div class="tablewrap" tabindex="0" role="region" aria-label="Popular tokens with live price and measured cost"><table class="board">
+  <caption class="sr">Popular tokens with live price and measured cost</caption>
+  <thead><tr><th scope="col">Asset</th><th scope="col">Price · 24h</th><th scope="col" class="opt">vs real share</th><th scope="col">Cost to buy $50</th><th scope="col" class="opt">Pool size</th></tr></thead>
+  <tbody>
+    <tr>
+      <th scope="row"><b>S&amp;P 500</b><span>SPYx</span></th>
+      <td data-px="SPYx"><b>$739.16</b><span class="chg up">+0.88%</span></td>
+      <td class="opt" data-gap="SPYx">−0.09%</td>
+      <td><b>$0.50</b><span>1.0%</span></td>
+      <td class="opt">$2.8M</td>
+    </tr>
+    <tr>
+      <th scope="row"><b>NVIDIA</b><span>NVDAx</span></th>
+      <td data-px="NVDAx"><b>$140.62</b><span class="chg up">+0.73%</span></td>
+      <td class="opt" data-gap="NVDAx">−0.11%</td>
+      <td><b>$0.23</b><span>0.5%</span></td>
+      <td class="opt">$2.7M</td>
+    </tr>
+    <tr>
+      <th scope="row"><b>Apple</b><span>AAPLx</span></th>
+      <td data-px="AAPLx"><b>$345.67</b><span class="chg up">+1.01%</span></td>
+      <td class="opt" data-gap="AAPLx">−0.04%</td>
+      <td><b>$0.21</b><span>0.4%</span></td>
+      <td class="opt">$485K</td>
+    </tr>
+    <tr>
+      <th scope="row"><b>Tesla</b><span>TSLAx</span></th>
+      <td data-px="TSLAx"><b>$391.96</b><span class="chg down">−0.28%</span></td>
+      <td class="opt" data-gap="TSLAx">−0.04%</td>
+      <td><b>under $0.05</b><span>under 0.1%</span></td>
+      <td class="opt">$1.5M</td>
+    </tr>
+    <tr>
+      <th scope="row"><b>Gold</b><span>GLDx</span></th>
+      <td data-px="GLDx"><b>$332.85</b><span class="chg up">+0.61%</span></td>
+      <td class="opt" data-gap="GLDx">0.00%</td>
+      <td><b>under $0.05</b><span>under 0.1%</span></td>
+      <td class="opt">$513K</td>
+    </tr>
+    <tr>
+      <th scope="row"><b>Amazon</b><span>AMZNx</span></th>
+      <td data-px="AMZNx"><b>$273.40</b><span class="chg up">+0.59%</span></td>
+      <td class="opt" data-gap="AMZNx">−0.18%</td>
+      <td><b>$0.13</b><span>0.3%</span></td>
+      <td class="opt">$449K</td>
+    </tr>
+  </tbody>
+</table></div>
+    <a class="more-link" href="/stocks">See all 39 tokens with enough money behind them</a>
+  </div>
+</section>
+
+<section class="own" aria-labelledby="ownh">
+  <div class="wrap">
+    <h2 id="ownh">Know what <span class="blk">you own.</span></h2>
+    <div class="pair">
+      <div><h3>You get</h3><ul>
+        <li>A token that follows the share price, up and down</li>
+        <li>One real share held by a custodian for each token, says the issuer</li>
+        <li>Dividends, reinvested as a bigger balance</li>
+        <li>The token in your own wallet, which Ownback can’t spend from without your approval</li>
+      </ul></div>
+      <div><h3>You don’t get</h3><ul>
+        <li>Your name on the company’s shareholder list</li>
+        <li>A vote</li>
+        <li>The protection a regulated broker account gives you</li>
+        <li>Any promise about returns</li>
+      </ul></div>
+    </div>
+    <div class="path"><p>Never bought a stock or a crypto token? Read these four in order. About 20 minutes, no account needed.</p>
+    <ol>
+      <li><a href="/learn/crypto-basics">What a wallet, a blockchain and USDC are</a></li>
+      <li><a href="/learn/tokenized-stocks">What a tokenized stock is</a></li>
+      <li><a href="/learn/are-tokenized-stocks-safe">What can go wrong</a></li>
+      <li><a href="/learn/how-to-buy-tokenized-stocks">How to make a small first buy</a></li>
+    </ol></div>
+  </div>
+</section>
+
+<section class="rewardband" aria-labelledby="rewh">
+  <div class="wrap">
+    <div><h2 id="rewh">Points for good habits</h2>
+    <p>Add receipts, keep money in your account, invite a friend. 1,000 points are worth $1 in USDC.</p></div>
+    <a class="btn btn-gold" href="/rewards">How rewards work</a>
+  </div>
+</section>
+
+<section class="hood" aria-labelledby="hoodh">
+  <div class="wrap">
+    <h2 id="hoodh">We itemise <span class="blk">ourselves too.</span></h2>
+    <p class="sub">Everything Ownback runs on, and what each part does for you.</p>
+    <div class="bills"><div class="bill"><h3>Your money moves on</h3><ul><li><img src="/img/logos/arc.svg" alt="" width="28" height="28" loading="lazy"><b>Arc</b><span>Where your jars live, in a smart contract</span></li><li><img src="/img/logos/usdc.svg" alt="" width="28" height="28" loading="lazy"><b>USDC</b><span>The digital dollar your savings sit in</span></li><li><img src="/img/logos/solana.svg" alt="" width="28" height="28" loading="lazy"><b>Solana</b><span>Where your tokens land, in your own wallet</span></li><li><img src="/img/logos/xstocks.svg" alt="" width="28" height="28" loading="lazy"><b>xStocks</b><span>Issues the tokens that track each share</span></li><li><img src="/img/logos/jupiter.svg" alt="" width="28" height="28" loading="lazy"><b>Jupiter</b><span>Finds the price for each buy and sell</span></li><li><img src="/img/logos/privy.png" alt="" width="28" height="28" loading="lazy"><b>Privy</b><span>Turns a Google sign-in into your wallet</span></li><li><img src="/img/logos/0g.svg" alt="" width="28" height="28" loading="lazy"><b>0G</b><span>Runs the AI that reads your receipt</span></li><li><img src="/img/logos/arkiv.svg" alt="" width="28" height="28" loading="lazy"><b>Arkiv</b><span>Public record of who makes what (testnet)</span></li></ul></div><div class="bill"><h3>We build with</h3><ul><li><img src="/img/logos/ethereum.svg" alt="" width="28" height="28" loading="lazy"><b>EVM</b><span>The standard Arc runs on</span></li><li><img src="/img/logos/solidity.svg" alt="" width="28" height="28" loading="lazy"><b>Solidity</b><span>The vault contract</span></li><li><img src="/img/logos/typescript.svg" alt="" width="28" height="28" loading="lazy"><b>TypeScript</b><span>App, server and scripts</span></li><li><img src="/img/logos/react.svg" alt="" width="28" height="28" loading="lazy"><b>React</b><span>Every screen</span></li><li><img src="/img/logos/next.svg" alt="" width="28" height="28" loading="lazy"><b>Next.js</b><span>The web app</span></li><li><img src="/img/logos/node.svg" alt="" width="28" height="28" loading="lazy"><b>Node.js</b><span>The server</span></li><li><img src="/img/logos/postgresql.svg" alt="" width="28" height="28" loading="lazy"><b>Postgres</b><span>Your account’s records</span></li></ul></div></div>
+    <p class="fine">Logos belong to their owners. Using their technology doesn’t mean they endorse Ownback.</p>
+  </div>
+</section>
+
+<section class="ask" aria-labelledby="faqh">
+  <div class="wrap">
+    <h2 id="faqh">Questions people ask first</h2>
     <div class="faq">
-      <details><summary>Is this real money?</summary><p>Yes. The app runs on mainnet. You hold USDC, and the shares you buy are tokenized and go to your own wallet.</p></details>
-      <details><summary>Does Ownback buy anything on its own?</summary><p>No. Every buy needs your approval. You see the live price, the quantity and the fees in dollars before you sign.</p></details>
-      <details><summary>Do I need crypto to start?</summary><p>You sign in with Google. You only ever hold USDC; network fees are shown in dollars and capped by your own limit.</p></details>
-      <details><summary>Is it free?</summary><p>Yes, for the first 1,000 people, wherever they are. Ownback takes nothing from those accounts. Each buy still has its market and network fees, which you see in dollars, capped by your own limit, before you approve.</p></details>
-    </div>
+  <details><summary>Is this real money?</summary><p>Yes. The app runs on mainnet. You hold USDC, a digital dollar, and the shares you buy are tokenized and go to your own wallet.</p></details>
+  <details><summary>Does Ownback buy anything on its own?</summary><p>No. Every buy needs your approval. You see the live price, the quantity and the fees in dollars before you sign.</p></details>
+  <details><summary>Do I own real shares?</summary><p>You own a token that tracks the share. The issuer holds one real share for every token, but you aren’t a registered shareholder and you can’t vote. Dividends are reinvested, so your balance grows instead of cash arriving.</p></details>
+  <details><summary>How little can I start with?</summary><p>The smallest buy is $0.10 and the smallest deposit is $1. Fees take a bigger share of very small buys, so check the percentage before you approve.</p></details>
+  <details><summary>What does it cost?</summary><p>There’s no subscription. Each buy has a trading cost and a network fee, both shown in dollars and percent before you approve. If the total is over your limit (5% unless you change it), the buy doesn’t happen.</p></details>
+  <details><summary>Do I need crypto to start?</summary><p>You sign in with Google. You only ever hold USDC; network fees are shown in dollars and capped by your own limit. Our beginner guide explains the rest in plain words.</p></details>
+  <details><summary>Who can’t use Ownback?</summary><p>Residents of the US, UK, Canada, Australia or sanctioned countries, because the tokens aren’t offered there. Other countries have their own rules on foreign shares and crypto, so check yours before you start.</p></details>
+</div>
   </div>
 </section>
 
-<section class="section" id="story" aria-labelledby="storyh" style="padding-top:0">
-  <div class="wrap story">
-    <span class="eyebrow">Why we built it</span>
-    <h2 id="storyh">$8,250 on Apple. <span class="blk">$0 of Apple.</span></h2>
-    <p>In ten years one of us spent about $8,250 on iPhones, a MacBook and AirPods. The same money put into Apple stock at the end of each year would be worth about $38,200 today, at Apple’s November 2026 close. We bought everything Apple makes, and never a piece of Apple.</p>
-    <p>Ownback is the fix. A small share of every purchase goes into USDC jars for the companies behind it: the maker, the companies that build its parts, and the raw materials inside. When a jar is full, you approve the buy, and tokenized shares land in your own wallet.</p>
-    <a class="btn btn-line" href="/what-if">Run your own numbers</a>
-  </div>
-</section>
-
-<section class="section" id="guides" aria-labelledby="guidesh" style="padding-top:0">
+<section class="join" id="join" aria-labelledby="joinh">
   <div class="wrap">
-    <span class="eyebrow">Guides</span>
-    <h2 id="guidesh">Know what <span class="blk">you own.</span></h2>
-    <ul class="guides">
-      <!-- guides:start -->
-      <li><a href="/what-if"><b>What if you’d bought the stock instead?</b><span>What your spending on Apple, Amazon, Tesla, Netflix, Nike and more would be worth as stock today.</span></a></li>
-      <li><a href="/learn/what-is-a-stock-back-app"><b>What is a stock-back app?</b><span>A stock-back app gives you a small slice of stock when you spend, instead of cash back or points.</span></a></li>
-      <li><a href="/learn/tokenized-stocks"><b>What is a tokenized stock?</b><span>A tokenized stock is a token on a blockchain that tracks a real share, backed by shares a custodian holds.</span></a></li>
-      <li><a href="/learn/whos-behind-your-iphone"><b>Who’s behind your iPhone?</b><span>Apple designs it, TSMC makes the chip, Corning makes the glass, Qualcomm made the modem, and there’s gold inside.</span></a></li>
-      <li><a href="/compare/ownback-vs-stash-stock-back"><b>Ownback vs Stash Stock-Back</b><span>Stash Stock-Back gives US cardholders stock in the shops they pay.</span></a></li>
-      <li><a href="/compare/ownback-vs-acorns"><b>Ownback vs Acorns</b><span>Acorns invests your spare change into a diversified portfolio for US users.</span></a></li>
-      <!-- guides:end -->
-    </ul>
+    <div><h2 id="joinh">Own a <span class="blk">piece.</span></h2><p>The app is live with real money. Start now, or leave your email and we’ll tell you what’s new.</p><div class="ctas"><a class="btn btn-green" href="https://app.ownback.tech" data-launch>Launch the app</a></div></div>
+    <form id="joinform" novalidate>
+      <label for="email">Email</label>
+      <div class="field"><input id="email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><button class="btn btn-ink" id="joinbtn" type="submit">Keep me posted</button></div>
+      <div class="hp" aria-hidden="true"><label for="company">Company</label><input id="company" name="company" tabindex="-1" autocomplete="off"></div>
+      <p class="fine">Only for the occasional Ownback update. No spam, unsubscribe any time.</p>
+      <p class="err" id="joinerr" role="alert"></p>
+    </form>
   </div>
 </section>
 </main>
-
-<footer><div class="wrap"><span>© 2026 Ownback · Built in 36 hours at ETHGlobal · Arc · 0G · Arkiv</span><span>Not investment advice. Prices on this page are examples.</span></div></footer>
-
-<dialog id="gate" aria-labelledby="gateh">
-  <form class="gate" id="gateform" method="dialog" novalidate>
-    <h3 id="gateh">Launch the app</h3>
-    <p class="muted">Ownback is invite-only right now. Enter the email you joined with.</p>
-    <label class="sr" for="gateemail">Email</label>
-    <input id="gateemail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
-    <p class="msg2" id="gatemsg" role="status"></p>
-    <div class="row"><button class="btn btn-line" type="button" id="gateclose">Close</button><button class="btn btn-green" type="submit" id="gatego">Continue</button></div>
-  </form>
-</dialog>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
-<script src="/js/config.js"></script>
-<script src="/js/coin.js" defer></script>
-<script src="/js/split3d.js" defer></script>
-<script src="/js/vault3d.js" defer></script>
-<script src="/js/film.js" defer></script>
-<script src="/js/scratch.js" defer></script>
+<footer class="foot">
+  <div class="wrap">
+    <div class="cols"><div><b>Buy</b><a href="/stocks">Stocks you can trade</a><a href="/learn/tokenized-sp500">S&amp;P 500</a><a href="/learn/tokenized-gold">Gold</a><a href="/rewards">Rewards</a></div><div><b>Learn</b><a href="/learn/crypto-basics">New to crypto</a><a href="/learn/tokenized-stocks">Tokenized stocks</a><a href="/learn/are-tokenized-stocks-safe">Risks</a><a href="/learn/how-to-buy-tokenized-stocks">How to buy</a></div><div><b>Ownback</b><a href="/about">About</a><a href="/what-if">What-if calculator</a><a href="/story">The film</a><a href="mailto:contact@ownback.tech">contact@ownback.tech</a></div><div><b>Legal</b><a href="https://app.ownback.tech/risks">Risks</a><a href="https://app.ownback.tech/terms">Terms</a><a href="https://app.ownback.tech/privacy">Privacy</a></div></div>
+    <p>Not financial, legal or tax advice. Prices fall as well as rise, and you can lose money. Tokenized stocks track a share; they don’t make you a registered shareholder. Not available to residents of the US, UK, Canada, Australia or sanctioned countries. Other countries have their own rules, so check yours first.</p>
+    <p>© 2026 Ownback. Company names, logos and tickers belong to their owners, who don’t endorse Ownback. Not related to OwnBackup.</p>
+  </div>
+</footer>
+<script src="/js/config.js" defer></script>
 <script src="/js/app.js" defer></script>
+<script src="/js/prices.js" defer></script>
+<script src="/js/run.js" defer></script>
+<script type="module" src="/js/lab.js"></script>
 </body>
 </html>

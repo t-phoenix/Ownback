@@ -1,10 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.ownback.tech/</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://www.ownback.tech/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/stocks</loc><lastmod>2026-12-21</lastmod></url>
+  <url><loc>https://www.ownback.tech/rewards</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/about</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/story</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/tokenized-stocks</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/crypto-basics</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/are-tokenized-stocks-safe</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/how-to-buy-tokenized-stocks</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/tokenized-sp500</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/tokenized-gold</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/xstocks-vs-ondo</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/buy-us-stocks-from-abroad</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://www.ownback.tech/what-if</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://www.ownback.tech/learn/what-is-a-stock-back-app</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://www.ownback.tech/learn/tokenized-stocks</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://www.ownback.tech/learn/whos-behind-your-iphone</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://www.ownback.tech/compare/ownback-vs-stash-stock-back</loc><lastmod>2026-12-02</lastmod></url>
-  <url><loc>https://www.ownback.tech/compare/ownback-vs-acorns</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/what-is-a-stock-back-app</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/learn/whos-behind-your-iphone</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/compare/ownback-vs-stash-stock-back</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.ownback.tech/compare/ownback-vs-acorns</loc><lastmod>2026-12-25</lastmod></url>
 </urlset>

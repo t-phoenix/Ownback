@@ -1,21 +1,28 @@
 # ownback.tech: the marketing site
 
-The scroll film, an updates sign-up, Launch-app links to the app, and a hidden admin desk. It is separate from the app (`frontend/`) and deploys as its own Vercel project.
+A home page that is one long receipt (tap purchases, scroll to turn them into a portfolio), a money calculator and quiz, a measured list of tradable tokens, beginner guides, an updates sign-up, and a hidden admin desk. The original scroll film lives at `/story`. It is separate from the app (`frontend/`) and deploys as its own Vercel project.
 
-- **Static page** in `public/`: plain HTML, CSS and JS. No build step. Three.js r128 loads from cdnjs.
-- **Three API functions** in `api/` (Vercel Node functions) backed by Postgres (Neon):
+- **Static page** in `public/`: plain HTML, CSS and JS. Vercel runs no build step; the pages are generated here and committed. Only `/story` loads three.js.
+- **API functions** in `api/` (Vercel Node functions) backed by Postgres (Neon):
   - `POST /api/join`: saves an email for updates (with the optional "what would you own" answer).
   - `POST /api/access`: the approved-email check for the gate. Closed (404) unless `GATED=1`.
   - `/api/admin`: the admin desk (sign in, list, remove, CSV export; approve/revoke and let-in only while gated).
 - **Admin desk** at `/admin`. It isn't linked anywhere, it sends `noindex`, and it's protected by `ADMIN_PASSWORD`.
 
-**Guide pages** (`/what-if`, `/learn/*`, `/compare/*`), the landing's guides list and `sitemap.xml` are written by [`pages/build.mjs`](pages/build.mjs) from the content in that file and the prices in [`pages/prices.json`](pages/prices.json). Edit there, run `pnpm pages`, and commit the output; `pnpm test` checks every page has one h1, its canonical, a sitemap entry and FAQ schema that matches the page.
+**Pages** are written by [`pages/build.mjs`](pages/build.mjs): home, `/stocks`, `/rewards`, `/about` and `/learn` from [`pages/main.mjs`](pages/main.mjs), newer guides from [`pages/guides.mjs`](pages/guides.mjs), older ones in `build.mjs`. All share [`pages/layout.mjs`](pages/layout.mjs) and `public/css/main.css`. Don't edit the generated HTML. Run `pnpm pages`, commit the output, then `pnpm test`. `/story`, `/admin` and `/v` are hand-made or made elsewhere, and use `site.css`.
 
-**Launch settings live in one file, [`public/js/config.js`](public/js/config.js):** the app URL, whether the gate is on, and the free-spot offer.
+**Token data.** `GET /api/prices` returns live prices (cached for a minute). Costs and pool sizes are a dated snapshot in `lib/assets.json`. Refresh it weekly, or the date on the page goes stale:
 
-- **Now (15 Nov 2026):** the gate is off. Every "Launch app" goes straight to `https://app.ownback.tech`, and the site says the app is free for the first 1,000 people. The form is an updates sign-up; emails still land in `/admin`.
+```bash
+(cd backend && npm run liquid:list) && cd site && pnpm assets && pnpm pages && pnpm test
+```
+
+What to write next, and why: [`business/seo-content-strategy.md`](../business/seo-content-strategy.md).
+
+**Launch settings live in one file, [`public/js/config.js`](public/js/config.js):** the app URL and whether the gate is on.
+
+- **Now (15 Nov 2026):** the gate is off. Every "Open the app" button goes straight to `https://app.ownback.tech`. The form is an updates sign-up; emails still land in `/admin`.
 - **To bring the waitlist back:** set `gated: true` in `config.js` and `GATED=1` in Vercel, then redeploy. Launch app then asks for an approved email, and `/admin` shows approve/revoke again.
-- The free-for-1,000 offer is copy only. Counting the 1,000 and waiving fees for them happens in the app, not here.
 
 ## Run it locally
 
@@ -116,4 +123,6 @@ Not affected: `NEXT_PUBLIC_API_URL` (it points at Render, not the app), `DATABAS
 
 ## Files
 
-`public/js/film.js` is the scroll film. Each beat is one row in the `S` list (name, length, what to draw). `RECT` holds the spots in each still the camera zooms through. `coin.js` is the hero coin, `split3d.js` the phone cut into companies, `scratch.js` the scratch cards, `app.js` the waitlist and gate, and `admin.js` the desk. The film stills are in `public/img/` (originals in `business/website-stills/`).
+`public/js/run.js` is the home page's receipt and scroll story, and loads `split3d.js` when the phone section is near. Without scripts, or with reduced motion, the same content shows as a normal page. The checkout belt's products and the race's contenders are the `ITEMS`, `RACERS` and `MATCHUPS` lists in `pages/main.mjs`; their drawings are in `pages/goods.mjs`. `lab.js` is "Rewind your month" (monthly closes in `public/closes.json`) and the "Which grew more?" quiz (yearly closes in `pages/prices.json`). Refresh both price files together, and only list what `lib/assets.json` offers. Company and tool logos are in `public/img/logos/`.
+
+`public/js/film.js` is the scroll film at `/story`. Each beat is one row in the `S` list (name, length, what to draw). `RECT` holds the spots in each still the camera zooms through. `coin.js` is the hero coin, `split3d.js` the phone cut into companies, `scratch.js` the scratch cards, `app.js` the waitlist and gate, and `admin.js` the desk. The film stills are in `public/img/` (originals in `business/website-stills/`).

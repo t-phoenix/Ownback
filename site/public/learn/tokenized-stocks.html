@@ -3,83 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>What is a tokenized stock? xStocks, AAPLx and how they work · Ownback</title>
-<meta name="description" content="A tokenized stock is a token on a blockchain that tracks a real share, backed by shares a custodian holds. How they work, what you get, the risks, and who can’t buy them.">
+<title>What are tokenized stocks? How they work vs regular stocks · Ownback</title>
+<meta name="description" content="A tokenized stock is a token that tracks a real share held by a custodian. What you own, how dividends work, and how far prices drift from the real share.">
 <meta name="theme-color" content="#eeebe3">
 <meta name="robots" content="max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://www.ownback.tech/learn/tokenized-stocks">
 <link rel="alternate" type="application/rss+xml" title="Ownback guides" href="https://www.ownback.tech/feed.xml">
 <meta property="og:type" content="article">
+<meta property="og:site_name" content="Ownback">
 <meta property="og:url" content="https://www.ownback.tech/learn/tokenized-stocks">
-<meta property="og:title" content="What is a tokenized stock? xStocks, AAPLx and how they work">
-<meta property="og:description" content="A tokenized stock is a token on a blockchain that tracks a real share, backed by shares a custodian holds. How they work, what you get, the risks, and who can’t buy them.">
+<meta property="og:title" content="What are tokenized stocks? How they work vs regular stocks · Ownback">
+<meta property="og:description" content="A tokenized stock is a token that tracks a real share held by a custodian. What you own, how dividends work, and how far prices drift from the real share.">
 <meta property="og:image" content="https://www.ownback.tech/img/guides/tokenized-stocks.jpg">
-<meta property="article:published_time" content="2026-12-02">
+<meta property="article:modified_time" content="2026-12-25">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@ownbacktech">
 <link rel="preload" href="/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","@id":"https://www.ownback.tech/learn/tokenized-stocks#article","headline":"What is a tokenized stock?","description":"A tokenized stock is a token on a blockchain that tracks a real share, backed by shares a custodian holds. How they work, what you get, the risks, and who can’t buy them.","url":"https://www.ownback.tech/learn/tokenized-stocks","mainEntityOfPage":"https://www.ownback.tech/learn/tokenized-stocks","datePublished":"2026-12-02","dateModified":"2026-12-02","image":{"@type":"ImageObject","url":"https://www.ownback.tech/img/guides/tokenized-stocks.jpg","width":1200},"inLanguage":"en","author":{"@id":"https://www.ownback.tech/#org"},"publisher":{"@id":"https://www.ownback.tech/#org"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ownback","item":"https://www.ownback.tech/"},{"@type":"ListItem","position":2,"name":"What is a tokenized stock?","item":"https://www.ownback.tech/learn/tokenized-stocks"}]},{"@type":"FAQPage","@id":"https://www.ownback.tech/learn/tokenized-stocks#faq","mainEntity":[{"@type":"Question","name":"Are tokenized stocks real stocks?","acceptedAnswer":{"@type":"Answer","text":"They are tokens that track a real stock and are backed by shares an issuer holds with a custodian. You get the price exposure, but usually not voting rights, and you rely on the issuer and custodian."}},{"@type":"Question","name":"Can I buy tokenized Apple stock?","acceptedAnswer":{"@type":"Answer","text":"Yes, where it’s allowed. Apple’s xStock is AAPLx, on Solana and other chains. It isn’t offered to US persons."}},{"@type":"Question","name":"Do tokenized stocks pay dividends?","acceptedAnswer":{"@type":"Answer","text":"It depends on the issuer. Each issuer sets how dividends are passed on, so check the terms of the specific token."}},{"@type":"Question","name":"Can tokenized stocks trade 24/7?","acceptedAnswer":{"@type":"Answer","text":"The tokens can trade on blockchain exchanges at any hour, but the real stock market has hours. Outside them, prices can drift and liquidity is thinner."}}]}]}</script>
+<link rel="stylesheet" href="/css/main.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","@id":"https://www.ownback.tech/learn/tokenized-stocks#article","headline":"What is a tokenized stock?","description":"A tokenized stock is a token that tracks a real share held by a custodian. What you own, how dividends work, and how far prices drift from the real share.","url":"https://www.ownback.tech/learn/tokenized-stocks","mainEntityOfPage":"https://www.ownback.tech/learn/tokenized-stocks","datePublished":"2026-12-02","dateModified":"2026-12-25","image":{"@type":"ImageObject","url":"https://www.ownback.tech/img/guides/tokenized-stocks.jpg","width":1200},"inLanguage":"en","author":{"@type":"Organization","@id":"https://www.ownback.tech/#org","name":"Ownback","url":"https://www.ownback.tech/about"},"publisher":{"@id":"https://www.ownback.tech/#org"},"citation":["https://docs.xstocks.fi/docs/frequently-asked-questions","https://docs.xstocks.fi/docs/product-legal-overview","https://docs.xstocks.fi/docs/dividends-and-stock-splits","https://xstocks.fi/","https://docs.ondo.finance/ondo-stocks/fees-and-taxes","https://www.ownback.tech/stocks"]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ownback","item":"https://www.ownback.tech/"},{"@type":"ListItem","position":2,"name":"Learn","item":"https://www.ownback.tech/learn"},{"@type":"ListItem","position":3,"name":"What is a tokenized stock?","item":"https://www.ownback.tech/learn/tokenized-stocks"}]},{"@type":"FAQPage","@id":"https://www.ownback.tech/learn/tokenized-stocks#faq","mainEntity":[{"@type":"Question","name":"Are tokenized stocks real stocks?","acceptedAnswer":{"@type":"Answer","text":"No. They’re tokens backed by real shares that the issuer holds with a custodian. You get the price movement and reinvested dividends, but no vote and no place on the shareholder list."}},{"@type":"Question","name":"Do tokenized stocks pay dividends?","acceptedAnswer":{"@type":"Answer","text":"Not in cash. xStocks and Ondo both reinvest dividends, after tax, so each holder’s balance or token value grows instead."}},{"@type":"Question","name":"Can I trade tokenized stocks at the weekend?","acceptedAnswer":{"@type":"Answer","text":"Yes, on crypto exchanges. The real market is closed then, so the token price can drift and there may be less money in the pools."}},{"@type":"Question","name":"Who can’t buy tokenized stocks?","acceptedAnswer":{"@type":"Answer","text":"xStocks isn’t offered to residents of the US, UK, Canada, Australia or sanctioned countries. Ondo has its own list, and in some countries it only accepts professional investors."}}]}]}</script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
-<header class="nav">
-  <a class="logo" href="/" aria-label="Ownback home"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8a24 24 0 1 0 24 24H32z" fill="#4CC38A"/><path d="M37 3a24 24 0 0 1 24 24H37z" fill="#E9B949"/></svg>Ownback</a>
-  <div class="right"><a class="btn btn-ink" href="https://app.ownback.tech">Launch app</a></div>
-</header>
-<main class="page">
-<article class="doc">
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Ownback</a> / <span>What is a tokenized stock?</span></nav>
-  <span class="eyebrow">Guide</span>
-  <h1>What is a tokenized stock?</h1>
-  <p class="lede">A tokenized stock is a token on a blockchain that tracks the price of a real share. The issuer holds the real shares with a custodian and issues one token for each share it holds.</p>
-  <img class="cover" src="/img/guides/tokenized-stocks.jpg" alt="A hand tapping a phone on a sunlit wooden table beside a coffee mug" width="1200" height="675" fetchpriority="high">
-  <p class="meta">Updated <time datetime="2026-12-02">2 Dec 2026</time></p>
-
-<h2>How they work</h2>
-<ol>
-  <li><strong>An issuer buys real shares</strong>, say Apple, and holds them with a regulated custodian.</li>
-  <li><strong>It issues tokens</strong> on a blockchain, backed one to one by those shares. The token’s price follows the share’s price.</li>
-  <li><strong>You buy and hold the token</strong> in a crypto wallet. It can be traded on exchanges and swapped in seconds, in fractions as small as you like.</li>
-</ol>
-<p>The best-known family is <strong>xStocks</strong>, whose tickers end in x: AAPLx for Apple, NVDAx for Nvidia, TSLAx for Tesla. They live on Solana and other chains and trade on exchanges like Jupiter.</p>
-
-<h2>What you get, and what you don’t</h2>
-<ul>
-  <li><strong>You get price exposure</strong> to the company, in your own wallet, with fractions and fast settlement.</li>
-  <li><strong>You usually don’t get</strong> voting rights. You hold a claim through the issuer, not a share registered in your name.</li>
-  <li><strong>Dividends</strong> are handled by the issuer, under its own terms. Check them for each token.</li>
-</ul>
-
-<h2>The risks</h2>
-<ul>
-  <li><strong>Market risk:</strong> the share price can fall.</li>
-  <li><strong>Issuer and custodian risk:</strong> the token is only as good as the shares behind it and the firms holding them.</li>
-  <li><strong>Price gaps:</strong> tokens can trade when the stock market is closed, when prices can drift from the last close and liquidity is thinner.</li>
-  <li><strong>Rules:</strong> tokenized stocks aren’t offered to US persons and may be restricted in other countries.</li>
-</ul>
-
-<h2>How Ownback uses them</h2>
-<p>When a jar is full and you approve, Ownback moves your USDC to your own Solana account and swaps it for the tokenized share through Jupiter, into your own wallet. Before you sign you see the live price, the most the price can slip, and every fee in dollars. Ownback only uses a token’s address when three independent sources agree on it.</p>
-<p><a href="/learn/what-is-a-stock-back-app">What is a stock-back app? →</a></p>
-  <h2>Questions</h2>
-  <div class="faq">
-    <details><summary>Are tokenized stocks real stocks?</summary><p>They are tokens that track a real stock and are backed by shares an issuer holds with a custodian. You get the price exposure, but usually not voting rights, and you rely on the issuer and custodian.</p></details>
-    <details><summary>Can I buy tokenized Apple stock?</summary><p>Yes, where it’s allowed. Apple’s xStock is AAPLx, on Solana and other chains. It isn’t offered to US persons.</p></details>
-    <details><summary>Do tokenized stocks pay dividends?</summary><p>It depends on the issuer. Each issuer sets how dividends are passed on, so check the terms of the specific token.</p></details>
-    <details><summary>Can tokenized stocks trade 24/7?</summary><p>The tokens can trade on blockchain exchanges at any hour, but the real stock market has hours. Outside them, prices can drift and liquidity is thinner.</p></details>
+<a class="skiplink" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="Ownback home"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8a24 24 0 1 0 24 24H32z" fill="#0F7B4F"/><path d="M37 3a24 24 0 0 1 24 24H37z" fill="#E9B949"/></svg>Ownback</a>
+    <nav aria-label="Main"><a href="/stocks">Stocks</a><a href="/learn" aria-current="page">Learn</a><a href="/rewards">Rewards</a><a href="/about">About</a></nav>
+    <a class="btn btn-green" href="https://app.ownback.tech" data-launch>Launch app</a>
   </div>
+</header>
+<main id="main">
+
+<article class="doc">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/learn">Learn</a> / <span>What is a tokenized stock?</span></nav>
+  <h1>What is a tokenized stock?</h1>
+  <p class="lede">A tokenized stock is a digital token that follows the price of a real share. A company called the issuer buys the share, locks it with a custodian, and creates one token for it.</p>
+  <p class="meta">By <a href="/about">Ownback</a>. Updated <time datetime="2026-12-25">25 Dec 2026</time>.</p>
+  <img class="cover" src="/img/guides/tokenized-stocks.jpg" alt="A hand tapping a phone on a sunlit wooden table beside a coffee mug" width="1200" height="675" fetchpriority="high">
+
+<p>So if Apple rises 2%, its token should rise about 2%. You can buy a fraction of one, hold it in your own wallet, and sell it at any hour.</p>
+<p>What you hold is not the share itself. In the words of xStocks, the largest family on Solana, each token is a “tracker certificate”: a kind of debt the issuer owes you, backed by the share.</p>
+
+<h2>Tokenized stocks vs regular stocks</h2>
+<div class="tablewrap"><table>
+  <thead><tr><th></th><th>Tokenized stock (xStocks)</th><th>Regular stock at a broker</th></tr></thead>
+  <tbody>
+    <tr><td>What you own</td><td>A token backed one-to-one by a share</td><td>The share, usually held for you by the broker</td></tr>
+    <tr><td>Voting</td><td>No</td><td>Usually yes</td></tr>
+    <tr><td>Dividends</td><td>Reinvested: your token balance grows</td><td>Paid in cash</td></tr>
+    <tr><td>Where it’s kept</td><td>Your own crypto wallet</td><td>Your broker account</td></tr>
+    <tr><td>Trading hours</td><td>Any time, though prices are less reliable when the US market is shut</td><td>Mostly US market hours</td></tr>
+    <tr><td>If the firm fails</td><td>A security agent can sell the shares and pay token holders</td><td>Your country’s investor protection rules may cover you</td></tr>
+    <tr><td>Smallest buy</td><td>Cents, depending on the app</td><td>Depends on the broker</td></tr>
+  </tbody>
+</table></div>
+
+<h2>How do dividends work?</h2>
+<p>You don’t get cash. The issuer reinvests the dividend, and your balance goes up a little. xStocks uses a number called a multiplier. If Apple pays a dividend, the multiplier might move from 1.0 to 1.008, so 1 token shows as 1.008.</p>
+<p>The dividend may be smaller than you expect. The US taxes dividends paid to foreign holders, and issuers reinvest what’s left. Ondo says it receives 70 cents of each dollar from US companies.</p>
+
+<h2>Does the price really match the share?</h2>
+<p>In a busy pool, closely. We compared all 39 tokens on <a href="/stocks">our list</a> with their real shares on 24 Dec 2026:</p>
+<div class="tablewrap"><table>
+  <thead><tr><th>Tokens with</th><th>Biggest gap to the real share</th></tr></thead>
+  <tbody>
+    <tr><td>Large pools (over $100,000, low cost)</td><td>0.35%</td></tr>
+    <tr><td>Thin pools (under $10,000)</td><td>5.25%</td></tr>
+  </tbody>
+</table></div>
+<p>Approved firms can create or redeem tokens with the issuer at the share’s market price. If a token gets cheap, they buy it and redeem it, which pushes the price back. That only works while the issuer is open, five days a week, and only where there’s enough money to make it worth doing.</p>
+
+<h2>Things that look like tokenized stocks but aren’t</h2>
+<ul>
+  <li><strong>Perpetuals (“perps”) and CFDs</strong> are bets on a price, often with borrowed money. No share stands behind them, and you can lose your whole stake quickly.</li>
+  <li><strong>Copycat tokens</strong> use a famous name with nothing behind it. Check the token’s address against the issuer’s own list.</li>
+  <li><strong>Pre-IPO tokens</strong> track private companies. There’s no public share price to compare them with.</li>
+</ul>
+
+<h2>When a regular broker is better</h2>
+<p>Use a broker if you want to vote, want your country’s investor protection, hold shares in a tax-friendly account, or invest larger sums. Tokens make most sense for small amounts, or where a broker is hard to reach.</p>
+  <h2 id="faq">Questions</h2>
+  <div class="faq">
+  <details><summary>Are tokenized stocks real stocks?</summary><p>No. They’re tokens backed by real shares that the issuer holds with a custodian. You get the price movement and reinvested dividends, but no vote and no place on the shareholder list.</p></details>
+  <details><summary>Do tokenized stocks pay dividends?</summary><p>Not in cash. xStocks and Ondo both reinvest dividends, after tax, so each holder’s balance or token value grows instead.</p></details>
+  <details><summary>Can I trade tokenized stocks at the weekend?</summary><p>Yes, on crypto exchanges. The real market is closed then, so the token price can drift and there may be less money in the pools.</p></details>
+  <details><summary>Who can’t buy tokenized stocks?</summary><p>xStocks isn’t offered to residents of the US, UK, Canada, Australia or sanctioned countries. Ondo has its own list, and in some countries it only accepts professional investors.</p></details>
+</div>
+  <h2>Sources</h2>
+  <p class="sources">Checked 25 Dec 2026.</p>
+  <ul class="sources"><li><a href="https://docs.xstocks.fi/docs/frequently-asked-questions">xStocks: frequently asked questions</a></li><li><a href="https://docs.xstocks.fi/docs/product-legal-overview">xStocks: legal overview</a></li><li><a href="https://docs.xstocks.fi/docs/dividends-and-stock-splits">xStocks: dividends and stock splits</a></li><li><a href="https://xstocks.fi/">xStocks: availability</a></li><li><a href="https://docs.ondo.finance/ondo-stocks/fees-and-taxes">Ondo Stocks: fees and taxes</a></li><li><a href="https://www.ownback.tech/stocks">Ownback: measured buy costs and pool sizes</a></li></ul>
+  <p class="next">Read next: <a href="/learn/are-tokenized-stocks-safe">Are tokenized stocks safe?</a>, or <a href="/stocks">the tokens you can trade</a>.</p>
   <aside class="cta">
-    <b>Own a piece of what you buy.</b>
-    <span>A small share of every purchase goes into the companies behind it. You approve every buy. Free for the first 1,000 people.</span>
-    <a class="btn btn-gold" href="https://app.ownback.tech">Launch the app</a>
+    <b>Start small, and see every fee first</b>
+    <span>Not available to residents of the US, UK, Canada, Australia or sanctioned countries. You can lose money.</span>
+    <a class="btn btn-gold" href="https://app.ownback.tech" data-launch>Open the app</a>
   </aside>
-  <section class="more" aria-labelledby="moreh"><h2 id="moreh">Keep reading</h2><ul><li><a href="/what-if">What if you’d bought the stock instead?</a></li><li><a href="/learn/what-is-a-stock-back-app">What is a stock-back app?</a></li><li><a href="/learn/whos-behind-your-iphone">Who’s behind your iPhone?</a></li><li><a href="/compare/ownback-vs-stash-stock-back">Ownback vs Stash Stock-Back</a></li><li><a href="/compare/ownback-vs-acorns">Ownback vs Acorns</a></li></ul></section>
-  <p class="fine">Not financial advice. Past performance does not predict future returns. Tokenized stocks carry market risk and aren’t offered to US persons.</p>
 </article>
 </main>
-<footer><div class="wrap"><span>© 2026 Ownback · Built in 36 hours at ETHGlobal · Arc · 0G · Arkiv</span><span>Not investment advice.</span></div></footer>
+<footer class="foot">
+  <div class="wrap">
+    <div class="cols"><div><b>Buy</b><a href="/stocks">Stocks you can trade</a><a href="/learn/tokenized-sp500">S&amp;P 500</a><a href="/learn/tokenized-gold">Gold</a><a href="/rewards">Rewards</a></div><div><b>Learn</b><a href="/learn/crypto-basics">New to crypto</a><a href="/learn/tokenized-stocks">Tokenized stocks</a><a href="/learn/are-tokenized-stocks-safe">Risks</a><a href="/learn/how-to-buy-tokenized-stocks">How to buy</a></div><div><b>Ownback</b><a href="/about">About</a><a href="/what-if">What-if calculator</a><a href="/story">The film</a><a href="mailto:contact@ownback.tech">contact@ownback.tech</a></div><div><b>Legal</b><a href="https://app.ownback.tech/risks">Risks</a><a href="https://app.ownback.tech/terms">Terms</a><a href="https://app.ownback.tech/privacy">Privacy</a></div></div>
+    <p>Not financial, legal or tax advice. Prices fall as well as rise, and you can lose money. Tokenized stocks track a share; they don’t make you a registered shareholder. Not available to residents of the US, UK, Canada, Australia or sanctioned countries. Other countries have their own rules, so check yours first.</p>
+    <p>© 2026 Ownback. Company names, logos and tickers belong to their owners, who don’t endorse Ownback. Not related to OwnBackup.</p>
+  </div>
+</footer>
+
+
 </body>
 </html>

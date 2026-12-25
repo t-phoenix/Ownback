@@ -11,8 +11,8 @@ if (!process.env.DATABASE_URL) {
   process.env.ADMIN_SECRET ??= 'dev-secret-dev-secret-dev-secret-0000';
 }
 const root = fileURLToPath(new URL('./public/', import.meta.url));
-const api = { '/api/join': './api/join.js', '/api/access': './api/access.js', '/api/admin': './api/admin.js', '/api/visit': './api/visit.js' };
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.txt': 'text/plain', '.json': 'application/json', '.woff2': 'font/woff2', '.xml': 'application/xml' };
+const api = { '/api/join': './api/join.js', '/api/access': './api/access.js', '/api/admin': './api/admin.js', '/api/visit': './api/visit.js', '/api/prices': './api/prices.js' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.txt': 'text/plain', '.json': 'application/json', '.woff2': 'font/woff2', '.xml': 'application/xml' };
 
 http.createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;

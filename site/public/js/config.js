@@ -5,5 +5,4 @@ window.OB = {
   // (the waitlist gate; approve people at /admin). To turn it on, also set GATED=1 in Vercel,
   // which wakes the email check at /api/access.
   gated: false,
-  freeSpots: 1000,
 };
