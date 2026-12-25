@@ -53,7 +53,7 @@ export function Home() {
   const deck: { id: string; title: string; body: string; icon: ReactNode; meta?: string; path: string }[] = [
     ...(ready.length ? [{ id: 'jars', title: `${ready.length} jar${ready.length > 1 ? 's' : ''} ready`, body: 'Review the prices and buy', icon: <Zap size={18} color={c.onSoft} />, meta: fmtUsd6(ready.reduce((s, j) => s + BigInt(j.amountUsd6), 0n)), path: '/jars' }] : []),
     ...(review.length ? [{ id: 'review', title: activityTitle.needs_review, body: `${review[0].shop} receipt · ${review[0].item}`, icon: <ReceiptText size={18} color={c.onSoft} />, path: `/add/${review[0].id}` }] : []),
-    ...(gmail.data?.state === 'found' && gmail.data.newCount ? [{ id: 'gmail', title: `${gmail.data.newCount} new invoices in Gmail`, body: (gmail.data.firstShops ?? []).join(' · '), icon: <Mail size={18} color={c.onSoft} />, path: '/add' }] : []),
+    ...(gmail.data?.counts?.waiting ? [{ id: 'gmail', title: `${gmail.data.counts.waiting} invoice${gmail.data.counts.waiting > 1 ? 's' : ''} from Gmail to read`, body: 'Pick the ones you want', icon: <Mail size={18} color={c.onSoft} />, path: '/add' }] : []),
   ];
 
   return <Screen>

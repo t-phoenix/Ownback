@@ -18,6 +18,9 @@ import { SignIn } from "./screens/onboarding";
 import { Markets, MarketAsset } from "./screens/markets";
 import { Borrow, LoanPage } from "./screens/loans";
 import { Loans } from "./screens/lending";
+import { InvoiceDetail, Invoices } from "./screens/gmail";
+import { Insights } from "./screens/insights";
+import { Credit } from "./screens/credit";
 import { installShotApi } from "../lib/install-shot-api";
 import { AdminDesk } from "./admin";
 import { me, SHOT_IDS, type ShotScreen } from "../lib/shot-fixtures";
@@ -66,6 +69,12 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   "rewards-wide": { path: "/rewards" },
   "admin-rewards-wide": { path: "/admin/rewards", bare: true },
   "admin-pool-wide": { path: "/admin/rewards/pool", bare: true },
+  invoices: { path: "/invoices" },
+  "invoices-wide": { path: "/invoices" },
+  invoice: { path: "/invoices/i4" },
+  insights: { path: "/insights" },
+  "insights-wide": { path: "/insights" },
+  credit: { path: "/credit" },
 };
 
 installShotApi();
@@ -107,6 +116,10 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "rewards" || screen === "rewards-wide") body = <Rewards />;
   else if (screen === "admin-rewards-wide") body = <AdminDesk serviceId="rewards" />;
   else if (screen === "admin-pool-wide") body = <AdminDesk serviceId="rewards" sub="pool" />;
+  else if (screen === "invoices" || screen === "invoices-wide") body = <Invoices />;
+  else if (screen === "invoice") body = <InvoiceDetail id="i4" />;
+  else if (screen === "insights" || screen === "insights-wide") body = <Insights />;
+  else if (screen === "credit") body = <Credit />;
   else if (screen === "admin-service-wide") body = <AdminDesk serviceId="gas" />;
   else body = <BuyDone batchId={SHOT_IDS.batch} />;
 
@@ -173,6 +186,12 @@ function labelFor(s: ShotScreen) {
     "rewards-wide": "23b · Rewards on laptop",
     "admin-rewards-wide": "24 · Admin desk — rewards",
     "admin-pool-wide": "25 · Admin desk — rewards pool",
+    invoices: "26 · Invoices — fetched from Gmail",
+    "invoices-wide": "26b · Invoices on laptop",
+    invoice: "27 · Invoice — what we kept",
+    insights: "28 · Insights — where your money went",
+    "insights-wide": "28b · Insights on laptop",
+    credit: "29 · AI credit",
     "admin-service-wide": "21b · Admin desk — gas wallet top-up",
   } as const)[s];
 }

@@ -3,7 +3,11 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "trailingSlash": false,
-  "functions": { "api/prices.js": { "includeFiles": "lib/assets.json" } },
+  "functions": {
+    "api/prices.js": {
+      "includeFiles": "lib/assets.json"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
@@ -52,6 +56,33 @@
           "value": "public, max-age=2592000, stale-while-revalidate=604800"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/privacy",
+      "destination": "https://app.ownback.tech/privacy"
+    },
+    {
+      "source": "/_next/:path*",
+      "destination": "https://app.ownback.tech/_next/:path*"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/terms",
+      "destination": "https://app.ownback.tech/terms",
+      "permanent": false
+    },
+    {
+      "source": "/risks",
+      "destination": "https://app.ownback.tech/risks",
+      "permanent": false
+    },
+    {
+      "source": "/delete-account",
+      "destination": "https://app.ownback.tech/delete-account",
+      "permanent": false
     }
   ]
 }

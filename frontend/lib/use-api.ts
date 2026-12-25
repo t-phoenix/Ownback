@@ -15,8 +15,8 @@ const storeKey = () => (owner ? STORE + owner : null);
 
 function save() {
   const k = storeKey(); if (!k) return;
-  // Admin data (user emails, wallets) stays in memory only, never on the device.
-  try { localStorage.setItem(k, JSON.stringify(Object.fromEntries([...cache].filter(([key]) => !key.startsWith("admin:"))))); } catch { /* full or blocked: memory only */ }
+  // Admin data (user emails, wallets) and anything from Gmail stay in memory only, never on the device.
+  try { localStorage.setItem(k, JSON.stringify(Object.fromEntries([...cache].filter(([key]) => !/^(admin:|gmail)/.test(key))))); } catch { /* full or blocked: memory only */ }
 }
 
 function wipeStore() {

@@ -26,19 +26,20 @@ export function localCentsToUsd6(localCents: bigint, rateScaled: bigint): bigint
   return (num + rateScaled / 2n) / rateScaled;
 }
 
-/** Latest cached rate for a currency, fetching from frankfurter.app (ECB) when the cache is older than a day. */
-export async function usdRate(currency: string): Promise<{ rate: string; source: string; date: string }> {
+/** Rate for a currency on a day (default: latest), from frankfurter.app (ECB). Weekends and holidays use the last working day. */
+export async function usdRate(currency: string, on?: string): Promise<{ rate: string; source: string; date: string }> {
   const ccy = currency.toUpperCase();
   if (ccy === 'USD') return { rate: '1', source: 'identity', date: new Date().toISOString().slice(0, 10) };
   const sql = getSql();
+  const day = on && on < new Date().toISOString().slice(0, 10) ? on : null;
   const cached = await sql<{ rate: string; source: string; date: string }[]>`
     SELECT rate::text, source, date::text FROM fx_rates
-    WHERE currency = ${ccy} AND date >= CURRENT_DATE - 1
+    WHERE currency = ${ccy} AND date >= COALESCE(${day}::date - 3, CURRENT_DATE - 1) AND (${day}::date IS NULL OR date <= ${day}::date)
     ORDER BY date DESC LIMIT 1
   `;
   if (cached[0]) return cached[0];
   try {
-    const res = await fetch(`https://api.frankfurter.app/latest?from=USD&to=${encodeURIComponent(ccy)}`, { signal: AbortSignal.timeout(5000) });
+    const res = await fetch(`https://api.frankfurter.app/${day ?? 'latest'}?from=USD&to=${encodeURIComponent(ccy)}`, { signal: AbortSignal.timeout(5000) });
     const body = (await res.json()) as { date?: string; rates?: Record<string, number> };
     const r = body.rates?.[ccy];
     if (!res.ok || r == null || !body.date) throw new Error('fx_unavailable');
@@ -52,7 +53,7 @@ export async function usdRate(currency: string): Promise<{ rate: string; source:
     return { rate, source: 'frankfurter', date: body.date };
   } catch {
     const stale = await sql<{ rate: string; source: string; date: string }[]>`
-      SELECT rate::text, source, date::text FROM fx_rates WHERE currency = ${ccy} ORDER BY date DESC LIMIT 1
+      SELECT rate::text, source, date::text FROM fx_rates WHERE currency = ${ccy} ORDER BY abs(date - COALESCE(${day}::date, CURRENT_DATE)) LIMIT 1
     `;
     if (stale[0]) return { ...stale[0], source: `${stale[0].source}:stale` };
     throw new Error('fx_unavailable');

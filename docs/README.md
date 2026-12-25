@@ -8,6 +8,9 @@ These docs apply to every part of Ownback. Each part also has its own folder ([c
 | 02 | [System overview](02-system-overview.md) | The parts, how they talk, the six main flows end to end | Ready |
 | 03 | [Decisions and open questions](03-decisions-and-open-questions.md) | The user's answers to Q1–Q8, settled decisions | **Ready** (Q3+Q8 closed 6 Nov evening) |
 | 11 | [AI-readiness audit](11-ai-readiness-audit.md) | Conflicts and gaps found on 6 Nov evening, how each was fixed, what's still external | Ready |
+| 22 | [Gmail, Insights, AI credit and agents](22-gmail-insights-build-spec.md) | Decisions, data, money rules, API, screens, build order and tests for D51 to D53 | Ready to build |
+| 23 | [Console setup and manual tests](23-console-setup-and-manual-tests.md) | Google, KMS, 0G, Coinbase, Render and Vercel steps; what to test by hand | Ready |
+| 24 | [Google review sheet](24-google-review-sheet.md) | Answers, video script and checklist to open Gmail Connect to everyone | Draft |
 | 12 | [Markets](12-markets.md) · [build prompt](12-markets-build-prompt.md) | Direct buy/sell of xStocks with price charts, the faster price layer, wireframes in [markets-wireframes.html](../markets-wireframes.html) | Spec, not built |
 | — | [AI build instructions](AI_BUILD.md) | Rules for coding agents (auto-loaded via the root CLAUDE.md / AGENTS.md) | Ready |
 | 04 | [State machines](04-state-machines.md) | Every state and transition the frontend and backend must agree on | Ready, becomes `packages/shared/states.ts` |

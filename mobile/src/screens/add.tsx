@@ -1,8 +1,7 @@
 /** Port of frontend/components/screens/add.tsx: capture, type it, reading, couldn't read, confirm, saved. */
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
-import * as WebBrowser from 'expo-web-browser';
-import { ArrowRight, Camera, ChevronDown, FileText, Image as ImageIcon, Lock, LockOpen, Mail, Mic, Plus, ShieldCheck, Square, Trash2, X } from 'lucide-react-native';
+import { ArrowRight, Camera, ChevronDown, FileText, Image as ImageIcon, Lock, LockOpen, Mic, Plus, ShieldCheck, Square, Trash2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api, ApiError, type Allocation, type DetailField, type JuryRow, type Purchase, type PurchaseDetails, type ReadStep } from '../../../frontend/lib/api';
@@ -15,6 +14,7 @@ import { lastRead, setLastRead, setPending, takePending, type PendingRead } from
 import { signAction } from '../../../frontend/lib/sign-action';
 import { refreshAll, useApi } from '../../../frontend/lib/use-api';
 import { useApp, type Navigate } from '../nav';
+import { GmailCard } from './gmail';
 import { useTheme } from '../theme';
 import { Btn, Card, Chip, Chips, ConfirmAction, ErrorState, Field, FlowHead, GlassJar, HStack, Money, Monogram, Note, PageHead, Screen, Section, Segmented, Skeleton, StepIcon, T, haptic } from '../ui';
 
@@ -25,9 +25,8 @@ export function startRead(p: PendingRead, navigate: Navigate) { setPending(p); n
 const fileOf = (uri: string, name: string, type: string) => ({ uri, name, type }) as unknown as Blob;
 
 export function AddPurchase() {
-  const { navigate, notify } = useApp();
+  const { navigate } = useApp();
   const { c } = useTheme();
-  const gmail = useApi('gmail', api.gmailState);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
   const [err, setErr] = useState('');
@@ -54,11 +53,6 @@ export function AddPurchase() {
       await recorder.prepareToRecordAsync(); recorder.record(); setRecording(true); haptic('medium');
     } catch { setRecording(false); setErr('We need the microphone to record a voice note.'); }
   };
-  const connectGmail = async () => {
-    try { const { authUrl } = await api.gmailConnect(); await WebBrowser.openBrowserAsync(authUrl); gmail.reload(); }
-    catch (e) { notify(errorCopy(e instanceof ApiError ? e.code : undefined)); }
-  };
-  const g = gmail.data;
   const tile = (label: string, sub: string, icon: React.ReactNode, onPress: () => void, on = false) =>
     <Pressable onPress={() => { haptic(); onPress(); }} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }}
       style={{ flex: 1, backgroundColor: on ? c.accentSoft : c.surface, borderRadius: 18, padding: 16, gap: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: c.line }}>
@@ -81,21 +75,8 @@ export function AddPurchase() {
     {tile('Type it', 'Enter the details', <FileText size={20} color={c.onSoft} />, () => navigate('/add/type'))}
     {!!err && <Note kind="error">{err}</Note>}
 
-    {g && <Card>
-      <HStack gap={12} style={{ alignItems: 'flex-start' }}>
-        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}><Mail size={20} color={c.onSoft} /></View>
-        <View style={{ flex: 1, gap: 2 }}>
-          {g.state === 'none' && <><T v="body" bold>Connect Gmail</T><T v="small">Find invoices in your inbox automatically. Pick a Google account; we only look at emails from shops.</T></>}
-          {g.state === 'no_access' && <><T v="body" bold>Let us find your receipts</T><T v="small">You&apos;re signed in as {g.email}. Allow read-only access so we can find order emails from the last 30 days. We never send, delete or keep emails.</T></>}
-          {g.state === 'scanning' && <><T v="body" bold>Looking through your inbox…</T><T v="small">Checking order emails from the last 30 days</T></>}
-          {g.state === 'found' && <><T v="body" bold>{g.newCount} new invoices found</T><T v="small">{(g.firstShops ?? []).join(' · ')}</T></>}
-          {g.state === 'caught_up' && <><T v="body" bold>You&apos;re all caught up</T><T v="small">We check again when you open the app.</T></>}
-          {g.state === 'revoked' && <><T v="body" bold>Gmail disconnected</T><T v="small">Your past receipts stay. Reconnect to keep finding new ones.</T></>}
-        </View>
-      </HStack>
-      {(g.state === 'none' || g.state === 'no_access' || g.state === 'revoked') && <Btn kind="secondary" label={g.state === 'none' ? 'Connect Gmail' : g.state === 'revoked' ? 'Reconnect' : 'Allow read access'} onPress={connectGmail} />}
-    </Card>}
-    <HStack gap={6} style={{ alignItems: 'flex-start' }}><ShieldCheck size={14} color={c.muted} /><T v="small" style={{ flex: 1 }}>Receipts and emails are read by a private AI model on 0G and not stored. Only shop, item, amount and date are kept.</T></HStack>
+    <GmailCard />
+    <HStack gap={6} style={{ alignItems: 'flex-start' }}><ShieldCheck size={14} color={c.muted} /><T v="small" style={{ flex: 1 }}>Receipts and emails are read by a private AI model on 0G and not stored. Only details like the shop, items, amounts and dates are kept.</T></HStack>
   </Screen>;
 }
 

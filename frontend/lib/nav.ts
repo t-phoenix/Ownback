@@ -8,6 +8,7 @@ const SPENT: [RegExp, RegExp][] = [
   [/^\/buy\/[^/]+$/, /^\/buy\/review$/],
   [/^\/sell\/review\//, /^\/sell\//],
   [/^\/borrow$/, /^\/loans\//],
+  [/^\/gmail\/finish$/, /./],
   [/^\/(onboarding\/rules|signin)$/, /./],
 ];
 const route = (p: string) => p.split(/[?#]/)[0];

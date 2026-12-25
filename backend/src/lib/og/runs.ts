@@ -3,24 +3,29 @@ import { newId } from '../ids.js';
 import { ogChat, type OgChatResult } from './client.js';
 import { configForJob, type OgJob, type OgModelConfig } from './models.js';
 import { extractJson } from './schemas.js';
+import { costUsd6 } from './cost.js';
 
-/** One ai_runs row per 0G call (ai-spec.md). Never the input. purchaseId null = script / eval run, not logged. */
+/** One ai_runs row per 0G call (ai-spec.md). Never the input. No purchase and no `who` = script / eval run, not logged. */
+export type RunOwner = { userId: string; jobId?: string };
 export async function logRun(
   purchaseId: string | null,
   job: OgJob,
   promptVersion: string,
-  r: { ok: boolean; model?: string; requestId?: string | null; latencyMs?: number },
-) {
-  if (!purchaseId) return;
+  r: { ok: boolean; model?: string; requestId?: string | null; latencyMs?: number; provider?: string; raw?: unknown },
+  who?: RunOwner,
+): Promise<bigint> {
+  if (!purchaseId && !who) return 0n;
+  const c = await costUsd6(r.provider, r.raw).catch(() => null);
   try {
     await getSql()`
-      INSERT INTO ai_runs (id, purchase_id, job, model, prompt_version, og_request_id, latency_ms, ok, created_at)
+      INSERT INTO ai_runs (id, purchase_id, job, model, prompt_version, og_request_id, latency_ms, ok, user_id, job_id, tokens_in, tokens_out, cost_usd6, created_at)
       VALUES (${newId()}::uuid, ${purchaseId}::uuid, ${job}, ${r.model ?? configForJob(job).id}, ${promptVersion},
-              ${r.requestId ?? null}, ${r.latencyMs ?? null}, ${r.ok}, now())
+              ${r.requestId ?? null}, ${r.latencyMs ?? null}, ${r.ok}, ${who?.userId ?? null}, ${who?.jobId ?? null}, ${c?.tokensIn ?? null}, ${c?.tokensOut ?? null}, ${c?.usd6.toString() ?? null}::bigint, now())
     `;
   } catch {
     /* telemetry must not fail a read */
   }
+  return c?.usd6 ?? 0n;
 }
 
 /**
@@ -37,7 +42,8 @@ export async function chatJson<T>(opts: {
   json?: boolean;
   maxTokens?: number;
   timeoutMs?: number;
-}): Promise<{ value: T; res: OgChatResult }> {
+  who?: RunOwner;
+}): Promise<{ value: T; res: OgChatResult; costUsd6: bigint }> {
   const t0 = Date.now();
   let res: OgChatResult | undefined;
   try {
@@ -46,15 +52,17 @@ export async function chatJson<T>(opts: {
       ...(opts.json ? { responseFormat: { type: 'json_object' as const } } : {}),
     });
     const value = opts.parse(extractJson(res.content));
-    await logRun(opts.purchaseId, opts.job, opts.promptVersion, { ...res, ok: true });
-    return { value, res };
+    const cost = await logRun(opts.purchaseId, opts.job, opts.promptVersion, { ...res, ok: true }, opts.who);
+    return { value, res, costUsd6: cost };
   } catch (e) {
     await logRun(opts.purchaseId, opts.job, opts.promptVersion, {
       ok: false,
       model: res?.model ?? opts.model?.id,
       requestId: res?.requestId,
       latencyMs: Date.now() - t0,
-    });
+      provider: res?.provider,
+      raw: res?.raw,
+    }, opts.who);
     if (res) (e as Error & { badJson?: boolean }).badJson = true;
     throw e;
   }

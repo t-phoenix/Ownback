@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowRight, Camera, Check, ChevronDown, FileText, Lock, LockOpen, Mail, Mic, Plus, ShieldCheck, Square, Trash2, X } from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronDown, FileText, Lock, LockOpen, Mic, Plus, ShieldCheck, Square, Trash2, X } from "lucide-react";
 import { useApp } from "../app-context";
 import { ConfirmAction, Creative, GlassJar, Money, Monogram, Spinner, Tilt, haptic, useCoarse } from "../ui";
 import { ErrorState, Skeleton } from "../states";
@@ -16,6 +16,7 @@ import { fmtBps, fmtCompact, fmtPrice } from "../../lib/markets";
 import { IssuerTag } from "../venue-tags";
 import { parseDollars, roundNice, spread, stepFor, sumOf, type Cents } from "../../lib/amounts";
 import { FlowHead } from "./home";
+import { GmailPanel } from "./gmail";
 
 /** Start a read from anywhere (Add, desktop drop, paste). */
 export function startRead(p: PendingRead, navigate: (p: string) => void) { setPending(p); navigate("/add/reading"); }
@@ -39,18 +40,12 @@ function useRecorder(onDone: (b: Blob) => void) {
 }
 
 export function AddPurchase() {
-  const { navigate, notify } = useApp();
+  const { navigate } = useApp();
   const coarse = useCoarse();
   const file = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const gmail = useApi("gmail", api.gmailState);
   const voice = useRecorder(b => startRead({ kind: "audio", file: b, name: `note.${b.type.includes("mp4") ? "m4a" : "webm"}` }, navigate));
   const pick = (f?: File | null) => { if (f) startRead({ kind: "image", file: f, name: f.name || "receipt.jpg" }, navigate); };
-  const connectGmail = async () => {
-    try { const { authUrl } = await api.gmailConnect(); window.location.href = authUrl; }
-    catch (e) { notify(errorCopy(e instanceof ApiError ? e.code : undefined)); }
-  };
-  const g = gmail.data;
   return <div className="page page-add">
     <header className="page-head"><div><p className="kicker">Add</p><h1 className="h-page">A purchase</h1></div></header>
 
@@ -77,24 +72,11 @@ export function AddPurchase() {
         </div>
         {voice.err && <p className="error">{voice.err}</p>}
 
-        {g && <section className="card gmail">
-          <div className="gmail-top">
-            <span className="mini-icon"><Mail size={20} /></span>
-            <div className="row-main">
-              {g.state === "none" && <><div className="row-title">Connect Gmail</div><div className="row-sub wrap">Find invoices in your inbox automatically. Pick a Google account; we only look at emails from shops.</div></>}
-              {g.state === "no_access" && <><div className="row-title">Let us find your receipts</div><div className="row-sub wrap">You're signed in as {g.email}. Allow read-only access so we can find order emails from the last 30 days. We never send, delete or keep emails.</div></>}
-              {g.state === "scanning" && <><div className="row-title">Looking through your inbox…</div><div className="row-sub wrap">Checking order emails from the last 30 days</div></>}
-              {g.state === "found" && <><div className="row-title">{g.newCount} new invoices found</div><div className="row-sub wrap">{(g.firstShops ?? []).join(" · ")}</div></>}
-              {g.state === "caught_up" && <><div className="row-title">You're all caught up</div><div className="row-sub wrap">We check again when you open the app.</div></>}
-              {g.state === "revoked" && <><div className="row-title">Gmail disconnected</div><div className="row-sub wrap">Your past receipts stay. Reconnect to keep finding new ones.</div></>}
-            </div>
-          </div>
-          {(g.state === "none" || g.state === "no_access" || g.state === "revoked") && <button className="button secondary full" onClick={connectGmail}>{g.state === "none" ? "Connect Gmail" : g.state === "revoked" ? "Reconnect" : "Allow read access"}</button>}
-        </section>}
+        <GmailPanel />
       </div>
     </div>
 
-    <p className="fineprint center"><ShieldCheck size={14} /> Receipts and emails are read by a private AI model on 0G and not stored. Only shop, item, amount and date are kept.</p>
+    <p className="fineprint center"><ShieldCheck size={14} /> Receipts and emails are read by a private AI model on 0G and not stored. Only details like the shop, items, amounts and dates are kept.</p>
   </div>;
 }
 

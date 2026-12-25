@@ -8,6 +8,7 @@ import { ColorIcon, type IconName } from "../color-icon";
 import { Monogram, haptic } from "../ui";
 import { ErrorState, SkeletonList } from "../states";
 import { api, ApiError } from "../../lib/api";
+import { GmailSettings } from "./gmail";
 import { useApi } from "../../lib/use-api";
 import { errorCopy } from "../../lib/copy";
 import { applyTheme, readTheme, type Theme } from "../../lib/theme";
@@ -136,11 +137,13 @@ export function Settings() {
             <Row title="Wallets and sign-in" value={me?.evmAddress ? `${me.evmAddress.slice(0, 6)}…${me.evmAddress.slice(-4)}` : undefined} icon="wallet" />
             <Row title="Add funds" icon="funds" onClick={() => navigate("/funds")} />
             <Row title="Send" icon="send" onClick={() => navigate("/send")} />
+            <Row title="AI credit" icon="add" onClick={() => navigate("/credit")} />
             {me?.rewards && <Row title="Rewards" icon="rewards" onClick={() => navigate("/rewards")} />}
             <Row title="Download my data" icon="download" onClick={download} />
             <Row title="Delete wallet" icon="trash" danger onClick={() => navigate("/wallet/delete")} />
           </div>
         </section>
+        <GmailSettings />
         <section className="block"><p className="micro">Privacy & help</p>
           <div className="card list">
             <LinkRow title="How Ownback works" sub="From receipt to shares, step by step" icon="how" href="/how-it-works" />

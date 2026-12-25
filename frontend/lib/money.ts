@@ -57,3 +57,11 @@ export function pct1(part: bigint, whole: bigint): string {
 export function share(amount: bigint, ratePct: number): bigint {
   return (amount * BigInt(ratePct)) / 100n;
 }
+
+/** AI costs are often far below a cent. `up` rounds a maximum up, so we never show less than it could be. */
+export function fmtTiny(usd6: string, up = false): string {
+  const n = BigInt(usd6);
+  if (n <= 0n) return "$0";
+  if (n < 10_000n) return up ? "1¢" : "under 1¢";
+  return fmtUsd6(up ? ((n + 9_999n) / 10_000n) * 10_000n : n);
+}

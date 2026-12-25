@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { gmailEnabled } from '../lib/gmail/google.js';
+import { resumeGmail } from '../lib/gmail/jobs.js';
 import { getSql } from '../db/client.js';
 import { ApiError } from '../shared/errors.js';
 import { envFlag, requireCron } from '../lib/env.js';
@@ -90,8 +92,9 @@ jobRoutes.post('/jobs/deposits/forward', async (c) => {
 jobRoutes.post('/jobs/gmail/scan', async (c) => {
   try {
     cronAuth(c);
-    if (!envFlag('GMAIL_ENABLED', false)) return c.json({ ok: true, skipped: 'GMAIL_DISABLED' });
-    return c.json({ ok: true, scanned: 0 });
+    if (!gmailEnabled()) return c.json({ ok: true, skipped: 'GMAIL_DISABLED' });
+    await resumeGmail(); // carries on interrupted fetches and reads; never looks for new mail by itself
+    return c.json({ ok: true });
   } catch (e) {
     return jsonError(c, e);
   }

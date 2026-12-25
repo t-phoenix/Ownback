@@ -151,21 +151,31 @@ export async function advanceBatch(id: string): Promise<void> {
  * D46: jars belong to the company, so a buy of any of its tokens (AAPLx or AAPLon) fills from the company's jar.
  */
 export async function debitJars(userId: string, assetId: string, spent: bigint): Promise<void> {
-  const sql = getSql();
-  const ids = jarIdsOf(assetId);
-  const rows = await sql<{ id: string; left: bigint }[]>`
-    SELECT a.id, (a.saved_usd6 - a.bought_usd6) AS left FROM allocations a JOIN purchases p ON p.id = a.purchase_id
-    WHERE p.user_id = ${userId}::uuid AND p.status = 'saved' AND a.asset_id = ANY(${ids}) AND a.selected = true
-      AND a.saved_usd6 > a.bought_usd6
-    ORDER BY p.created_at ASC
-  `;
-  let rest = spent;
-  for (const r of rows) {
-    if (rest <= 0n) break;
-    const take = BigInt(r.left) < rest ? BigInt(r.left) : rest;
-    await sql`UPDATE allocations SET bought_usd6 = bought_usd6 + ${take.toString()}::bigint WHERE id = ${r.id}::uuid`;
-    rest -= take;
-  }
+  await getSql().begin(async (tx) => {
+    const rows = await tx<{ id: string; left: bigint }[]>`
+      SELECT a.id, (a.saved_usd6 - a.bought_usd6) AS left FROM allocations a JOIN purchases p ON p.id = a.purchase_id
+      WHERE p.user_id = ${userId}::uuid AND p.status = 'saved' AND a.asset_id = ANY(${jarIdsOf(assetId)}) AND a.selected = true
+        AND a.saved_usd6 > a.bought_usd6
+      ORDER BY p.created_at ASC, a.id FOR UPDATE OF a
+    `;
+    let rest = spent;
+    for (const r of rows) {
+      if (rest <= 0n) break;
+      const take = BigInt(r.left) < rest ? BigInt(r.left) : rest;
+      await tx`UPDATE allocations SET bought_usd6 = bought_usd6 + ${take.toString()}::bigint WHERE id = ${r.id}::uuid`;
+      rest -= take;
+    }
+  });
+}
+
+/** What running buys have already taken towards these jars: USDC on its way to Solana, or in a swap already sent. Buys nobody signed don't count. */
+export async function jarMoneyMoving(userId: string, assetId: string): Promise<bigint> {
+  const [r] = await getSql()<{ n: string }[]>`
+    SELECT COALESCE(SUM(e.amount_usd6), 0)::text AS n FROM buy_entries e JOIN buy_batches b ON b.id = e.batch_id
+    WHERE b.user_id = ${userId}::uuid AND b.trigger <> 'market' AND b.updated_at > now() - interval '2 hours'
+      AND e.asset_id = ANY(${jarIdsOf(assetId)}) AND e.status <> 'bought'
+      AND (b.status IN ('attesting', 'minting') OR e.status = 'sent')`;
+  return BigInt(r!.n);
 }
 
 export async function logEvent(userId: string, kind: string, payload: Record<string, unknown>, link: string) {

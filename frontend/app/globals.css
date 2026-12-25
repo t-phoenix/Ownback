@@ -1621,3 +1621,27 @@ button.ln-tr:not(:disabled):hover { background: var(--soft-2); } button.ln-tr:fo
   .ln-tr { display: grid; grid-template-columns: 2.2fr 1.1fr 1fr .8fr 1.2fr 1fr 1.1fr; align-items: center; gap: 12px; padding: 11px 16px; } .ln-th { display: grid; padding: 10px 16px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); } .ln-name.again > * { visibility: hidden; }
   .ln-get { display: flex; align-items: center; justify-content: space-between; }
 }
+
+/* Gmail invoices, AI credit, Insights (docs/22) */
+.gm-tabs { margin: 0 0 18px; max-width: 460px; } .gm-gap { margin-top: 16px; } .gm-pad { padding: 16px; } .gm-dates { margin-top: 12px; max-width: 460px; }
+.gm-fetch { display: flex; flex-wrap: wrap; gap: 10px; } .gm-fetch .button { flex: 1 1 200px; } .gm-fetch .field { flex: 1 1 150px; } .gm-fetch select { height: 48px; }
+.gm-legal { margin: 0; }
+.gm-pick { cursor: pointer; } .gm-pick input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
+.gm-balance { padding: 20px; } .gm-big { margin: 2px 0; font: 700 34px/1.15 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.gm-facts { margin: 12px 0 0; display: grid; } .gm-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; } .gm-facts > div + div { border-top: 1px solid var(--line); }
+.gm-facts.gm-pad { margin: 0; padding: 7px 16px; } .gm-facts dt { color: var(--muted); } .gm-facts dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.gm-pad > .segmented + .gm-facts { margin-bottom: 14px; }
+.gm-job { display: grid; gap: 8px; justify-items: stretch; } .gm-job .ob-spin { margin: 0 auto; } .gm-job .dock:empty { display: none; }
+.gm-job progress { width: 100%; height: 8px; border: 0; border-radius: 99px; overflow: hidden; background: var(--paper-2); accent-color: var(--primary); }
+.gm-job progress::-webkit-progress-bar { background: var(--paper-2); } .gm-job progress::-webkit-progress-value { background: var(--primary); border-radius: 99px; } .gm-job progress::-moz-progress-bar { background: var(--primary); }
+.gm-form { display: grid; gap: 14px; } .gm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.gm-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; min-height: 36px; } .gm-chart-head b { color: var(--ink); }
+.gm-bars { display: flex; height: 170px; margin-top: 8px; border-bottom: 1px solid var(--line-strong); touch-action: pan-y; } .gm-col { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; }
+.gm-col i { display: block; width: 100%; max-width: 24px; height: var(--h); border-radius: 4px 4px 0 0; background: var(--primary); } .gm-bars:has(.on) .gm-col:not(.on) i { opacity: .45; }
+.gm-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.gm-table { max-height: 260px; overflow: auto; margin-top: 8px; } .gm-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .gm-table th, .gm-table td { padding: 8px 0; text-align: left; border-bottom: 1px solid var(--line); } .gm-table :is(th, td):last-child { text-align: right; }
+.gm-ranked { display: grid; gap: 14px; } .gm-ranked > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; } .gm-ranked i { grid-column: 1 / -1; height: 6px; border-radius: 0 4px 4px 0; background: var(--primary); }
+.gm-pad > p:first-child { margin-top: 0; } .gm-pad > .fineprint + .button, .gm-pad > .sub + .button { margin-top: 14px; }
+.gm-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gm-rank-val { font-weight: 600; font-variant-numeric: tabular-nums; } .gm-points { margin: 10px 0 0; padding-left: 20px; } .gm-points li + li { margin-top: 6px; }
+@media (min-width: 900px) { .gm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; } }
+@media (forced-colors: active) { .gm-col i, .gm-ranked i { background: CanvasText; } }

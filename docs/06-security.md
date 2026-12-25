@@ -59,7 +59,7 @@ Untrusted inputs:
 | Replay or double confirm | `purchaseId` is unique on-chain. `batchId` is unique on-chain. Idempotency keys on every POST that moves money | Contracts / Backend |
 | Seed user registers someone else's Solana address | Login needs signatures from both the EVM and Solana keys (D16) | Backend |
 | Session theft | Opaque session ID in an HttpOnly, Secure, SameSite=Lax cookie, backed by a `sessions` table (revocable, 24 h sliding, 7 days max). CSRF token on POSTs. Rule changes notify the user (A11, A22) | Backend / Frontend |
-| Gmail token theft | AES-256-GCM encrypted with `TOKEN_ENC_KEY`. Read-only scope. Only messages from the shop sender allowlist are fetched | Backend |
+| Gmail token theft | Locked with Cloud KMS, bound to the user. Read-only scope. A search finds purchase emails (headers only); an email is opened only when the user picks it, and never stored | Backend |
 | Sponsor drain | Allowlists and caps ([05-gasless-and-fees.md](05-gasless-and-fees.md#sponsor-limits-so-nobody-can-drain-them-a16)), plus API rate limits | Backend |
 | Supply-chain attack on npm | Lockfile committed. `pnpm install --frozen-lockfile`. No postinstall scripts from new deps without review | Everyone |
 | XSS → seed theft | Strict CSP. No `dangerouslySetInnerHTML`. Seed encrypted at rest in IndexedDB with WebCrypto AES-GCM, key derived from an app PIN (PBKDF2-SHA256, 600k iterations). Seed screens never log | Frontend |

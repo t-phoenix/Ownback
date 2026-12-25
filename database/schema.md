@@ -156,10 +156,15 @@ UNIQUE `(batch_id, user_id, asset_id)`. Index `(user_id, asset_id)` for Holding.
 | id PK | user_id FK | chain text | amount_usd6 bigint | fee_usd6 bigint | status text | arc_tx text | mint_tx text NULL | created_at |
 
 ### gmail_connections
-| user_id PK FK | google_sub text | email text | scopes text[] | refresh_token_enc bytea | state text CHECK (gmail states) | progress_done int | progress_total int | last_scan_at timestamptz |
+| user_id PK FK | google_sub text | email text | scopes text[] | refresh_token_enc bytea | state text CHECK (gmail states) | progress_done int | progress_total int | last_scan_at timestamptz | connected_at timestamptz |
 
 ### gmail_messages
 | user_id FK | message_id text | sender_domain text | status text CHECK (`new`,`added`,`not_product`,`matched`) | shop text NULL | summary text NULL | amount_local numeric | currency char(3) | amount_usd6 bigint | sent_on date | purchase_id uuid NULL | PK (user_id, message_id) |
+
+0013 adds the facts we keep: sent_at, sender_name, sender_ok, doc_type, read_state (`found`,`queued`,`read`,`check`,`failed`,`ignored`), check_reason, category, pay_status, order_no, invoice_no, due_on, renews_on, return_by, facts jsonb, duplicate_of, read_at, found_at.
+
+### Gmail runs, AI credit and Insights (0013, docs/22)
+`gmail_runs` (one row per fetch; at most one running per user), `ai_accounts` (balance ≥ reserved ≥ 0), `ai_ledger` (append-only, unique kind + ref), `ai_payments` (tx hash is the key), `ai_grants` (free credit once per Google account), `ai_jobs` (at most one running per user; spent ≤ max), `insight_notes`. `ai_runs` also holds user, job, tokens and cost. Exact columns: `migrations/0013_gmail_insights.sql`.
 
 ### events (drives Activity and push)
 | id uuid PK | user_id FK | kind text | payload jsonb | link text | created_at |

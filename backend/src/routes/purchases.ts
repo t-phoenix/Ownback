@@ -487,15 +487,17 @@ purchaseRoutes.post('/purchases/:id/confirm/submitted', async (c) => {
       .parse(await c.req.json().catch(() => ({})));
     const sql = getSql();
     // D29: jars are reservations against the user's own balance; money moves only when a buy is signed.
-    await sql`
-      UPDATE allocations SET saved_usd6 = amount_usd6
-      WHERE purchase_id = ${c.req.param('id')}::uuid AND selected = true
-    `;
-    await sql`
-      UPDATE purchases SET status = 'saved', confirm_tx = ${body.txHash ?? null}, updated_at = now()
-      WHERE id = ${c.req.param('id')}::uuid AND user_id = ${user.id}::uuid
-    `;
-    const loaded = await loadPurchase(user.id, c.req.param('id'));
+    // Only the owner, and only once: a repeat must not refill a jar that was bought or cancelled since.
+    const id = c.req.param('id');
+    await sql.begin(async (tx) => {
+      const saved = await tx`
+        UPDATE purchases SET status = 'saved', confirm_tx = ${body.txHash ?? null}, updated_at = now()
+        WHERE id = ${id}::uuid AND user_id = ${user.id}::uuid AND status = 'confirming' RETURNING id
+      `;
+      if (saved.length) await tx`UPDATE allocations SET saved_usd6 = amount_usd6 WHERE purchase_id = ${id}::uuid AND selected = true`;
+    });
+    const loaded = await loadPurchase(user.id, id);
+    if (loaded.p.status !== 'saved') throw new ApiError('VALIDATION', { reason: 'not_confirming' });
     const [lr] = await sql<{ cap: bigint; used: bigint }[]>`
       SELECT r.monthly_cap_usd6 AS cap, COALESCE((SELECT SUM(invest_usd6 - rest_usd6) FROM purchases
         WHERE user_id = ${user.id}::uuid AND status = 'saved'

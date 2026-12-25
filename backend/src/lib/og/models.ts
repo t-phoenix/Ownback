@@ -8,6 +8,8 @@
 export type OgJob =
   | 'read_receipt'
   | 'read_invoice'
+  | 'read_email'
+  | 'explain'
   | 'parse_spoken'
   | 'find_maker'
   | 'brand_embed'
@@ -84,6 +86,8 @@ export const OG_MODELS = {
 export function configForJob(job: OgJob): OgModelConfig {
   switch (job) {
     case 'read_receipt':
+    case 'read_email':
+    case 'explain':
       return OG_MODELS.vision;
     case 'read_invoice':
     case 'parse_spoken':

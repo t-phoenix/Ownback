@@ -10,10 +10,10 @@ import { EXPLORER, USDC } from '../shared/chains.js';
 import { buildFees, feeWithinCap, ownbackFee, ownbackFeeUsd6 } from '../lib/fees.js';
 import { jarState } from '../lib/limits.js';
 import { mockChain } from '../lib/env.js';
-import { assertIdempotencyKey, jsonError, mockEvmAction, requireCsrf, requireUser, withIdempotency } from '../lib/http.js';
+import { assertIdempotencyKey, jsonError, requireCsrf, requireUser, withIdempotency } from '../lib/http.js';
 import { newId } from '../lib/ids.js';
 import { readAssetFromArkiv } from '../lib/arkiv/read-asset.js';
-import { companyOf, iconField, tokenAssetsOf, verifiedMint } from '../shared/assets.js';
+import { companyOf, iconField, jarIdsOf, tokenAssetsOf, verifiedMint } from '../shared/assets.js';
 import { getCatalogCompany } from '../lib/registry/catalog.js';
 import { gapBps, refPrices, tokenStats } from '../lib/token-stats.js';
 import { dexesOfVenue, poolIndex, routeExchanges, venueFor, venueLabel } from '../lib/markets/pools.js';
@@ -27,6 +27,7 @@ import {
   arcPublic,
   arcUsdcBalance,
   debitJars,
+  jarMoneyMoving,
   logEvent,
   verifyArcBurn,
 } from '../lib/buy-pipeline.js';
@@ -116,18 +117,27 @@ function nextSundayReminder(): string {
   return d.toISOString();
 }
 
+/** Lets go of a whole company jar. Jars are only reservations (D29), so nothing moves on-chain and the receipts stay saved. */
 jarsBuysRoutes.post('/jars/:assetId/cancel', async (c) => {
   try {
     requireCsrf(c);
-    await requireUser(c);
-    return c.json({
-      action: mockEvmAction(`Cancel jar for ${c.req.param('assetId')}`),
-    });
+    const user = await requireUser(c);
+    const assetId = c.req.param('assetId');
+    if ((await jarMoneyMoving(user.id, assetId)) > 0n) throw new ApiError('DEPOSIT_NOT_READY', { reason: 'buy_running' });
+    const rows = await getSql()<{ freed: bigint }[]>`
+      WITH jar AS (
+        SELECT a.id, a.saved_usd6 - a.bought_usd6 AS freed FROM allocations a JOIN purchases p ON p.id = a.purchase_id
+        WHERE p.user_id = ${user.id}::uuid AND p.status = 'saved' AND a.asset_id = ANY(${jarIdsOf(assetId)}) AND a.selected = true
+          AND a.saved_usd6 > a.bought_usd6
+        ORDER BY p.created_at ASC, a.id FOR UPDATE OF a
+      )
+      UPDATE allocations a SET saved_usd6 = a.bought_usd6 FROM jar WHERE a.id = jar.id RETURNING jar.freed
+    `;
+    return c.json({ ok: true, releasedUsd6: toUsd6(rows.reduce((n, r) => n + BigInt(r.freed), 0n)) });
   } catch (e) {
     return jsonError(c, e);
   }
 });
-
 
 type User = Awaited<ReturnType<typeof requireUser>>;
 
@@ -389,6 +399,8 @@ jarsBuysRoutes.post('/buys', async (c) => {
       const total = rows.reduce((s, r) => s + BigInt(r.amountUsd6), 0n);
       const batchId = newId();
       const trigger = q[0].payload.source === 'market' ? 'market' : 'user';
+      // A second tab can't spend a jar whose money is already on its way.
+      if (trigger === 'user') for (const r of rows) if ((await jarMoneyMoving(user.id, r.assetId)) > 0n) throw new ApiError('DEPOSIT_NOT_READY', { reason: 'buy_running' });
 
       if (mockChain()) {
         await sql`INSERT INTO buy_batches (id, trigger, user_id, domain, status, total_usd6, started_at) VALUES (${batchId}::uuid, ${trigger}, ${user.id}::uuid, 5, 'done', ${total.toString()}::bigint, now())`;

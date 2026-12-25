@@ -4,7 +4,7 @@
  */
 import type { AdminCampaign, AdminPoolDesk, AdminRewards, RewardCampaign, RewardHistory, Rewards, Activity,
   SellSize,
-  Balance, Loan, LoanDetail, LoanHistoryPage, LoanMarkets, LoanStocks, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailState, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
+  Balance, Loan, LoanDetail, LoanHistoryPage, LoanMarkets, LoanStocks, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailRun, GmailState, AiCredit, Insights, Invoice, InvoiceRow, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
 } from "./api";
 
 const u = (dollars: number) => String(Math.round(dollars * 1_000_000));
@@ -191,13 +191,38 @@ export const receipts: Receipts = {
   nextCursor: null,
 };
 
-export const gmail: GmailState = { state: "caught_up", email: "abhi@ownback.app", newCount: 0 };
+export const gmail: GmailState = {
+  state: "found", enabled: true, email: "you@example.com", counts: { waiting: 14, toCheck: 2, read: 37 }, coveredFrom: "2026-08-14T00:00:00Z",
+  lastRun: { id: "r3", kind: "new", status: "done", from: "2026-11-10T00:00:00Z", to: "2026-11-14T09:12:00Z", checked: 41, found: 14, startedAt: "2026-11-14T09:12:00Z", finishedAt: "2026-11-14T09:12:20Z" },
+};
+export const gmailRuns: GmailRun[] = [gmail.lastRun!,
+  { id: "r2", kind: "new", status: "failed", from: "2026-11-01T00:00:00Z", to: "2026-11-10T18:40:00Z", checked: 120, found: 6, startedAt: "2026-11-10T18:40:00Z", finishedAt: "2026-11-10T18:43:00Z", error: "google_busy" },
+  { id: "r1", kind: "first", status: "done", from: "2026-08-14T00:00:00Z", to: "2026-11-01T08:00:00Z", checked: 1284, found: 33, startedAt: "2026-11-01T08:00:00Z", finishedAt: "2026-11-01T08:04:00Z" }];
+export const invoices: InvoiceRow[] = [
+  { messageId: "i1", shop: "Amazon.in", summary: "", docType: "order", date: "2026-11-13", state: "found" },
+  { messageId: "i2", shop: "Swiggy", summary: "", docType: "receipt", date: "2026-11-12", state: "found" },
+  { messageId: "i3", shop: "Croma", summary: "", docType: "invoice", date: "2026-11-11", state: "failed" },
+  { messageId: "i4", shop: "Apple", summary: "iPhone 17 Pro 256GB", docType: "invoice", date: "2026-11-05", state: "read", local: { amount: "134900.00", currency: "INR" }, amountUsd6: u(1598.34), category: "electronics" },
+  { messageId: "i5", shop: "A shop with a very long name that keeps going Private Limited", summary: "Running shoes", docType: "order", date: "2026-11-04", state: "check", checkReason: "total", local: { amount: "8995.00", currency: "INR" }, amountUsd6: u(106.58), category: "fashion" },
+  { messageId: "i6", shop: "Nike", summary: "Running shoes", docType: "refund", date: "2026-11-02", state: "read", local: { amount: "8995.00", currency: "INR" }, amountUsd6: u(106.58), category: "fashion" },
+];
+export const invoice: Invoice = { ...invoices[3], senderDomain: "email.apple.com", senderOk: true, receivedAt: "2026-11-05T10:00:00Z", payStatus: "paid", orderNo: "W1234567890", invoiceNo: "MA98765", dueOn: null, renewsOn: null, returnBy: "2026-11-19",
+  facts: { subtotal: "114322.03", tax: "20577.97", taxType: "GST", payMethod: "Card", fxRate: "84.40", fxDate: "2026-11-05", items: [{ name: "iPhone 17 Pro 256GB", brand: "Apple", qty: 1, lineTotal: "134900.00" }] } };
+export const aiCredit: AiCredit = { availableUsd6: "3412000", reservedUsd6: "0", canPay: true, feeBps: 1000, minUsd6: "100000", maxUsd6: "100000000", covers: { read: 6824, match: 139 }, history: [
+  { id: "c4", kind: "charge", usd6: "-13024", at: "2026-11-14T09:20:00Z" }, { id: "c3", kind: "fee", usd6: "-400000", at: "2026-11-10T09:00:00Z" },
+  { id: "c2", kind: "topup", usd6: "4000000", at: "2026-11-10T09:00:00Z", txHash: `0x${"ab".repeat(32)}` }, { id: "c1", kind: "grant", usd6: "50000", at: "2026-11-01T08:00:00Z" }] };
+export const insights: Insights = { from: "2026-09-01", to: "2026-11-14", step: "week", spentUsd6: u(3284.12), previousUsd6: u(2790.4), previousFrom: "2026-06-18", previousTo: "2026-08-31", purchases: 37, refundsUsd6: u(106.58), taxUsd6: u(412.7),
+  series: [210, 95.5, 340, 0, 180.2, 260, 88, 1704.92, 155.5, 120, 130].map((v, i) => ({ on: new Date(Date.UTC(2026, 7, 31 + i * 7)).toISOString().slice(0, 10), usd6: u(v) })),
+  categories: [{ name: "electronics", usd6: u(1820), count: 4 }, { name: "groceries", usd6: u(610.4), count: 14 }, { name: "eating_out", usd6: u(402.22), count: 11 }, { name: "software", usd6: u(251.5), count: 6 }, { name: "fashion", usd6: u(200), count: 2 }],
+  shops: [{ name: "Apple", usd6: u(1598.34), count: 1 }, { name: "BigBasket", usd6: u(610.4), count: 14 }, { name: "Swiggy", usd6: u(402.22), count: 11 }, { name: "A shop with a very long name that keeps going Private Limited", usd6: u(220), count: 3 }],
+  products: [{ name: "Coffee beans 500g", qty: 6 }], renewals: [{ id: "i4", shop: "Netflix", on: "2026-11-20", usd6: u(7.69) }], returns: [{ id: "i4", shop: "Apple", on: "2026-11-19", usd6: u(1598.34) }], due: [], toCheck: 2, unread: 14,
+  note: { summary: "Spending rose, and one phone explains most of it.", points: ["Electronics made up over half of the total.", "Groceries stayed steady week to week."], at: "2026-11-14T09:30:00Z" } };
 export const rules: Rules = {
   rateBps: 500, monthlyCapUsd6: u(50), readyMinUsd6: u(5), maxFeeBps: 500,
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "borrow-mix", "loans", "loans-wide", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide", "admin-pool-wide"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "borrow-mix", "loans", "loans-wide", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide", "admin-pool-wide", "invoices", "invoices-wide", "invoice", "insights", "insights-wide", "credit"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {

@@ -171,10 +171,11 @@ activityRoutes.delete('/receipts', async (c) => {
     requireCsrf(c);
     const user = await requireUser(c);
     const sql = getSql();
-    await sql`
-      UPDATE purchases SET status = 'deleted', shop = NULL, place = NULL, items = NULL, updated_at = now()
-      WHERE user_id = ${user.id}::uuid
-    `;
+    await sql.begin(async (tx) => {
+      await tx`UPDATE purchases SET status = 'deleted', shop = NULL, place = NULL, items = NULL, updated_at = now() WHERE user_id = ${user.id}::uuid`;
+      await tx`DELETE FROM gmail_messages WHERE user_id = ${user.id}::uuid`;
+      await tx`DELETE FROM insight_notes WHERE user_id = ${user.id}::uuid`;
+    });
     return c.body(null, 204);
   } catch (e) {
     return jsonError(c, e);
@@ -495,121 +496,6 @@ activityRoutes.post('/og/connect', async (c) => {
     await requireUser(c);
     if (!envFlag('OG_SIGNIN', false)) throw new ApiError('FEATURE_OFF');
     return c.json({ authUrl: 'https://0g.ai/oauth/mock' });
-  } catch (e) {
-    return jsonError(c, e);
-  }
-});
-
-// Gmail
-activityRoutes.get('/gmail/state', async (c) => {
-  try {
-    const user = await requireUser(c);
-    if (user.authKind === 'seed') return c.json({ state: 'none' });
-    const sql = getSql();
-    const rows = await sql<{ state: string; email: string; progress_done: number; progress_total: number; last_scan_at: Date | null }[]>`
-      SELECT state, email, progress_done, progress_total, last_scan_at FROM gmail_connections
-      WHERE user_id = ${user.id}::uuid
-    `;
-    if (!rows[0]) return c.json({ state: 'no_access' });
-    const r = rows[0];
-    return c.json({
-      state: r.state,
-      email: r.email,
-      progress: { done: r.progress_done, total: r.progress_total },
-      lastCheckedAt: r.last_scan_at?.toISOString(),
-    });
-  } catch (e) {
-    return jsonError(c, e);
-  }
-});
-
-activityRoutes.post('/gmail/connect', async (c) => {
-  try {
-    requireCsrf(c);
-    await requireUser(c);
-    if (!envFlag('GMAIL_ENABLED', false)) throw new ApiError('GMAIL_DISABLED');
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    if (!clientId) throw new ApiError('GMAIL_DISABLED');
-    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&scope=https://www.googleapis.com/auth/gmail.readonly&response_type=code&access_type=offline&prompt=consent`;
-    return c.json({ authUrl });
-  } catch (e) {
-    return jsonError(c, e);
-  }
-});
-
-activityRoutes.get('/gmail/callback', async (c) => {
-  // Public OAuth redirect — token exchange when GMAIL_ENABLED + secrets exist.
-  return c.redirect('/add');
-});
-
-activityRoutes.post('/gmail/scan', async (c) => {
-  try {
-    requireCsrf(c);
-    const user = await requireUser(c);
-    if (!envFlag('GMAIL_ENABLED', false)) throw new ApiError('GMAIL_DISABLED');
-    const sql = getSql();
-    await sql`
-      UPDATE gmail_connections SET state = 'scanning' WHERE user_id = ${user.id}::uuid
-    `;
-    return c.json({ state: 'scanning' });
-  } catch (e) {
-    return jsonError(c, e);
-  }
-});
-
-activityRoutes.get('/gmail/invoices', async (c) => {
-  try {
-    const user = await requireUser(c);
-    const sql = getSql();
-    const conn = await sql<{ email: string; last_scan_at: Date | null }[]>`
-      SELECT email, last_scan_at FROM gmail_connections WHERE user_id = ${user.id}::uuid
-    `;
-    const items = await sql<Record<string, unknown>[]>`
-      SELECT message_id, shop, summary, amount_local, currency, amount_usd6, sent_on, status
-      FROM gmail_messages WHERE user_id = ${user.id}::uuid ORDER BY sent_on DESC NULLS LAST LIMIT 50
-    `;
-    return c.json({
-      email: conn[0]?.email ?? '',
-      checkedAt: conn[0]?.last_scan_at?.toISOString() ?? new Date().toISOString(),
-      items: items.map((m) => ({
-        messageId: m.message_id,
-        shop: m.shop,
-        summary: m.summary,
-        local: { amount: String(m.amount_local ?? '0'), currency: m.currency ?? 'USD' },
-        amountUsd6: toUsd6((m.amount_usd6 as bigint) ?? 0n),
-        date: m.sent_on,
-        status: m.status,
-      })),
-    });
-  } catch (e) {
-    return jsonError(c, e);
-  }
-});
-
-activityRoutes.post('/gmail/invoices/match', async (c) => {
-  try {
-    requireCsrf(c);
-    const user = await requireUser(c);
-    const key = assertIdempotencyKey(c);
-    const body = z.object({ messageIds: z.array(z.string()).min(1) }).parse(await c.req.json());
-    const hash = createHash('sha256').update(JSON.stringify(body)).digest('hex');
-    const out = await withIdempotency(user.id, key, hash, async () => {
-      // Full match pipeline needs registry + 0G; return empty purchaseIds until then.
-      return { purchaseIds: [] as string[] };
-    });
-    return c.json(out);
-  } catch (e) {
-    return jsonError(c, e instanceof z.ZodError ? new ApiError('VALIDATION', { issues: e.issues }) : e);
-  }
-});
-
-activityRoutes.delete('/gmail', async (c) => {
-  try {
-    requireCsrf(c);
-    const user = await requireUser(c);
-    const sql = getSql();
-    await sql`DELETE FROM gmail_connections WHERE user_id = ${user.id}::uuid`;
-    return c.body(null, 204);
   } catch (e) {
     return jsonError(c, e);
   }

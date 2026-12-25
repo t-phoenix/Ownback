@@ -156,7 +156,20 @@ export type Activity = { groups: { label: "Today" | "Earlier"; items: ActivityIt
 export type Rules = { rateBps: number; monthlyCapUsd6: Usd6; readyMinUsd6: Usd6; maxFeeBps: number; fallbackAsset: string; split: { maker: number; behind: number; materials: number }; buyDay: "sun"; onchainSynced: boolean };
 export type DepositAddress = { chain: string; address: string; minUsd6: Usd6; sameAddressChains: string[] };
 export type DepositWatch = { checkedAt: string; deposit?: { id: string; chain: string; amountUsd6: Usd6; status: string } };
-export type GmailState = { state: "none" | "no_access" | "scanning" | "found" | "caught_up" | "revoked"; email?: string; newCount?: number; firstShops?: string[] };
+/* docs/22: Gmail invoices, AI credit and Insights */
+export type GmailRun = { id: string; kind: "first" | "new" | "older"; status: "running" | "done" | "stopped" | "failed"; from: string; to: string; checked: number; found: number; startedAt: string; finishedAt?: string; error?: "revoked" | "google_busy" | "ours" };
+export type GmailState = { state: "none" | "no_access" | "scanning" | "found" | "caught_up" | "revoked"; enabled?: boolean; email?: string; counts?: { waiting: number; toCheck: number; read: number }; lastRun?: GmailRun; coveredFrom?: string };
+export type InvoiceState = "found" | "queued" | "read" | "check" | "failed";
+export type InvoiceRow = { messageId: string; shop: string; summary: string; docType: string | null; date: string; state: InvoiceState; local?: { amount: string; currency: string }; amountUsd6?: Usd6; category?: string; checkReason?: string; duplicateOf?: string; purchaseId?: string };
+export type InvoiceFacts = { legalName?: string | null; subtotal?: string | null; tax?: string | null; taxType?: string | null; sellerTaxId?: string | null; shipping?: string | null; discount?: string | null; tip?: string | null; payMethod?: string | null; trialEndsOn?: string | null; deliveryOn?: string | null; billingPeriod?: string | null; every?: string | null; fxRate?: string; fxDate?: string; items?: { name: string; brand?: string | null; qty: number; lineTotal?: string | null }[] };
+export type Invoice = InvoiceRow & { senderDomain: string | null; senderOk: boolean | null; receivedAt?: string; payStatus: string | null; orderNo: string | null; invoiceNo: string | null; dueOn: string | null; renewsOn: string | null; returnBy: string | null; facts: InvoiceFacts };
+export type InvoiceFix = { shop: string; total: string; currency: string; date: string; category: string };
+export type AiScope = { kind: "read" | "match" | "explain"; ids?: string[]; from?: string; to?: string };
+export type AiQuote = { kind: AiScope["kind"]; count: number; estUsd6: Usd6; maxUsd6: Usd6; creditUsd6: Usd6; shortUsd6: Usd6; payUsd6: Usd6 };
+export type AiJob = { id: string; kind: AiScope["kind"]; status: "running" | "done" | "stopped" | "failed"; total: number; done: number; failed: number; spentUsd6: Usd6; maxUsd6: Usd6 };
+export type AiCredit = { availableUsd6: Usd6; reservedUsd6: Usd6; canPay: boolean; feeBps: number; minUsd6: Usd6; maxUsd6: Usd6; covers: { read: number; match: number }; job?: AiJob; history: { id: string; kind: "grant" | "topup" | "fee" | "charge" | "refund"; usd6: string; at: string; txHash?: string }[] };
+type Soon = { id: string; shop: string; on: string; usd6?: Usd6 };
+export type Insights = { from: string; to: string; step: "day" | "week" | "month"; spentUsd6: string; previousUsd6: string; previousFrom: string; previousTo: string; purchases: number; refundsUsd6: string; taxUsd6: string; series: { on: string; usd6: string }[]; categories: { name: string; usd6: string; count: number }[]; shops: { name: string; usd6: string; count: number }[]; products: { name: string; qty: number }[]; renewals: Soon[]; returns: Soon[]; due: Soon[]; toCheck: number; unread: number; note?: { summary: string; points: string[]; at: string } };
 
 /* D49 loans: Usd6 strings, LTVs and rates in basis points. */
 export type LoanHealth = "safe" | "watch" | "at_risk";
@@ -311,7 +324,25 @@ export const api = {
   depositAddress: (chain: string) => get<DepositAddress>(`/deposits/address?chain=${chain}`),
   depositWatch: (chain: string, since?: string) => get<DepositWatch>(`/deposits/watch?chain=${chain}${since ? `&since=${encodeURIComponent(since)}` : ""}`),
   gmailState: () => get<GmailState>("/gmail/state"),
-  gmailConnect: () => send<{ authUrl: string }>("POST", "/gmail/connect", {}),
+  gmailConnect: (client: "web" | "native" = "web") => send<{ authUrl: string }>("POST", "/gmail/connect", { client }),
+  gmailFinish: (code: string, state: string) => send<{ email: string }>("POST", "/gmail/finish", { code, state }),
+  /** Looks for new invoices now. `months` looks further back (0 = everything). */
+  gmailFetch: (months?: number) => send<{ run: GmailRun }>("POST", "/gmail/scan", months === undefined ? {} : { months }),
+  gmailStop: () => send<void>("DELETE", "/gmail/scan"),
+  gmailRuns: () => get<{ runs: GmailRun[] }>("/gmail/runs"),
+  gmailDisconnect: (forget: boolean) => send<void>("DELETE", `/gmail?facts=${forget ? "delete" : "keep"}`),
+  invoices: (o: { state: "all" | "found" | "read" | "check"; q?: string; from?: string; to?: string; before?: string; limit?: number }) => get<{ items: InvoiceRow[]; nextBefore?: string }>(`/gmail/invoices?${new URLSearchParams({ state: o.state, ...(o.q ? { q: o.q } : {}), ...(o.from ? { from: o.from } : {}), ...(o.to ? { to: o.to } : {}), ...(o.before ? { before: o.before } : {}), limit: String(o.limit ?? 100) })}`),
+  invoice: (id: string) => get<Invoice>(`/gmail/invoices/${encodeURIComponent(id)}`),
+  invoiceFix: (id: string, fix: InvoiceFix) => send<Invoice>("PATCH", `/gmail/invoices/${encodeURIComponent(id)}`, fix),
+  invoiceForget: (id: string) => send<void>("DELETE", `/gmail/invoices/${encodeURIComponent(id)}`),
+  aiQuote: (s: AiScope) => send<AiQuote>("POST", "/ai/quote", s),
+  aiStart: (s: AiScope, maxUsd6: Usd6) => send<{ jobId: string }>("POST", "/ai/jobs", { ...s, maxUsd6 }),
+  aiJob: (id: string) => get<AiJob>(`/ai/jobs/${id}`),
+  aiStop: (id: string) => send<void>("DELETE", `/ai/jobs/${id}`),
+  aiCredit: () => get<AiCredit>("/ai/credit"),
+  aiTopup: (usd6: Usd6) => send<{ to: string; usd6: Usd6; feeUsd6: Usd6; action: SignableAction }>("POST", "/ai/credit/topup", { usd6 }),
+  aiTopupConfirm: (txHash: string) => send<{ availableUsd6: Usd6 }>("POST", "/ai/credit/topup/confirm", { txHash }),
+  insights: (from: string, to: string) => get<Insights>(`/insights?from=${from}&to=${to}`),
   createPurchaseMedia: (field: "image" | "audio", file: Blob, name: string) => { const f = new FormData(); f.append(field, file, name); return send<{ purchaseId: string }>("POST", "/purchases", f, true); },
   createPurchaseTyped: (text: { product: string; amount: string; currency: string; maker?: string; model?: string; shop?: string; date?: string }) => send<{ purchaseId: string }>("POST", "/purchases", { text }, true),
   purchase: (id: string) => get<Purchase>(`/purchases/${id}`),

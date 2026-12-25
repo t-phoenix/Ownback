@@ -20,9 +20,10 @@ const sections: { h: string; body: ReactNode }[] = [
   </> },
   { h: "What we collect", body: <>
     <p><strong>When you sign in:</strong> your email address and first name from Google (through Privy, our sign-in provider), the wallet addresses created for you, and the country your connection comes from, which we use to keep Ownback out of places where it isn&rsquo;t allowed.</p>
-    <p><strong>When you add a purchase:</strong> the shop, item names, amount, currency, exchange rate and date. If you snap or upload a receipt, record a voice note or connect Gmail, the photo, audio or email is sent to a private AI model to read those details. <strong>We never store the photo, the audio or the email itself.</strong> We keep only the details above and an ID for the AI request.</p>
+    <p><strong>When you add a purchase:</strong> the shop, item names, amount, currency, exchange rate and date. If you snap or upload a receipt, record a voice note or connect Gmail, the photo, audio or email is sent to a private AI model to read those details. <strong>We never store the photo, the audio or the email itself.</strong> We keep only the details above, the extra invoice details listed next if you use Gmail, and an ID and cost for the AI request.</p>
     <p><strong>When you save or buy:</strong> your rules (shares, jar sizes, fee limits), how each purchase was split into jars, your deposits, buys, sells and withdrawals, and the on-chain transaction IDs.</p>
-    <p><strong>If you connect Gmail:</strong> a read-only access token, stored encrypted, and the IDs of the order emails we read. We only open emails from known shop senders.</p>
+    <p><strong>If you connect Gmail:</strong> your Gmail address and a read-only access token, stored encrypted. When you press Fetch, we search your mailbox for emails that look like invoices, orders, receipts and refunds, and look at the sender, subject and date of those results. We open an email only when you choose to have it read. From each one we keep: the shop and its web domain, the date, items, amounts, tax, currency and exchange rate, order and invoice numbers, how it was paid (card, UPI and so on, never a number), due, renewal, trial and return dates, the seller&rsquo;s tax number, a category, whether Gmail could confirm the sender, and the email&rsquo;s ID. We don&rsquo;t keep the subject, the text, attachments, your address or phone number. For health and other sensitive purchases we keep only the date and amount. We also keep a list of when you fetched and how many emails we checked.</p>
+    <p><strong>If you use AI credit:</strong> your payments (transaction ID and amount), what each AI task cost, and a scrambled code made from your Google account ID, so the free credit is given once.</p>
     <p><strong>If you turn on notifications:</strong> the push address your browser or phone gives us.</p>
     <p><strong>If you join our updates list</strong> on ownback.tech: your email address.</p>
     <p><strong>Usage data:</strong> the website counts page views with Vercel Web Analytics, which uses no cookies and doesn&rsquo;t identify you. When you arrive from a link in one of our videos, we also count which video and platform the link came from, and nothing about you. Our server logs record your user ID only, never your email, address, shop or amounts.</p>
@@ -56,7 +57,9 @@ const sections: { h: string; body: ReactNode }[] = [
     <p>Deposits, buys, sells and withdrawals happen on public networks (Arc and Solana). Your wallet address and those transactions are public and permanent. That is how blockchains work, and we can&rsquo;t erase them. We never publish your email, name or shops next to your address. The buy proofs we write to Arkiv contain no personal data and expire after about 180 days.</p>
   </> },
   { h: "Gmail data", body: <>
-    <p>Ownback&rsquo;s use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. We ask for read-only access, read only order emails from known shops, keep only the purchase details listed above, and never use Gmail data for ads, sell it, or let people read it except where you ask us to or the law requires. You can remove Ownback&rsquo;s access at any time in your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">Google Account</a>, or email us and we&rsquo;ll delete our token and revoke it at Google.</p>
+    <p>Ownback&rsquo;s use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. We ask for read-only access and never send, change or delete your mail. We use what we find only to show you your invoices, your spending and the purchases you choose to add to your jars. We never use Gmail data for ads, for loans or credit decisions, or to train AI models, we never sell it, and nobody at Ownback reads it unless you ask us to, or it&rsquo;s needed for security or the law.</p>
+    <p>The text of an email you choose is sent to a private AI model on 0G to pull out the details, and isn&rsquo;t kept there or here. If you ask for a written summary, only your totals are sent.</p>
+    <p>To stop, use Settings → Disconnect Gmail. We revoke our access at Google and delete the token straight away, and you choose whether to delete the invoices too. You can also remove access in your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">Google Account</a>.</p>
   </> },
   { h: "How long we keep it", body: <>
     <ul>
@@ -64,22 +67,24 @@ const sections: { h: string; body: ReactNode }[] = [
       <li>Your account, purchases, rules and transaction history: as long as your account exists.</li>
       <li>Activity notifications: 180 days.</li>
       <li>Gmail token: until you disconnect Gmail or delete your account.</li>
+      <li>Invoice details from Gmail: until you delete them, one by one or all together when you disconnect, or delete your account.</li>
+      <li>AI credit payments, and the scrambled code for the free credit: kept after you delete your account, without your name, email or anything you bought, to stop a payment or free credit being counted twice.</li>
       <li>Updates list: until you unsubscribe.</li>
     </ul>
-    <p>When you delete your account, we delete all of it, including your transaction history, within 30 days. Copies in our database backups expire within a further 30 days.</p>
+    <p>When you delete your account, we delete all of it except the two AI credit records above, including your transaction history, within 30 days. Copies in our database backups expire within a further 30 days.</p>
   </> },
   { h: "Your choices and rights", body: <>
     <ul>
       <li><strong>Get a copy:</strong> Settings → Download my data gives you everything we hold about you as a file.</li>
       <li><strong>Correct it:</strong> email us and we&rsquo;ll fix or remove the details.</li>
       <li><strong>Delete it:</strong> see <a href="/delete-account">Delete your account</a>.</li>
-      <li><strong>Withdraw consent:</strong> remove Ownback&rsquo;s Gmail access in your Google Account, turn off notifications in your browser or phone settings, or unsubscribe from updates, at any time.</li>
+      <li><strong>Withdraw consent:</strong> disconnect Gmail in Settings or in your Google Account, turn off notifications in your browser or phone settings, or unsubscribe from updates, at any time.</li>
       <li><strong>Nominate someone</strong> to exercise these rights for you if you die or can&rsquo;t act yourself: email us.</li>
     </ul>
     <p>We answer every request within 30 days.</p>
   </> },
   { h: "Security", body: <>
-    <p>Data travels over encrypted connections. Gmail tokens are encrypted in our database. Sessions are stored on our server and can be revoked. Access to production data is limited to the people who run Ownback. If a breach affects your data, we will tell you and the Data Protection Board of India as the law requires.</p>
+    <p>Data travels over encrypted connections. Gmail tokens are encrypted in our database with a key held in Google Cloud&rsquo;s key service. Sessions are stored on our server and can be revoked. Access to production data is limited to the people who run Ownback. If a breach affects your data, we will tell you and the Data Protection Board of India as the law requires.</p>
   </> },
   { h: "Age", body: <>
     <p>Ownback is only for adults (18 and over). We don&rsquo;t knowingly collect data from anyone younger. If you think a child has signed up, email us and we&rsquo;ll delete the account.</p>

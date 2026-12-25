@@ -286,10 +286,19 @@ meRulesHomeRoutes.get('/me/export', async (c) => {
     const sql = getSql();
     const purchases = await sql`SELECT * FROM purchases WHERE user_id = ${user.id}::uuid`;
     const events = await sql`SELECT kind, payload, link, created_at FROM events WHERE user_id = ${user.id}::uuid`;
+    const gmail = await sql`SELECT message_id, sender_name, sender_domain, sender_ok, sent_at, doc_type, read_state, shop, category, amount_local::text, currency, amount_usd6::text, sent_on::text, pay_status, order_no, invoice_no,
+      due_on::text, renews_on::text, return_by::text, duplicate_of, facts FROM gmail_messages WHERE user_id = ${user.id}::uuid AND read_state <> 'ignored' ORDER BY sent_at DESC`;
+    const gmailRuns = await sql`SELECT kind, status, from_at, to_at, checked, found, started_at, finished_at FROM gmail_runs WHERE user_id = ${user.id}::uuid ORDER BY started_at DESC`;
+    const aiCredit = await sql`SELECT kind, usd6::text, created_at FROM ai_ledger WHERE user_id = ${user.id}::uuid ORDER BY created_at DESC`;
+    const insightNotes = await sql`SELECT from_on::text, to_on::text, body, created_at FROM insight_notes WHERE user_id = ${user.id}::uuid`;
     return c.json({
       user: mePayload(user, await onboarded(user.id)),
       purchases,
       events,
+      gmailInvoices: gmail,
+      gmailRuns,
+      aiCredit,
+      insightNotes,
       exportedAt: new Date().toISOString(),
       note: 'fields_only; no images, audio, or email bodies',
     });

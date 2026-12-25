@@ -16,6 +16,8 @@ import { loanRoutes } from './routes/loans.js';
 import { statusRoutes } from './routes/status.js';
 import { rewardRoutes } from './routes/rewards.js';
 import { rewardAdminRoutes } from './routes/rewards-admin.js';
+import { gmailRoutes } from './routes/gmail.js';
+import { aiRoutes } from './routes/ai.js';
 import { mockChain } from './lib/env.js';
 import { markActive } from './lib/activity.js';
 import { jsonError } from './lib/http.js';
@@ -52,6 +54,8 @@ export function createApp() {
   app.route('/', sellsRoutes);
   app.route('/', walletRoutes);
   app.route('/', activityRoutes);
+  app.route('/', gmailRoutes);
+  app.route('/', aiRoutes);
   app.route('/', jobRoutes);
   app.route('/', assetRoutes);
   app.route('/', marketRoutes);

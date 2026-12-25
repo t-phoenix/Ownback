@@ -22,6 +22,17 @@ export function installShotApi() {
   api.holdings = async () => f.holdings;
   api.receipts = async () => f.receipts;
   api.gmailState = async () => f.gmail;
+  api.gmailRuns = async () => ({ runs: f.gmailRuns });
+  api.gmailFetch = async () => ({ run: f.gmailRuns[0] });
+  api.invoices = async ({ state }) => ({ items: f.invoices.filter(i => state === "all" || (state === "found" ? ["found", "failed"].includes(i.state) : i.state === state)) });
+  api.invoice = async (id) => ({ ...f.invoice, ...(f.invoices.find(i => i.messageId === id) ?? {}) });
+  api.invoiceFix = async () => f.invoice;
+  api.aiCredit = async () => f.aiCredit;
+  api.aiQuote = async (s) => { const n = s.kind === "explain" ? 1 : s.ids?.length ?? 14; return { kind: s.kind, count: n, estUsd6: String(500 * n), maxUsd6: String(3000 * n), creditUsd6: f.aiCredit.availableUsd6, shortUsd6: "0", payUsd6: "0" }; };
+  api.aiStart = async () => ({ jobId: "demo" });
+  let step = 0;
+  api.aiJob = async () => { step = Math.min(14, step + 5); return { id: "demo", kind: "read", status: step < 14 ? "running" : "done", total: 14, done: step, failed: 0, spentUsd6: String(step * 352), maxUsd6: "42000" }; };
+  api.insights = async () => f.insights;
   api.rules = async () => f.rules;
   api.activity = async () => f.activity;
   api.depositAddress = async (chain) => ({ chain, address: (chain === "solana" ? f.me.solAddress : f.me.evmAddress)!, minUsd6: "1000000", sameAddressChains: [] });

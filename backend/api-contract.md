@@ -377,6 +377,7 @@ Off (`404 FEATURE_OFF`) unless `REWARDS_ENABLED=1`; `GET /me` carries `rewards: 
 | Method | Path | Does |
 |---|---|---|
 | GET | `/api/rewards` | Totals, tier, X link, campaigns with my progress and spots left, open redemptions, leaderboard top 5 and my rank |
+| GET | `/api/rewards/launch` | Public, no sign-in, no names. `{ redeemOpen, pool: { address, balanceUsd6, paidUsd6, paused } \| null, userPayouts, campaigns: [{ kind, points, maxPoints, pointsOut, spotsLeft }] }`: live campaigns only; `userPayouts` = claims of $1 or more by non-admins. The launch scheduler reads it before posting |
 | POST | `/api/rewards/refresh` | `{ check? }`. Takes a balance reading (at most hourly; with `check`, now, and `UPSTREAM` if it couldn't be read) and books new receipts and buys → `{ changed }` |
 | GET | `/api/rewards/history?cursor=` | Every point earned, redeemed, returned and claimed, newest first, 30 a page |
 | GET | `/api/rewards/leaderboard` | Top 100, names masked |
@@ -404,6 +405,31 @@ Admin (same auth as the desk; every write is logged in `reward_admin_log`):
 | POST | `/api/admin/rewards/pool/action` | `{ do: fund \| gas, amountUsd6 }`, `{ do: withdraw, amountRaw, to, token? }`, `{ do: pause \| unpause \| useKey }` or `{ do: limits, perPaymentUsd6, perDayUsd6 }` → `{ action }` for the admin's wallet to sign. Trial-run on Arc first. All but `fund` and `gas` need the owner's wallet |
 | POST | `/api/admin/rewards/pool/sent` | `{ txHash }`: logs what that transaction did, read from Arc |
 | POST | `/api/admin/rewards/reconcile` | Book pool payments our database doesn't know |
+
+## Gmail, AI credit and Insights (docs/22)
+
+Off unless `GMAIL_ENABLED` and `AI_CREDIT_ENABLED`. Types: `frontend/lib/api.ts` (`GmailState`, `GmailRun`, `InvoiceRow`, `Invoice`, `AiQuote`, `AiJob`, `AiCredit`, `Insights`). All routes need a session; writes need CSRF.
+
+| Method | Path | Does |
+|---|---|---|
+| GET | `/api/gmail/state` | Connection, counts, last run |
+| POST | `/api/gmail/connect` | `{ client?: 'web' \| 'native' }` → `{ authUrl }` (PKCE, state sealed to the user) |
+| GET | `/api/gmail/callback` **public** | Links nothing. Redirects to `/gmail/finish#code&state`, or `ownback://gmail/finish#…` |
+| POST | `/api/gmail/finish` | `{ code, state }` → `{ email }`. `VALIDATION` with `gmail_state` or `gmail_scope` |
+| POST / DELETE | `/api/gmail/scan` | Fetch new invoices, or `{ months }` further back (0 = everything) → `{ run }` · stop |
+| GET | `/api/gmail/runs` | Run history, newest first, 50 |
+| GET | `/api/gmail/invoices?state,from,to,q,before,limit` | `{ items, nextBefore? }` |
+| GET / PATCH / DELETE | `/api/gmail/invoices/:id` | Detail · confirm or correct · forget |
+| DELETE | `/api/gmail?facts=keep\|delete` | Disconnect and revoke at Google |
+| POST | `/api/ai/quote` | `{ kind: 'read' \| 'match' \| 'explain', ids?, from?, to? }` → count, estimate, maximum, shortfall |
+| POST | `/api/ai/jobs` | The same plus `maxUsd6` the user agreed to → `{ jobId }`. `QUOTE_EXPIRED`, `AI_CREDIT_LOW`, `JOB_RUNNING` |
+| GET / DELETE | `/api/ai/jobs/:id` | Progress · stop |
+| GET | `/api/ai/credit` | Balance, what it covers, history |
+| POST | `/api/ai/credit/topup` | `{ usd6 }` → `{ to, usd6, feeUsd6, action }`: one USDC transfer for the user to sign |
+| POST | `/api/ai/credit/topup/confirm` | `{ txHash }`. Reads the transfer from Arc; safe to repeat |
+| GET | `/api/insights?from&to` | Totals from read invoices. No AI, always free |
+
+`POST /api/jars/:assetId/cancel` now releases the jar: `{ ok, releasedUsd6 }`, or `DEPOSIT_NOT_READY` (`buy_running`) while its money is moving.
 
 ## Errors
 
@@ -440,6 +466,8 @@ Admin (same auth as the desk; every write is logged in `reward_admin_log`):
 | `APPROVAL_EXPIRED` | 409 | no | Deadline passed; review again |
 | `KEEPER_DISABLED` | 503 | yes | Kill switch on |
 | `GMAIL_DISABLED` / `GMAIL_REVOKED` | 503 / 409 | no | |
+| `AI_CREDIT_LOW` | 402 | no | Credit doesn't cover the maximum. `details: { shortUsd6, payUsd6 }`. Nothing started |
+| `JOB_RUNNING` | 409 | no | One AI job at a time per person |
 | `FEATURE_OFF` | 404 | no | |
 | `REWARD_UNAVAILABLE` | 409 | no | Rewards: this can't be claimed now. `details.reason`: `paused`, `ended`, `not_started`, `full`, `limit`, `budget`, `blocked`, `invite_only`, `duplicate` |
 | `X_NOT_LINKED` | 409 | no | Rewards: connect X first |

@@ -57,20 +57,20 @@ export function arcVaultWithdrawCall(amount: bigint): ArcCall {
 }
 
 /** USDC that `from` sent in this Arc tx, read from its receipt: the server never trusts the client's amount. */
-export async function arcSentUsd6(txHash: string, from: string): Promise<bigint> {
+export async function arcSentUsd6(txHash: string, from: string, to?: string): Promise<bigint> {
   const r = await arcPublic().getTransactionReceipt({ hash: txHash as Hex }).catch(() => null);
   if (!r) throw new ApiError('TX_NOT_FOUND', { chain: 'arc' });
   if (r.status !== 'success') throw new ApiError('TX_REVERTED', { chain: 'arc' });
-  return sentInLogs(r.logs, from);
+  return sentInLogs(r.logs, from, to);
 }
 /** Pure half of arcSentUsd6. */
-export function sentInLogs(logs: readonly { address: string; data: Hex; topics: readonly Hex[] }[], from: string): bigint {
+export function sentInLogs(logs: readonly { address: string; data: Hex; topics: readonly Hex[] }[], from: string, to?: string): bigint {
   let sum = 0n;
   for (const l of logs) {
     if (l.address.toLowerCase() !== USDC.arc.value.toLowerCase()) continue;
     try {
       const ev = decodeEventLog({ abi: ERC20, data: l.data, topics: l.topics as [Hex, ...Hex[]] });
-      if (ev.eventName === 'Transfer' && ev.args.from.toLowerCase() === from.toLowerCase()) sum += ev.args.value;
+      if (ev.eventName === 'Transfer' && ev.args.from.toLowerCase() === from.toLowerCase() && (!to || ev.args.to.toLowerCase() === to.toLowerCase())) sum += ev.args.value;
     } catch { /* another event */ }
   }
   return sum;

@@ -3,6 +3,7 @@
  * and delete the account. The user signs every move; the server builds, checks balances and submits Solana txs.
  */
 import { Hono } from 'hono';
+import { disconnect } from '../lib/gmail/google.js';
 import { z } from 'zod';
 import { PublicKey } from '@solana/web3.js';
 import { getSql } from '../db/client.js';
@@ -228,6 +229,7 @@ walletRoutes.delete('/account', async (c) => {
     // A lender read failure throws here: never sweep on a guess.
     if ((await positionsOf(user)).length) throw new ApiError('VALIDATION', { reason: 'open_loans' });
     const sql = getSql();
+    await disconnect(user.id); // takes back our Gmail access at Google before the token is gone
     await sql.begin(async (tx) => {
       if (rewardsEnabled()) {
         // Money already on its way must land first; anything not claimed is given up with the points (docs/20).
