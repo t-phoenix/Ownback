@@ -70,6 +70,8 @@ ${p.date ? `<meta property="article:modified_time" content="${p.date}">\n` : ''}
 <link rel="preload" href="/fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/main.css">
 <script type="application/ld+json">${ldJson({ '@context': 'https://schema.org', '@graph': p.ld })}</script>
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};</script>
+<script defer src="/_vercel/web-analytics/script.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body${p.cls ? ` class="${p.cls}"` : ''}>
