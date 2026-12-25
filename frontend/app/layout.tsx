@@ -7,6 +7,7 @@ import "@fontsource/source-sans-3/700.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { site } from "../lib/site";
 import { THEME_BOOT } from "../lib/theme";
 
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <body suppressHydrationWarning>
       {children}
       <Analytics />
+      <SpeedInsights />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     </body>
   </html>;
