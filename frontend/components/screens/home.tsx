@@ -41,7 +41,7 @@ export function Home() {
 
   const allRows = useMemo(() => receipts.data?.groups.flatMap(g => g.rows) ?? [], [receipts.data]);
   const ready = (jars.data?.jars ?? []).filter(j => j.state === "ready");
-  const review = allRows.filter(r => r.status === "needs_review");
+  const review = allRows.filter(r => r.status === "needs_review" || r.status === "to_confirm");
   const b = home.data?.balance;
   const owned = centsOf(b?.byType.stocksCommodities), dollars = centsOf(b?.byType.stablecoins);
   const total = centsOf(b?.totalUsd6);
@@ -49,7 +49,8 @@ export function Home() {
 
   const deck = [
     ...(ready.length ? [{ id: "jars", title: `${ready.length} jar${ready.length > 1 ? "s" : ""} ready`, body: "Review the prices and buy", cta: "Review", icon: <Zap size={18} />, meta: fmtUsd6(ready.reduce((s, j) => s + BigInt(j.amountUsd6), 0n)), path: "/jars" }] : []),
-    ...(review.length ? [{ id: "review", title: activityTitle.needs_review, body: `${review[0].shop} receipt · ${review[0].item}`, cta: "Review", icon: <ReceiptText size={18} />, path: `/add/${review[0].id}` }] : []),
+    ...(review.length ? [{ id: "review", title: review.length === 1 ? activityTitle.needs_review : `${review.length} purchases need your OK`, body: review.length === 1 ? [review[0].shop, review[0].item].filter(Boolean).join(" · ") : "Fill your jars from all of them at once", cta: "Review", icon: <ReceiptText size={18} />, path: review.length === 1 ? `/add/${review[0].id}` : "/receipts/review" }] : []),
+    ...(gmail.data?.state === "revoked" ? [{ id: "gmail-off", title: "Gmail disconnected", body: "Google ended our access. Reconnect to keep finding invoices", cta: "Fix", icon: <Mail size={18} />, path: "/invoices" }] : []),
     ...(gmail.data?.counts?.waiting ? [{ id: "gmail", title: `${gmail.data.counts.waiting} invoice${gmail.data.counts.waiting > 1 ? "s" : ""} from Gmail to read`, body: "Pick the ones you want", cta: "Open", icon: <Mail size={18} />, path: "/invoices" }] : []),
   ];
 
@@ -154,10 +155,10 @@ export function Home() {
         <MarketsCard />
 
         <section className="block side-block" aria-labelledby="recent">
-          <div className="block-head"><h2 id="recent" className="h-section">Recent receipts</h2><button className="link" onClick={() => navigate("/receipts")}>All <ChevronRight size={15} /></button></div>
+          <div className="block-head"><h2 id="recent" className="h-section">Recent purchases</h2><button className="link" onClick={() => navigate("/receipts")}>All <ChevronRight size={15} /></button></div>
           {home.loading ? <SkeletonList rows={2} /> : home.data?.recentReceipts.length
             ? <div className="card list">{home.data.recentReceipts.map(r => <ReceiptRow key={r.id} r={r} />)}</div>
-            : <Empty title="No receipts yet" body="Snap one from the Add tab." />}
+            : <Empty title="No purchases yet" body="Add one with the + button." />}
         </section>
 
         {receipts.data && receipts.data.stats.count > 0 && <div className="insight"><CircleDollarSign size={17} /><span>You've put <b>{fmtUsd6(receipts.data.stats.putToWorkUsd6)}</b> to work from <b>{receipts.data.stats.count}</b> receipts worth {fmtUsd6(receipts.data.stats.spentUsd6)}.</span></div>}

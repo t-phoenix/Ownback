@@ -24,13 +24,14 @@ import { Home, Activity } from "./screens/home";
 import { Holdings, Holding } from "./screens/holdings";
 import { Borrow, LoanPage } from "./screens/loans";
 import { Loans } from "./screens/lending";
-import { AddPurchase, Reading, ReadError, TypeIt, Confirm, Saved, startRead } from "./screens/add";
+import { AddSheet, Reading, ReadError, TypeIt, Confirm, Saved, startRead } from "./screens/add";
 import { Jars, BuyReview, BuyDone, SellReview, SellDone } from "./screens/buy";
 import { Receipts } from "./screens/receipts";
 import { GmailFinish, InvoiceDetail } from "./screens/gmail";
 import { Invoices } from "./screens/invoice-list";
 import { Credit } from "./screens/credit";
 import { Insights } from "./screens/insights";
+import { ReviewPurchases } from "./screens/review";
 import { Settings } from "./screens/settings";
 import { Rewards } from "./screens/rewards";
 import { saveRef } from "../lib/rewards";
@@ -48,10 +49,10 @@ const tabs: { path: string; label: string; icon: IconName; key: string; add?: bo
   { path: "/", label: "Home", icon: "home", key: "H" },
   { path: "/holdings", label: "Holdings", icon: "holdings", key: "O" },
   { path: "/add", label: "Add", icon: "add", key: "A", add: true },
-  { path: "/receipts", label: "Receipts", icon: "receipts", key: "R" },
+  { path: "/receipts", label: "Purchases", icon: "receipts", key: "P" },
   { path: "/jars", label: "Jars", icon: "jars", key: "J" },
 ];
-const tabPaths = tabs.map(t => t.path);
+const tabPaths = tabs.filter(t => !t.add).map(t => t.path); // Add is a window over the screen, not a page
 /* D34 · Laptop sidebar: Markets after Jars, before Settings. */
 const sideItems = [
   ...tabs.filter(t => !t.add),
@@ -75,6 +76,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
   const [path, setPath] = useState(initialPath);
   const [dir, setDir] = useState<"fwd" | "back" | "left" | "right">("fwd");
   const [funds, setFunds] = useState<FundsChain | null>(null);
+  const [adding, setAdding] = useState(false);
   const at = useRef(0); // this screen's place in the in-app history
   const [toast, setToast] = useState<{ id: number; text: string; action?: { label: string; run: () => void } } | null>(null);
   const [dropping, setDropping] = useState(false);
@@ -84,7 +86,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
 
   useEffect(() => { at.current = depth(); setPath(window.location.pathname + window.location.search); }, []);
   useEffect(() => {
-    const onPop = () => { const i = depth(); setDir(i >= at.current ? "fwd" : "back"); at.current = i; setFunds(null); setPath(window.location.pathname + window.location.search); };
+    const onPop = () => { const i = depth(); setDir(i >= at.current ? "fwd" : "back"); at.current = i; setFunds(null); setAdding(false); setPath(window.location.pathname + window.location.search); };
     addEventListener("popstate", onPop); return () => removeEventListener("popstate", onPop);
   }, []);
   useEffect(() => applyTheme(readTheme()), []);
@@ -92,13 +94,14 @@ export function Shell({ initialPath }: { initialPath: string }) {
   const navigate: Navigate = useCallback((next, opts) => {
     // Add funds is a sheet over whatever screen you're on, never a page of its own.
     if (next.split("?")[0] === "/funds") { setFunds(next.includes("chain=solana") ? "solana" : "arc"); return; }
+    if (next.split("?")[0] === "/add") { setAdding(true); return; }
     const here = window.location.pathname + window.location.search;
-    if (next === here) return;
+    if (next === here) { setAdding(false); return; }
     const from = tabPaths.indexOf(window.location.pathname), to = tabPaths.indexOf(next.split("?")[0]);
     setDir(opts?.dir ?? (from > -1 && to > -1 ? (to > from ? "left" : "right") : "fwd"));
     if (replaces(here, next)) history.replaceState({ i: depth() }, "", next);
     else { at.current = depth() + 1; history.pushState({ i: at.current }, "", next); }
-    setFunds(null); setPath(next);
+    setFunds(null); setAdding(false); setPath(next);
     scrollTo({ top: 0 });
   }, []);
   const back = useCallback((fallback: string) => {
@@ -106,6 +109,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
     setDir("back"); history.replaceState({ i: 0 }, "", fallback); setPath(fallback); scrollTo({ top: 0 });
   }, []);
   const closeFunds = useCallback(() => setFunds(null), []);
+  const closeAdd = useCallback(() => setAdding(false), []);
   const notify = useCallback((text: string, action?: { label: string; run: () => void }) => {
     clearTimeout(toastTimer.current);
     setToast({ id: Date.now(), text, action });
@@ -126,7 +130,8 @@ export function Shell({ initialPath }: { initialPath: string }) {
     if (!me) return;
     // Rules are set once; after that they live in Settings. Onboarded users never see the rules screen again.
     const to = !me.onboarded ? (route === "/onboarding/rules" ? null : "/onboarding/rules")
-      : route === "/signin" || route === "/onboarding/rules" || route === "/funds" ? "/" : null;
+      : route === "/signin" || route === "/onboarding/rules" || route === "/funds" || route === "/add" ? "/" : null;
+    if (to && route === "/add") setAdding(true);
     if (to && route === "/funds") setFunds("arc"); // old links to the page open the sheet over Home
     if (to) { history.replaceState({ i: depth() }, "", to); setPath(to); }
   }, [me, route, isAdmin]);
@@ -136,7 +141,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [contenteditable]")) return;
-      const map: Record<string, string> = { h: "/", o: "/holdings", a: "/add", r: "/receipts", s: "/settings", j: "/jars", n: "/activity", ...(marketsOn ? { m: "/markets" } : {}), ...(me?.rewards ? { w: "/rewards" } : {}), ...(me?.loans ? { l: "/loans" } : {}) };
+      const map: Record<string, string> = { h: "/", o: "/holdings", a: "/add", r: "/receipts", p: "/receipts", s: "/settings", j: "/jars", n: "/activity", ...(marketsOn ? { m: "/markets" } : {}), ...(me?.rewards ? { w: "/rewards" } : {}), ...(me?.loans ? { l: "/loans" } : {}) };
       const to = map[e.key.toLowerCase()];
       if (to) { e.preventDefault(); navigate(to); }
     };
@@ -220,8 +225,8 @@ export function Shell({ initialPath }: { initialPath: string }) {
   else if (route === "/loans" && me.loans) screen = <Loans />;
   else if (seg[0] === "holdings" && seg[1]) screen = <Holding id={decodeURIComponent(seg[1])} />;
   else if (route === "/holdings") screen = <Holdings />;
-  else if (route === "/add") screen = <AddPurchase />;
   else if (route === "/receipts") screen = <Receipts />;
+  else if (route === "/receipts/review") screen = <ReviewPurchases />;
   else if (route === "/gmail/finish") screen = <GmailFinish />;
   else if (seg[0] === "invoices" && seg[1]) screen = <InvoiceDetail id={decodeURIComponent(seg[1])} />;
   else if (route === "/invoices") screen = <Invoices />;
@@ -244,6 +249,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
       </main>
       {isTab && me && <TabBar path={route} navigate={navigate} />}
       {me && <FundsSheet chain={funds} onClose={closeFunds} />}
+      {me && <AddSheet open={adding} onClose={closeAdd} />}
       {toast && <div key={toast.id} className="toast" role="status">{toast.text}{toast.action && <button onClick={() => { toast.action!.run(); setToast(null); }}>{toast.action.label}</button>}</div>}
       {dropping && <div className="drop-veil" aria-hidden="true"><div className="drop-card"><Upload size={28} /><strong>Drop your receipt</strong><span>Read by a private AI model on 0G. The photo is deleted after reading.</span></div></div>}
     </div>
@@ -270,7 +276,7 @@ function Sidebar({ path, navigate, rewards, loans }: { path: string; navigate: N
     <button className="button secondary full sidebar-funds" onClick={() => navigate("/funds")}><ColorIcon name="funds" size={22} /> Add funds</button>
     <nav className="side-nav">
       {sideItems.filter(i => (rewards || i.path !== "/rewards") && (loans || i.path !== "/loans")).map(({ path: p, label, icon, key }) => {
-        const active = p === "/" ? path === "/" : path.startsWith(p) || p === "/loans" && path === "/borrow";
+        const active = p === "/" ? path === "/" : path.startsWith(p) || p === "/loans" && path === "/borrow" || p === "/receipts" && /^\/(add|invoices|insights)/.test(path);
         return <button key={p} className={`side-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined} onClick={() => navigate(p)}>
           <ColorIcon name={icon} size={27} /><span>{label}</span><kbd>{key}</kbd>
         </button>;

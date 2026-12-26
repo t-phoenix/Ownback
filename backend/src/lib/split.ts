@@ -96,6 +96,28 @@ export function splitInvest(opts: {
   return { investUsd6, rows, notListed: false };
 }
 
+export type BasketPart = { /** Its share of the receipt, any whole number above 0. */ weight: number; maker?: string; behind: string[]; materials: string[] };
+/** A company bought through many products gets one row; beyond this many rows the small ones join the big ones. */
+const MAX_ROWS = 12;
+
+/** The same split for a receipt with many products: each product gets a share by its price, split by the user's rule, then added up per company. */
+export function splitBasket(o: { amountUsd6: bigint; rateBps: number; split: SplitPct; parts: BasketPart[]; fallbackAsset: string; makerOnly?: boolean }): { investUsd6: bigint; rows: SplitRow[] } {
+  const investUsd6 = investAmount(o.amountUsd6, o.rateBps), got = new Map<string, Map<AllocationRole, number>>();
+  const biggest = Math.max(...o.parts.map((p) => p.weight));
+  const give = (ids: string[], role: AllocationRole, share: number) => { for (const id of ids) { const m = got.get(id) ?? new Map(); m.set(role, (m.get(role) ?? 0) + share / ids.length); got.set(id, m); } };
+  for (const p of o.parts) {
+    const w = Math.max(1, Math.round((p.weight / biggest) * 100_000)) * 60; // 60 divides evenly among 1 to 6 companies
+    const behind = o.makerOnly ? [] : p.behind, materials = o.makerOnly ? [] : p.materials;
+    give([p.maker ?? o.fallbackAsset], p.maker ? 'maker' : 'fallback', w * (o.split.maker + (behind.length ? 0 : o.split.behind) + (materials.length ? 0 : o.split.materials)));
+    if (behind.length) give(behind, 'supplier', w * o.split.behind);
+    if (materials.length) give(materials, 'material', w * o.split.materials);
+  }
+  const rows = [...got].map(([assetId, m]) => ({ assetId, role: [...m].sort((a, b) => b[1] - a[1])[0]![0], w: [...m.values()].reduce((a, b) => a + b, 0) }))
+    .filter((r) => r.w > 0).sort((a, b) => b.w - a.w || a.assetId.localeCompare(b.assetId)).slice(0, MAX_ROWS);
+  const cents = largestRemainderCents(investUsd6, rows.map((r) => r.w));
+  return { investUsd6, rows: rows.map(({ assetId, role }, i) => ({ assetId, role, amountUsd6: cents[i]! })).filter((r) => r.amountUsd6 > 0n) };
+}
+
 /** Scale selected allocation rows to a new total (partial confirm), whole cents, D18. */
 export function scaleAllocations(
   rows: { assetId: string; amountUsd6: bigint }[],

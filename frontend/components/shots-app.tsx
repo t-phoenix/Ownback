@@ -8,7 +8,7 @@ import { App } from "./app-context";
 import { MockSessionProvider } from "./session-context";
 import { Activity, Home } from "./screens/home";
 import { Holdings } from "./screens/holdings";
-import { Confirm, TypeIt } from "./screens/add";
+import { AddSheet, Confirm, TypeIt } from "./screens/add";
 import { Receipts } from "./screens/receipts";
 import { Settings } from "./screens/settings";
 import { Rewards } from "./screens/rewards";
@@ -21,6 +21,7 @@ import { Loans } from "./screens/lending";
 import { InvoiceDetail } from "./screens/gmail";
 import { Invoices } from "./screens/invoice-list";
 import { Insights } from "./screens/insights";
+import { ReviewPurchases } from "./screens/review";
 import { Credit } from "./screens/credit";
 import { installShotApi } from "../lib/install-shot-api";
 import { AdminDesk } from "./admin";
@@ -30,7 +31,7 @@ const tabs = [
   { path: "/", label: "Home", icon: "home" as const },
   { path: "/holdings", label: "Holdings", icon: "holdings" as const },
   { path: "/add", label: "Add", icon: "add" as const, add: true },
-  { path: "/receipts", label: "Receipts", icon: "receipts" as const },
+  { path: "/receipts", label: "Purchases", icon: "receipts" as const },
   { path: "/jars", label: "Jars", icon: "jars" as const },
 ];
 
@@ -76,6 +77,7 @@ const meta: Record<ShotScreen, { path: string; tab?: string; bare?: boolean }> =
   insights: { path: "/insights" },
   "insights-wide": { path: "/insights" },
   credit: { path: "/credit" },
+  "receipts-wide": { path: "/receipts" }, review: { path: "/receipts/review" }, "review-wide": { path: "/receipts/review" }, add: { path: "/", tab: "/" }, "add-wide": { path: "/" }, "invoices-read": { path: "/invoices" },
 };
 
 installShotApi();
@@ -101,7 +103,7 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "buy-review") body = <BuyReview />;
   else if (screen === "activity") body = <Activity />;
   else if (screen === "holdings" || screen === "holdings-wide") body = <Holdings />;
-  else if (screen === "receipts") body = <Receipts />;
+  else if (screen === "receipts" || screen === "receipts-wide") body = <Receipts />;
   else if (screen === "settings" || screen === "settings-wide") body = <Settings />;
   else if (screen === "send") body = <Send />;
   else if (screen === "send-asset") body = <Send asset="co:apple" />;
@@ -117,10 +119,12 @@ export function ShotsApp({ screen }: { screen: ShotScreen }) {
   else if (screen === "rewards" || screen === "rewards-wide") body = <Rewards />;
   else if (screen === "admin-rewards-wide") body = <AdminDesk serviceId="rewards" />;
   else if (screen === "admin-pool-wide") body = <AdminDesk serviceId="rewards" sub="pool" />;
-  else if (screen === "invoices" || screen === "invoices-wide") body = <Invoices />;
+  else if (screen === "invoices" || screen === "invoices-wide" || screen === "invoices-read") body = <Invoices />;
   else if (screen === "invoice") body = <InvoiceDetail id="i4" />;
   else if (screen === "insights" || screen === "insights-wide") body = <Insights />;
   else if (screen === "credit") body = <Credit />;
+  else if (screen === "review" || screen === "review-wide") body = <ReviewPurchases />;
+  else if (screen === "add" || screen === "add-wide") body = <><Home /><AddSheet open={ready} onClose={() => {}} /></>;
   else if (screen === "admin-service-wide") body = <AdminDesk serviceId="gas" />;
   else body = <BuyDone batchId={SHOT_IDS.batch} />;
 
@@ -160,7 +164,7 @@ function labelFor(s: ShotScreen) {
     "buy-review": "5 · Buy review — you approve",
     "buy-done": "6 · Buy done — shares in your wallet",
     holdings: "7 · Holdings — what you own",
-    receipts: "8 · Receipts — everything you added",
+    receipts: "8 · Purchases — everything you added",
     settings: "9 · Settings — your rules",
     "type-it": "10 · Type it — add a purchase by hand",
     markets: "11 · Markets — buy and sell directly",
@@ -187,12 +191,13 @@ function labelFor(s: ShotScreen) {
     "rewards-wide": "23b · Rewards on laptop",
     "admin-rewards-wide": "24 · Admin desk — rewards",
     "admin-pool-wide": "25 · Admin desk — rewards pool",
-    invoices: "26 · Invoices — fetched from Gmail",
+    invoices: "26 · From Gmail — orders and invoices",
     "invoices-wide": "26b · Invoices on laptop",
     invoice: "27 · Invoice — what we kept",
-    insights: "28 · Insights — where your money went",
+    insights: "28 · Spending — where your money went",
     "insights-wide": "28b · Insights on laptop",
     credit: "29 · AI credit",
+    "receipts-wide": "8b · Purchases on laptop", review: "30 · Review — many purchases, one OK", "review-wide": "30b · Review on laptop", add: "31 · Add a purchase", "add-wide": "31b · Add on laptop", "invoices-read": "26c · Invoices already read",
     "admin-service-wide": "21b · Admin desk — gas wallet top-up",
   } as const)[s];
 }

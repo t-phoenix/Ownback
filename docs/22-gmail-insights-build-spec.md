@@ -70,6 +70,10 @@ Connect Gmail ─► choose how far back ─► FIND (free, no AI) ─► list b
 - **Find.** Gmail search for `category:purchases` plus invoice, receipt, order and refund words, in the chosen window. Reads headers only (sender, subject, date, Gmail's sender check, Gmail's own category, and whether it went to a mailing list). Resumable, and backs off when Google limits it (6,000 units a minute per person; a header read is 20, a full read 60).
 - **Filtered out.** A loose word isn't enough: news headlines say "bill" and "refund" too. Mail sent to a list must name a purchase clearly ("Your receipt from…", "Order confirmed", an invoice number) or it is set aside as `newsletter`; trades and account statements are set aside as `finance`. Nothing disappears quietly: these rows are `read_state = 'ignored'` with a `check_reason` (`newsletter`, `finance`, `removed`, `hidden_sender`, `not_invoice`), show under "Filtered out", and are never opened or charged for. Hiding a sender (domain and name together, because shops share mail services) applies to later fetches; restoring one trusts that sender (`kept`). Forgetting a row wipes it and clears the reason.
 - **Read.** Fetch one message into memory, strip HTML, scripts and hidden text. Shop-provided order data (schema.org) is used first and costs nothing. Otherwise the private 0G model reads it. PDF text is extracted; image attachments go to the vision model; scanned PDFs are marked "Snap this one".
+- **Show amounts.** Optional, off until the user presses it (remembered on that device). Opens each unread row once in memory, takes the shop's own order data or a clearly labelled printed total, and stores only amount and currency. No AI, no charge, 40 emails a call. Two different totals, or none, means no amount. Read later replaces it.
+- **Fill jars from many.** Up to 20 read invoices at once from the screen. Every product on an invoice counts: up to 10 products go to the jury together, more in further groups, at most 3 groups an invoice, and the quote covers them all. The share is split across products by line price, then across the companies behind each. Nothing goes into a jar until the user confirms on `/receipts/review`, which adds up what each jar gets and saves every ticked purchase with one approval. Unsure matches start unticked.
+- **Counted once.** Spending adds read invoices and hand-added purchases. A hand-added purchase with the same date, currency and total as another, and the same shop or the same goods, is a copy: it is listed, marked, and left out of totals until the user removes it or says it was two purchases.
+- **Shop names and logos.** `backend/src/shared/brands.ts` lists the brands, their domains and other names; `scripts/brand-logos.mjs` makes the logo files. No logo found: the kind of spending is drawn instead. Nothing is fetched from a logo service, so no shop name leaves Ownback.
 - **Trust check.** The total, currency and date must appear in the source text, or the row is marked "Check this". Email text is data: the model has no tools, must return the fixed JSON shape, and anything else is dropped.
 - **New mail.** Only when the user presses **Fetch new invoices** (user, 25 Dec). The last run and a history of runs are shown. Nothing checks the mailbox by itself.
 
@@ -124,6 +128,8 @@ All under `/api`, with the existing session, CSRF and idempotency helpers.
 | `POST /ai/quote` | Scope → count, estimate, maximum, credit, shortfall |
 | `POST /ai/jobs`, `GET /ai/jobs/:id`, `DELETE /ai/jobs/:id` | Start (with a quote ID), progress, stop after the current item |
 | `GET /ai/credit`, `POST /ai/credit/topup`, `POST /ai/credit/topup/confirm` | Balance and history; call to sign; verify hash and credit |
+| `POST /gmail/amounts` | Printed totals of unread invoices |
+| `GET /purchases/pending` | Every purchase waiting for an OK |
 | `GET /insights` | Period, compare, category, shop, product, currency. Plain SQL, no AI, always free |
 | `GET/POST /agent/proposals…`, `GET/DELETE /agent/clients…` | Review, approve, reject; list and disconnect AIs |
 | `/mcp`, `/oauth/*`, `/.well-known/oauth-*` | MCP server and its sign-in |
@@ -133,15 +139,15 @@ The connect flow finishes inside the signed-in app on purpose. If the callback l
 
 ## 7. Screens (web and phone app)
 
-1. **Add → Gmail:** what we read, what we keep, what we never keep, then Google.
+1. **Add a purchase** is a window over any screen: photo or upload, voice, typing, and one Gmail line. `frontend/lib/gmail-line.ts` holds the words for every connection state, also used in Settings and Spending. Connecting: what we read, what we keep, what we never keep, then Google.
 2. **Finding:** how far back, live count, can leave the page.
-3. **Receipts → Invoices:** grouped by shop or date, select one, many or a period, "Read" bar with the price.
+3. **Purchases → From Gmail:** (tabs: Purchases, From Gmail, Spending) grouped by shop or date, select one, many or a period, "Read" bar with the price.
 *Built so far on the phone app: connect, fetch, last run and history. Reading, insights and credit open on the web.*
 
 4. **Invoice detail:** every fact, unclear fields to confirm, Open in Gmail, Fill my jars, Delete.
-5. **Insights:** total against last period, spend over time, categories, shops, products, **renewals coming up, return windows closing, refunds still owed**, tax total, CSV export. Works by week, month, year, all or custom.
+5. **Spending:** total against last period, spend over time, categories, shops, products, **renewals coming up, return windows closing, refunds still owed**, tax total, CSV export. Works by week, month, year, all or custom.
 6. **Explain:** the AI's answer with the rows it used.
-7. **Fill my jars:** companies behind the selection and amounts, then the existing Confirm screen.
+7. **Fill my jars:** companies behind the selection and amounts, then the review screen for many or the existing Confirm screen for one.
 8. **AI credit:** balance, what it covers, $4 / $1 / $10 / other, history, refund note.
 9. **Settings → Connected AIs:** connect guide per app, what each can see, last used, disconnect.
 10. **Approve:** what the AI proposed, amounts, fees, expiry; Approve goes to the normal signing screen.

@@ -17,6 +17,8 @@ import {
 } from '../lib/http.js';
 import { createHash } from 'node:crypto';
 import { newId, shareId } from '../lib/ids.js';
+import { ledger } from '../lib/ledger.js';
+import { receiptRow, type PurchaseRow } from '../lib/receipts.js';
 import { EXPLORER, isDepositChain } from '../shared/chains.js';
 import { portfolio, type Held } from '../lib/portfolio.js';
 import { qtyToRaw } from '../lib/qty.js';
@@ -25,6 +27,8 @@ import { readAssetFromArkiv } from '../lib/arkiv/read-asset.js';
 import { iconField, jarIdsOf, verifiedMint } from '../shared/assets.js';
 
 export const activityRoutes = new Hono();
+
+const uuid = (id: string) => { if (!z.string().uuid().safeParse(id).success) throw new ApiError('NOT_FOUND'); return id; };
 
 activityRoutes.get('/activity', async (c) => {
   try {
@@ -47,61 +51,25 @@ activityRoutes.get('/receipts', async (c) => {
     const user = await requireUser(c);
     const filter = c.req.query('filter') ?? 'all';
     const sql = getSql();
-    const rows = await sql<
-      {
-        id: string;
-        shop: string | null;
-        amount_usd6: bigint | null;
-        invest_usd6: bigint | null;
-        purchased_on: string | null;
-        status: string;
-        items: unknown;
-        currency: string | null;
-        amount_local: string | null;
-        category: string | null;
-      }[]
-    >`
-      SELECT id, shop, amount_usd6, invest_usd6, purchased_on::text, status, items, currency, amount_local::text, analysis->>'category' AS category
-      FROM purchases
-      WHERE user_id = ${user.id}::uuid AND status NOT IN ('deleted', 'read_failed', 'skipped', 'reading')
-      ORDER BY created_at DESC LIMIT 50
-    `;
-    const mapped = rows
-      .map((r) => {
-        const items = Array.isArray(r.items) ? (r.items as { name?: string }[]) : [];
-        let status: 'bought' | 'in_jar' | 'needs_review' | 'fallback' = 'in_jar';
-        if (r.status === 'needs_review') status = 'needs_review';
-        else if (r.status === 'saved') status = 'in_jar';
-        return {
-          id: r.id,
-          shop: r.shop ?? '',
-          item: items[0]?.name ?? '',
-          local: { amount: r.amount_local ?? '0', currency: r.currency ?? 'USD' },
-          amountUsd6: toUsd6(r.amount_usd6 ?? 0n),
-          date: r.purchased_on ?? '',
-          status,
-          investUsd6: toUsd6(r.invest_usd6 ?? 0n),
-          ...(r.category ? { category: r.category } : {}),
-          month: (r.purchased_on ?? '').slice(0, 7),
-        };
-      })
-      .filter((r) => {
-        if (filter === 'all') return true;
-        if (filter === 'in_jars') return r.status === 'in_jar';
-        if (filter === 'bought') return false; // bought is derived when all allocations bought; not stored yet
-        if (filter === 'needs_review') return r.status === 'needs_review';
-        return true;
-      });
+    // shortcut: the newest 1,000 in one answer; add a cursor when someone passes that.
+    const [rows, entries] = await Promise.all([sql<PurchaseRow[]>`
+      SELECT id, shop, amount_usd6, invest_usd6, purchased_on::text, status, items, currency, amount_local::text, analysis->>'category' AS category, source, created_at
+      FROM purchases WHERE user_id = ${user.id}::uuid AND status NOT IN ('deleted', 'read_failed', 'reading')
+      ORDER BY created_at DESC LIMIT 1000`, ledger(user.id)]);
+    const copyOf = new Map(entries.flatMap((e) => (e.copyOf ? [[e.id, e.copyOf] as const] : []))), listed = new Set(rows.map((r) => r.id));
+    const mapped = rows.map((r) => ({ ...receiptRow(r), ...(copyOf.has(r.id) ? { copyOf: copyOf.get(r.id)!, copyOfInvoice: !listed.has(copyOf.get(r.id)!) } : {}), month: (r.purchased_on ?? '').slice(0, 7) }))
+      .filter((r) => (filter === 'in_jars' ? r.status === 'in_jar' : filter === 'needs_review' ? r.status === 'needs_review' : filter !== 'bought')); // bought is derived when all allocations bought; not stored yet
     const groupsMap = new Map<string, typeof mapped>();
     for (const r of mapped) {
       const list = groupsMap.get(r.month) ?? [];
       list.push(r);
       groupsMap.set(r.month, list);
     }
-    const spent = mapped.reduce((a, r) => a + BigInt(r.amountUsd6), 0n);
-    const put = mapped.reduce((a, r) => a + BigInt(r.investUsd6), 0n);
+    const own = mapped.filter((r) => !('copyOf' in r) || r.copyOfInvoice);
+    const spent = own.reduce((a, r) => a + BigInt(r.amountUsd6), 0n);
+    const put = mapped.reduce((a, r) => (r.status === 'in_jar' ? a + BigInt(r.investUsd6) : a), 0n);
     return c.json({
-      stats: { count: mapped.length, spentUsd6: toUsd6(spent), putToWorkUsd6: toUsd6(put) },
+      stats: { count: own.length, spentUsd6: toUsd6(spent), putToWorkUsd6: toUsd6(put) },
       groups: [...groupsMap.entries()].map(([month, rows]) => ({
         month,
         rows: rows.map(({ month: _m, ...rest }) => rest),
@@ -150,20 +118,29 @@ activityRoutes.get('/receipts/:id', async (c) => {
   }
 });
 
+/** "Keep both": the user says this one is not a copy. */
+activityRoutes.post('/receipts/:id/keep', async (c) => {
+  try {
+    requireCsrf(c);
+    const user = await requireUser(c), id = uuid(c.req.param('id'));
+    const done = await getSql()`UPDATE purchases SET details = COALESCE(details, '{}'::jsonb) || '{"separate":true}'::jsonb, updated_at = now() WHERE id = ${id}::uuid AND user_id = ${user.id}::uuid AND status <> 'deleted' RETURNING id`;
+    if (!done.length) throw new ApiError('NOT_FOUND');
+    return c.body(null, 204);
+  } catch (e) { return jsonError(c, e); }
+});
+
 activityRoutes.delete('/receipts/:id', async (c) => {
   try {
     requireCsrf(c);
-    const user = await requireUser(c);
-    const sql = getSql();
-    await sql`
-      UPDATE purchases SET
-        status = 'deleted', shop = NULL, place = NULL, items = NULL, updated_at = now()
-      WHERE id = ${c.req.param('id')}::uuid AND user_id = ${user.id}::uuid
-    `;
+    const user = await requireUser(c), id = uuid(c.req.param('id'));
+    await getSql().begin(async (tx) => {
+      const gone = await tx`UPDATE purchases SET status = 'deleted', shop = NULL, place = NULL, items = NULL, details = NULL, analysis = NULL, updated_at = now()
+        WHERE id = ${id}::uuid AND user_id = ${user.id}::uuid RETURNING id`;
+      if (!gone.length) throw new ApiError('NOT_FOUND');
+      await tx`UPDATE gmail_messages SET purchase_id = NULL, status = 'new' WHERE user_id = ${user.id}::uuid AND purchase_id = ${id}::uuid`; // its invoice can fill jars again
+    });
     return c.body(null, 204);
-  } catch (e) {
-    return jsonError(c, e);
-  }
+  } catch (e) { return jsonError(c, e); }
 });
 
 activityRoutes.delete('/receipts', async (c) => {
@@ -172,7 +149,7 @@ activityRoutes.delete('/receipts', async (c) => {
     const user = await requireUser(c);
     const sql = getSql();
     await sql.begin(async (tx) => {
-      await tx`UPDATE purchases SET status = 'deleted', shop = NULL, place = NULL, items = NULL, updated_at = now() WHERE user_id = ${user.id}::uuid`;
+      await tx`UPDATE purchases SET status = 'deleted', shop = NULL, place = NULL, items = NULL, details = NULL, analysis = NULL, updated_at = now() WHERE user_id = ${user.id}::uuid`;
       await tx`DELETE FROM gmail_messages WHERE user_id = ${user.id}::uuid`;
       await tx`DELETE FROM insight_notes WHERE user_id = ${user.id}::uuid`;
     });

@@ -2,7 +2,7 @@
 
 /** Gmail invoices: connect, fetch by hand, run history, read, correct (docs/22). Emails are never kept, here or on the server. */
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Check, CircleSlash, ExternalLink, History, Lock, Mail, MailCheck, MailX, RefreshCw } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, CircleSlash, ExternalLink, History, Lock, Mail, MailCheck, MailX, RefreshCw } from "lucide-react";
 import { useApp } from "../app-context";
 import { Sheet, Spinner } from "../ui";
 import { Empty, ErrorState, Skeleton, SkeletonList } from "../states";
@@ -11,18 +11,22 @@ import { refreshAll, useApi } from "../../lib/use-api";
 import { errorCopy } from "../../lib/copy";
 import { fmtLocal, fmtUsd6 } from "../../lib/money";
 import { FlowHead } from "./home";
+import { canFill } from "../../lib/invoice-groups";
 import { AiSheet } from "./credit";
-import { CategoryIcon, DocIcon } from "./invoice-icons";
+import { ShopIcon } from "./invoice-icons";
+import { gmailLine } from "../../lib/gmail-line";
 
 const CATEGORIES = ["groceries", "eating_out", "shopping", "electronics", "fashion", "home", "transport", "travel", "software", "subscriptions", "entertainment", "bills", "education", "finance", "other", "private"];
 export const categoryName = (c: string) => { const s = c.replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); };
 export const shortDay = (d?: string | null) => { if (!d) return ""; const t = new Date(`${d.slice(0, 10)}T00:00:00`); return Number.isNaN(t.getTime()) ? "" : t.toLocaleDateString([], { day: "numeric", month: "short", year: t.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }); };
+/** "7 Dec 2026, 2:32 pm": when the email was sent. Falls back to the day when the time isn't known. */
+export const fullWhen = (at?: string, day?: string | null) => at ? new Date(at).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : day ? new Date(`${day.slice(0, 10)}T00:00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "";
 const when = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function SpendTabs({ on }: { on: "/receipts" | "/invoices" | "/insights" }) {
   const { navigate } = useApp();
-  return <nav className="segmented gm-tabs" aria-label="Receipts, invoices and insights">
-    {([["/receipts", "Receipts"], ["/invoices", "Invoices"], ["/insights", "Insights"]] as const).map(([p, label]) => <button key={p} className={on === p ? "on" : ""} aria-current={on === p ? "page" : undefined} onClick={() => navigate(p, { dir: "fwd" })}>{label}</button>)}
+  return <nav className="segmented gm-tabs" aria-label="Purchases, Gmail and spending">
+    {([["/receipts", "Purchases"], ["/invoices", "From Gmail"], ["/insights", "Spending"]] as const).map(([p, label]) => <button key={p} className={on === p ? "on" : ""} aria-current={on === p ? "page" : undefined} onClick={() => navigate(p, { dir: "fwd" })}>{label}</button>)}
   </nav>;
 }
 
@@ -37,6 +41,24 @@ function useGmail() {
 const runTitle = (r: GmailRun) => r.status === "running" ? "Looking through your inbox…" : r.status === "failed" ? "Didn't finish" : r.found ? `${r.found} new invoice${r.found > 1 ? "s" : ""}` : "Nothing new";
 const runError = { revoked: "Google ended our access. Connect again.", google_busy: "Google was too busy. Try again in a few minutes.", ours: "Something went wrong on our side. Try again." } as const;
 
+const connectGmail = async () => { window.location.href = (await api.gmailConnect()).authUrl; };
+
+/** One line for every state of the Gmail connection, wherever it's offered: Add, Settings and Spending. */
+export function GmailLine({ onOpen }: { onOpen?: () => void }) {
+  const { navigate, notify } = useApp();
+  const gmail = useGmail(), [busy, setBusy] = useState(false);
+  if (!gmail.data) return gmail.error ? <ErrorState error={gmail.error} onRetry={gmail.reload} /> : <Skeleton h={70} />;
+  const l = gmailLine(gmail.data);
+  const go = async () => {
+    if (l.go === "open") { onOpen?.(); navigate("/invoices"); return; }
+    setBusy(true); try { await connectGmail(); } catch (e) { notify(errorCopy(e instanceof ApiError ? e.code : undefined)); setBusy(false); }
+  };
+  const body = <><span className={`mini-icon ${l.warn ? "warn" : ""}`}>{l.busy ? <Spinner size={20} /> : l.warn ? <MailX size={20} /> : gmail.data.email ? <MailCheck size={20} /> : <Mail size={20} />}</span>
+    <span className="row-main"><span className="row-title">{l.title}</span><span className="row-sub wrap">{l.sub}</span></span></>;
+  if (!l.go) return <div className="card row gm-line off">{body}</div>;
+  return <button className="card row gm-line" disabled={busy} onClick={go}>{body}{l.go === "connect" ? <span className="gm-line-cta">{busy ? <Spinner /> : l.warn ? "Reconnect" : "Connect"}</span> : <ChevronRight size={18} className="soft" />}</button>;
+}
+
 /** Connect, or fetch new invoices with the last run and its history. */
 export function GmailPanel() {
   const { notify } = useApp();
@@ -47,9 +69,9 @@ export function GmailPanel() {
   const g = gmail.data;
   if (gmail.error && !g) return <ErrorState error={gmail.error} onRetry={gmail.reload} />;
   if (!g) return <Skeleton h={120} />;
-  if (g.enabled === false && !g.email) return null;
+  if (g.enabled === false && !g.email) return <GmailLine />;
   const act = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); } catch (e) { notify(errorCopy(e instanceof ApiError ? e.code : undefined)); } setBusy(false); };
-  const connect = () => act(async () => { window.location.href = (await api.gmailConnect()).authUrl; });
+  const connect = () => act(connectGmail);
   const fetchNow = () => act(async () => { await api.gmailFetch(back === "" ? undefined : Number(back)); setBack(""); await gmail.reload(); });
   const off = g.state === "none" || g.state === "no_access" || g.state === "revoked", scanning = g.state === "scanning", last = g.lastRun;
   return <section className="card gmail" aria-label="Gmail">
@@ -136,15 +158,15 @@ export function InvoiceDetail({ id }: { id: string }) {
   const [forget, setForget] = useState(false);
   const i = inv.data;
   const facts = useMemo(() => (i ? rowsOf(i) : []), [i]);
-  const fillable = i && i.state === "read" && i.docType !== "refund" && !i.purchaseId && !i.duplicateOf && i.category !== "private" && !!i.facts.items?.length;
+  const fillable = i && canFill(i);
   return <div className="page narrow">
     <FlowHead title={i?.shop || "Invoice"} back="/invoices" />
     <ErrorState error={inv.error} onRetry={inv.reload} />
     {!i && !inv.error && <Skeleton h={220} />}
     {i && <>
       <section className="card gm-balance">
-        <span className="mini-icon gm-kind">{i.category ? <CategoryIcon name={i.category} size={20} /> : <DocIcon type={i.docType} size={20} />}</span>
-        <p className="micro">{i.docType === "refund" ? "Refund" : categoryName(i.docType ?? "invoice")} · {shortDay(i.date)}</p>
+        <span className="gm-kind"><ShopIcon face={i} doc={i.docType} size={52} /></span>
+        <p className="micro">{i.docType === "refund" ? "Refund" : categoryName(i.docType ?? "invoice")} · {fullWhen(i.at, i.date)}</p>
         <p className="gm-big">{i.local ? fmtLocal(i.local.amount, i.local.currency) : i.amountUsd6 ? fmtUsd6(i.amountUsd6) : "No amount yet"}</p>
         {i.amountUsd6 && i.local?.currency !== "USD" && <p className="sub">{fmtUsd6(i.amountUsd6)} at the rate on {shortDay(i.facts.fxDate ?? i.date)}</p>}
       </section>
@@ -154,7 +176,7 @@ export function InvoiceDetail({ id }: { id: string }) {
         {!!i.facts.items?.length && <section className="block"><p className="micro">Items</p><div className="card list">{i.facts.items.map((x, k) => <div key={k} className="row"><span className="row-main"><span className="row-title">{x.name}</span><span className="row-sub">{[x.brand, x.qty > 1 ? `${x.qty} of them` : ""].filter(Boolean).join(" · ")}</span></span>{x.lineTotal && i.local && <span className="row-value">{fmtLocal(x.lineTotal, i.local.currency)}</span>}</div>)}</div></section>}
         {!!facts.length && <section className="block"><p className="micro">Details</p><dl className="card gm-facts gm-pad">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>}
         <div className="dock">
-          {fillable && <button className="button primary full" onClick={() => setAsk({ kind: "match", ids: [i.messageId] })}>Fill my jars from this</button>}
+          {fillable && <button className="button primary full" onClick={() => setAsk({ kind: "match", ids: [i.messageId] })}>Fill my jars{(i.facts.items?.length ?? 0) > 1 ? ` from all ${i.facts.items!.length} items` : " from this"}</button>}
           {i.purchaseId && <button className="button primary full" onClick={() => navigate(`/add/${i.purchaseId}`)}>See where your share goes</button>}
           {(i.state === "read" || i.state === "check") && <button className={`button full ${i.state === "check" ? "primary" : "secondary"}`} onClick={() => setEdit(true)}>{i.state === "check" ? "Check and confirm" : "Correct something"}</button>}
           {/* shortcut: opens in the browser's first Gmail account; add the account picker if people use several */}
@@ -164,7 +186,7 @@ export function InvoiceDetail({ id }: { id: string }) {
       </>}
       <p className="fineprint">We keep these details, not the email.</p>
     </>}
-    <AiSheet scope={ask} title="Fill my jars" onClose={() => { setAsk(null); refreshAll(); }} />
+    <AiSheet scope={ask} title="Fill my jars" onClose={() => { setAsk(null); refreshAll(); }} onReview={() => navigate("/receipts/review")} />
     <Sheet open={forget} title="Forget this invoice?" onClose={() => setForget(false)}>
       <p className="sub">Its details leave Ownback and your insights. The email stays in your Gmail.</p>
       <div className="dock"><button className="button primary full" onClick={async () => { try { await api.invoiceForget(id); setForget(false); refreshAll(); notify("Forgotten"); back("/invoices"); } catch (e) { notify(errorCopy(e instanceof ApiError ? e.code : undefined)); } }}>Forget it</button>
@@ -204,10 +226,10 @@ export function GmailSettings() {
   const { notify, navigate } = useApp();
   const gmail = useApi<GmailState>("gmail", api.gmailState);
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
-  if (!gmail.data?.email) return null;
+  if (!gmail.data?.email) return <section className="block"><p className="micro">Gmail</p><GmailLine /></section>;
   const go = async (forget: boolean) => { setBusy(true); try { await api.gmailDisconnect(forget); setOpen(false); refreshAll(); notify("Gmail disconnected"); } catch (e) { notify(errorCopy(e instanceof ApiError ? e.code : undefined)); } setBusy(false); };
   return <section className="block"><p className="micro">Gmail</p><div className="card list">
-    <button className="row" onClick={() => navigate("/invoices")}><span className="mini-icon"><Mail size={18} /></span><span className="row-main"><span className="row-title">{gmail.data.email}</span><span className="row-sub">Read-only</span></span></button>
+    <button className="row" onClick={() => navigate("/invoices")}><span className={`mini-icon ${gmail.data.state === "revoked" ? "warn" : ""}`}>{gmail.data.state === "revoked" ? <MailX size={18} /> : <Mail size={18} />}</span><span className="row-main"><span className="row-title">{gmail.data.email}</span><span className="row-sub">{gmail.data.state === "revoked" ? "Disconnected by Google. Open to reconnect" : `${gmailLine(gmail.data).title} · read-only`}</span></span><ChevronRight size={18} className="soft" /></button>
     <button className="row" onClick={() => setOpen(true)}><span className="row-main row-title bad-text">Disconnect Gmail</span></button>
   </div>
     <Sheet open={open} title="Disconnect Gmail?" onClose={() => setOpen(false)}>

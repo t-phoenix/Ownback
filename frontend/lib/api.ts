@@ -62,8 +62,10 @@ const send = <T,>(method: string, p: string, body?: unknown, idempotent = false)
 
 export type Me = { id: string; authKind: "privy" | "seed"; email?: string; displayName: string; evmAddress?: string; solAddress?: string; referralCode: string; onboarded: boolean; rewards?: boolean; loans?: boolean };
 export type Balance = { totalUsd6: Usd6; byType: { stocksCommodities: Usd6; stablecoins: Usd6; crypto: Usd6 }; stale: boolean; pricesAt: string; usdc: { freeUsd6: Usd6; inJarsUsd6: Usd6; arrivingUsd6: Usd6 }; loansOwedUsd6?: Usd6 };
-export type ReceiptStatus = "bought" | "in_jar" | "needs_review" | "fallback";
-export type ReceiptRow = { id: string; shop: string; item: string; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6; icon?: string; category?: string };
+export type ReceiptStatus = "bought" | "in_jar" | "needs_review" | "to_confirm" | "skipped" | "fallback";
+/** A shop as shown: its proper name, its logo when we have one, and a category id to draw when we don't. */
+export type ShopFace = { shop: string; brand?: string; logo?: string; kind?: string };
+export type ReceiptRow = ShopFace & { id: string; item: string; /** How many products are on it. */ items?: number; source?: string; addedAt?: string; /** The purchase (or Gmail invoice) this one repeats. */ copyOf?: string; copyOfInvoice?: boolean; local: { amount: string; currency: string }; amountUsd6: Usd6; date: string; status: ReceiptStatus; investUsd6: Usd6; icon?: string; category?: string };
 export type Price = { usd6PerUnit: Usd6; at: string; source: string };
 export type HoldingRow = { assetId: string; name: string; icon?: string; subtitle: string; qty?: string; token?: string; chain?: string; issuer?: string; valueUsd6: Usd6; price?: Price; freeQty?: string; lockedQty?: string };
 export type Home = { balance: Balance; stats: { receipts: number; spendingUsd6: Usd6; inJarsUsd6: Usd6 }; topHoldings: HoldingRow[]; recentReceipts: ReceiptRow[]; nextBuy: { at: string; readyJars: number } };
@@ -146,8 +148,10 @@ export type DetailField = "merchant" | "date" | "currency" | "total" | "items";
 /** D43/D45: one token of a company; each token is its own asset. Stats are display only. */
 export type VenueStat = { assetId: string; symbol: string; issuer: string; icon?: string; tradable: boolean; feeBps: number | null; priceUsd6?: Usd6; mcapUsd6?: Usd6; volume24hUsd6?: Usd6; liquidityUsd6?: Usd6; gapBps?: number; exchanges?: number; thin?: boolean };
 export type JuryRow = { name: string; ticker?: string; role?: string; why: string; agree: number; of: number; status: "buyable" | "tokenized_unverified" | "not_onchain" | "private"; assetId?: string; symbol?: string; venues?: VenueStat[] };
-export type Analysis = { productType: "physical" | "digital" | "service" | "cpg" | null; category: string | null; parent: JuryRow | null; enablers: JuryRow[]; commodities: JuryRow[]; jurors: { model: string; persona: string; ok: boolean }[]; cached: boolean };
+export type Analysis = { productType: "physical" | "digital" | "service" | "cpg" | null; category: string | null; parent: JuryRow | null; enablers: JuryRow[]; commodities: JuryRow[]; /** A receipt with several products: what each one matched. */ products?: { name: string; qty: number; weight: number; parent: JuryRow | null; enablers: JuryRow[]; commodities: JuryRow[] }[]; jurors: { model: string; persona: string; ok: boolean }[]; cached: boolean };
 export type Purchase = { id: string; status: PurchaseStatus; source: string; steps: ReadStep[]; receipt?: { shop: string; place?: string; date: string; items: string[]; local: { amount: string; currency: string }; fxRate: string; amountUsd6: Usd6 }; details?: Partial<PurchaseDetails> & { missing?: DetailField[] }; analysis?: Analysis; investUsd6?: Usd6; rateBps?: number; split?: { maker: number; behind: number; materials: number }; allocations: Allocation[]; ogRequestIds: string[]; readError?: ReadError; limit?: { usedUsd6: Usd6; capUsd6: Usd6; leftUsd6: Usd6 } };
+/** One purchase waiting for the user's OK. */
+export type PendingPurchase = Purchase & { face: ShopFace; items: number };
 export type Receipts = { stats: { count: number; spentUsd6: Usd6; putToWorkUsd6: Usd6 }; groups: { month: string; rows: ReceiptRow[] }[]; nextCursor: string | null };
 export type ActivityCategory = "receipt" | "buy" | "sell" | "funds" | "send" | "move" | "loan" | "reward" | "rules" | "notice";
 /** `amountUsd6` is signed for the wallet ("-" went out); on a receipt it is the purchase price. */
@@ -160,16 +164,16 @@ export type DepositWatch = { checkedAt: string; deposit?: { id: string; chain: s
 export type GmailRun = { id: string; kind: "first" | "new" | "older"; status: "running" | "done" | "stopped" | "failed"; from: string; to: string; checked: number; found: number; startedAt: string; finishedAt?: string; error?: "revoked" | "google_busy" | "ours" };
 export type GmailState = { state: "none" | "no_access" | "scanning" | "found" | "caught_up" | "revoked"; enabled?: boolean; email?: string; counts?: { waiting: number; toCheck: number; read: number; filtered?: number }; lastRun?: GmailRun; coveredFrom?: string };
 export type InvoiceState = "found" | "queued" | "read" | "check" | "failed" | "ignored";
-export type InvoiceRow = { messageId: string; /** The sender's domain. */ from?: string | null; shop: string; summary: string; docType: string | null; date: string; state: InvoiceState; local?: { amount: string; currency: string }; amountUsd6?: Usd6; category?: string; checkReason?: string; duplicateOf?: string; purchaseId?: string };
+export type InvoiceRow = ShopFace & { messageId: string; /** The sender's domain. */ from?: string | null; /** When it was sent, to the minute. */ at?: string; items?: number; summary: string; docType: string | null; date: string; state: InvoiceState; local?: { amount: string; currency: string }; amountUsd6?: Usd6; category?: string; checkReason?: string; duplicateOf?: string; purchaseId?: string };
 export type InvoiceFacts = { legalName?: string | null; subtotal?: string | null; tax?: string | null; taxType?: string | null; sellerTaxId?: string | null; shipping?: string | null; discount?: string | null; tip?: string | null; payMethod?: string | null; trialEndsOn?: string | null; deliveryOn?: string | null; billingPeriod?: string | null; every?: string | null; fxRate?: string; fxDate?: string; items?: { name: string; brand?: string | null; qty: number; lineTotal?: string | null }[] };
 export type Invoice = InvoiceRow & { senderDomain: string | null; senderOk: boolean | null; receivedAt?: string; payStatus: string | null; orderNo: string | null; invoiceNo: string | null; dueOn: string | null; renewsOn: string | null; returnBy: string | null; facts: InvoiceFacts };
 export type InvoiceFix = { shop: string; total: string; currency: string; date: string; category: string };
 export type AiScope = { kind: "read" | "match" | "explain"; ids?: string[]; from?: string; to?: string };
-export type AiQuote = { kind: AiScope["kind"]; count: number; estUsd6: Usd6; maxUsd6: Usd6; creditUsd6: Usd6; shortUsd6: Usd6; payUsd6: Usd6 };
+export type AiQuote = { kind: AiScope["kind"]; count: number; products?: number; estUsd6: Usd6; maxUsd6: Usd6; creditUsd6: Usd6; shortUsd6: Usd6; payUsd6: Usd6 };
 export type AiJob = { id: string; kind: AiScope["kind"]; status: "running" | "done" | "stopped" | "failed"; total: number; done: number; failed: number; spentUsd6: Usd6; maxUsd6: Usd6 };
 export type AiCredit = { availableUsd6: Usd6; reservedUsd6: Usd6; canPay: boolean; feeBps: number; minUsd6: Usd6; maxUsd6: Usd6; covers: { read: number; match: number }; job?: AiJob; history: { id: string; kind: "grant" | "topup" | "fee" | "charge" | "refund"; usd6: string; at: string; txHash?: string }[] };
-type Soon = { id: string; shop: string; on: string; usd6?: Usd6 };
-export type Insights = { from: string; to: string; step: "day" | "week" | "month"; spentUsd6: string; previousUsd6: string; previousFrom: string; previousTo: string; purchases: number; refundsUsd6: string; taxUsd6: string; series: { on: string; usd6: string }[]; categories: { name: string; usd6: string; count: number }[]; shops: { name: string; usd6: string; count: number }[]; products: { name: string; qty: number }[]; renewals: Soon[]; returns: Soon[]; due: Soon[]; toCheck: number; unread: number; note?: { summary: string; points: string[]; at: string } };
+type Soon = ShopFace & { id: string; on: string; usd6?: Usd6 };
+export type Insights = { from: string; to: string; step: "day" | "week" | "month"; spentUsd6: string; previousUsd6: string; previousFrom: string; previousTo: string; purchases: number; refundsUsd6: string; taxUsd6: string; series: { on: string; usd6: string }[]; categories: { name: string; usd6: string; count: number }[]; shops: { name: string; usd6: string; count: number; category?: string; brand?: string; logo?: string }[]; products: { name: string; qty: number; orders: number }[]; copies: number; renewals: Soon[]; returns: Soon[]; due: Soon[]; toCheck: number; unread: number; note?: { summary: string; points: string[]; at: string } };
 
 /* D49 loans: Usd6 strings, LTVs and rates in basis points. */
 export type LoanHealth = "safe" | "watch" | "at_risk";
@@ -317,6 +321,11 @@ export const api = {
   moveProgress: (moveId: string) => get<MoveProgress>(`/moves/${moveId}`),
   sellProgress: (sellId: string) => get<SellProgress>(`/sells/${sellId}`),
   receipts: (filter = "all") => get<Receipts>(`/receipts?filter=${filter}`),
+  /** Takes a purchase out. Money already in jars stays there. */
+  receiptDelete: (id: string) => send<void>("DELETE", `/receipts/${id}`),
+  /** "Keep both": this one isn't a copy. */
+  receiptKeep: (id: string) => send<void>("POST", `/receipts/${id}/keep`),
+  pending: () => get<{ items: PendingPurchase[] }>("/purchases/pending"),
   walletSendArcSent: (txHash: string) => send<void>("POST", "/wallet/send/arc/sent", { txHash }),
   activity: () => get<Activity>("/activity"),
   rules: () => get<Rules>("/rules"),
@@ -329,6 +338,8 @@ export const api = {
   /** Looks for new invoices now. `months` looks further back (0 = everything). */
   gmailFetch: (months?: number) => send<{ run: GmailRun }>("POST", "/gmail/scan", months === undefined ? {} : { months }),
   gmailStop: () => send<void>("DELETE", "/gmail/scan"),
+  /** Looks up printed totals, up to 40 emails a call; call again while `left` is above 0. */
+  gmailAmounts: () => send<{ checked: number; found: number; left: number }>("POST", "/gmail/amounts"),
   gmailRuns: () => get<{ runs: GmailRun[] }>("/gmail/runs"),
   gmailDisconnect: (forget: boolean) => send<void>("DELETE", `/gmail?facts=${forget ? "delete" : "keep"}`),
   invoices: (o: { state: "all" | "found" | "read" | "check" | "filtered"; q?: string; from?: string; to?: string; before?: string; limit?: number }) => get<{ items: InvoiceRow[]; nextBefore?: string }>(`/gmail/invoices?${new URLSearchParams({ state: o.state, ...(o.q ? { q: o.q } : {}), ...(o.from ? { from: o.from } : {}), ...(o.to ? { to: o.to } : {}), ...(o.before ? { before: o.before } : {}), limit: String(o.limit ?? 100) })}`),

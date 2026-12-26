@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getSql } from '../db/client.js';
 import { ApiError } from '../shared/errors.js';
 import { jsonError, requireCsrf, requireUser } from '../lib/http.js';
-import { confirmTopup, credit, endJob, feeBps, MAX_TOPUP, MIN_TOPUP, PRICE, startJob, topupFor, treasury, type JobKind } from '../lib/credit.js';
+import { confirmTopup, credit, endJob, feeBps, MAX_TOPUP, MIN_TOPUP, PRICE, startJob, topupFor, treasury, unitsFor, type JobKind } from '../lib/credit.js';
 import { mockChain } from '../lib/env.js';
 import { arcUsdcBalance } from '../lib/buy-pipeline.js';
 import { requireGmail } from '../lib/gmail/google.js';
@@ -20,25 +20,25 @@ const Scope = z.object({ kind: z.enum(['read', 'match', 'explain']), ids: z.arra
   .refine((s) => s.kind !== 'explain' || (s.from && s.to && s.from <= s.to));
 
 /** Turns "these ones" or "everything in March" into the rows a job may really work on. */
-async function resolve(userId: string, s: z.infer<typeof Scope>): Promise<string[]> {
-  if (s.kind === 'explain') return [];
+async function resolve(userId: string, s: z.infer<typeof Scope>): Promise<{ ids: string[]; units: number; products: number }> {
+  if (s.kind === 'explain') return { ids: [], units: 1, products: 0 };
   const sql = getSql();
-  const rows = await sql<{ id: string }[]>`SELECT message_id AS id FROM gmail_messages WHERE user_id = ${userId}::uuid
+  const rows = await sql<{ id: string; n: number }[]>`SELECT message_id AS id, jsonb_array_length(COALESCE(facts->'items', '[]'::jsonb)) AS n FROM gmail_messages WHERE user_id = ${userId}::uuid
     AND ${s.kind === 'read' ? sql`read_state IN ('found', 'failed')` : sql`read_state = 'read' AND purchase_id IS NULL AND duplicate_of IS NULL AND doc_type <> 'refund' AND category <> 'private' AND amount_local > 0 AND jsonb_array_length(COALESCE(facts->'items', '[]'::jsonb)) > 0`}
     ${s.ids ? sql`AND message_id = ANY(${s.ids})` : sql``} ${s.from ? sql`AND sent_on >= ${s.from}::date` : sql``} ${s.to ? sql`AND sent_on <= ${s.to}::date` : sql``}
     ORDER BY sent_at DESC LIMIT ${MAX_ITEMS[s.kind]}`;
-  return rows.map((r) => r.id);
+  return { ids: rows.map((r) => r.id), units: rows.reduce((t, r) => t + unitsFor(s.kind, r.n), 0), products: rows.reduce((t, r) => t + r.n, 0) };
 }
-async function quote(userId: string, kind: JobKind, count: number) {
-  const n = BigInt(count), max = PRICE[kind].max * n, { available } = await credit(userId), short = max > available ? max - available : 0n;
-  return { kind, count, estUsd6: (PRICE[kind].est * n).toString(), maxUsd6: max.toString(), creditUsd6: available.toString(), shortUsd6: short.toString(), payUsd6: topupFor(short).toString() };
+async function quote(userId: string, kind: JobKind, r: { ids: string[]; units: number; products: number }) {
+  const n = BigInt(r.units), count = kind === 'explain' ? 1 : r.ids.length, max = PRICE[kind].max * n, { available } = await credit(userId), short = max > available ? max - available : 0n;
+  return { kind, count, ...(kind === 'match' ? { products: r.products } : {}), estUsd6: (PRICE[kind].est * n).toString(), maxUsd6: max.toString(), creditUsd6: available.toString(), shortUsd6: short.toString(), payUsd6: topupFor(short).toString() };
 }
 
 aiRoutes.post('/ai/quote', async (c) => {
   try {
     requireCsrf(c);
     const user = await requireUser(c), s = Scope.parse(await c.req.json());
-    return c.json(await quote(user.id, s.kind, s.kind === 'explain' ? 1 : (await resolve(user.id, s)).length));
+    return c.json(await quote(user.id, s.kind, await resolve(user.id, s)));
   } catch (e) { return jsonError(c, bad(e)); }
 });
 
@@ -55,7 +55,7 @@ aiRoutes.post('/ai/jobs', async (c) => {
       const [conn] = await getSql()<{ state: string }[]>`SELECT state FROM gmail_connections WHERE user_id = ${user.id}::uuid`;
       if (!conn || conn.state === 'revoked') throw new ApiError('GMAIL_REVOKED');
     }
-    const id = await startJob(user.id, s.kind, { ids: await resolve(user.id, s), from: s.from, to: s.to, agreedMax: BigInt(maxUsd6) });
+    const id = await startJob(user.id, s.kind, { ...(await resolve(user.id, s)), from: s.from, to: s.to, agreedMax: BigInt(maxUsd6) });
     setImmediate(() => void runJob(id).catch((e) => console.error('ai job failed', id, (e as Error).name)));
     return c.json({ jobId: id });
   } catch (e) { return jsonError(c, bad(e)); }

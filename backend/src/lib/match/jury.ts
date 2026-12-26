@@ -6,9 +6,9 @@
 import { getSql } from '../../db/client.js';
 import { getCatalogCompany } from '../registry/catalog.js';
 import { healthyJuryModels, OG_MODELS, type OgModelConfig } from '../og/models.js';
-import { JUDGE, JUROR, JUROR_PERSONAS, UNDERSTAND } from '../og/prompts.js';
+import { BASKET, JUDGE, JUROR, JUROR_PERSONAS, UNDERSTAND } from '../og/prompts.js';
 import { chatJson } from '../og/runs.js';
-import { Ballot, Understanding, Verdict } from '../og/schemas.js';
+import { Ballot, BasketBallot, Understanding, Verdict } from '../og/schemas.js';
 import { lookupProductGraph, type ProductRow } from './graph.js';
 import { normName, rowKey } from './resolve.js';
 
@@ -201,6 +201,40 @@ export async function runJury(purchaseId: string | null, p: ProductInput, hooks:
   merged = applyAgreement(merged, ballots);
   await step('judge', 'done');
   return { understanding, ...merged, jurors, requestIds, source: 'jury' };
+}
+
+export const BASKET_SIZE = 10;
+const basketKey = (p: ProductInput) => `basket:${productKey(p)}`;
+
+/**
+ * Every product on one receipt. Known ones come from the cache; the rest go to the three jurors, ten at a time, and their votes are counted per product.
+ * null = nobody could say. Throws only if nothing at all came back.
+ */
+export async function runBasket(purchaseId: string | null, products: ProductInput[]): Promise<{ verdicts: (JuryVerdict | null)[]; jurors: JuryVerdict['jurors']; cached: number }> {
+  const verdicts: (JuryVerdict | null)[] = await Promise.all(products.map(async (p) => (await getCachedVerdict(productKey(p)).catch(() => null)) ?? (await getCachedVerdict(basketKey(p)).catch(() => null))));
+  const open = products.flatMap((p, i) => (verdicts[i] ? [] : [{ p, i }])), cached = products.length - open.length;
+  if (!open.length) return { verdicts, jurors: verdicts[0]!.jurors, cached };
+  const lineup = await jurorLineup(), ok = lineup.map(() => false);
+  const groups = Array.from({ length: Math.ceil(open.length / BASKET_SIZE) }, (_, g) => open.slice(g * BASKET_SIZE, (g + 1) * BASKET_SIZE));
+  await Promise.all(groups.map(async (group) => {
+    const list = group.map(({ p }, k) => `${k + 1}. ${[p.name, p.model].filter(Boolean).join(' ')} | brand: ${p.brand ?? 'unknown'}${p.category ? ` | ${p.category}` : ''}`.replace(/\s+/g, ' ').slice(0, 240)).join('\n');
+    const answers = await Promise.allSettled(lineup.map(({ model, persona }) => chatJson({
+      purchaseId, job: 'jury', model, promptVersion: BASKET.version, json: true, maxTokens: 7_000, timeoutMs: 150_000,
+      messages: [{ role: 'system', content: BASKET.system(persona) }, { role: 'user', content: `SOLD BY: ${group[0]!.p.merchant ?? 'unknown'}\nPRODUCTS:\n${list}` }],
+      parse: (r) => BasketBallot.parse(r),
+    })));
+    answers.forEach((a, j) => { if (a.status === 'fulfilled') ok[j] = true; });
+    await Promise.all(group.map(async ({ p, i }, k) => {
+      const votes = answers.map((a) => (a.status === 'fulfilled' ? a.value.value.get(k + 1) : undefined)), ballots = votes.filter((b): b is Ballot => !!b);
+      if (!ballots.length) { const seed = await seedVerdict(p); verdicts[i] = seed && { ...seed, enablers: seed.enablers.slice(0, 3), commodities: seed.commodities.slice(0, 2) }; return; }
+      const m = applyAgreement(mergeBallots(ballots), ballots);
+      const v = { understanding: null, parent: m.parent, enablers: m.enablers.slice(0, 3), commodities: m.commodities.slice(0, 2), jurors: lineup.map(({ model, persona }, j) => ({ model: model.id, persona, ok: !!votes[j] })) };
+      verdicts[i] = v;
+      if (ballots.length >= 2) await putCachedVerdict(basketKey(p), p.name.slice(0, 200), v).catch(() => {});
+    }));
+  }));
+  if (verdicts.every((v) => !v)) throw new Error('jury_failed');
+  return { verdicts, jurors: lineup.map(({ model, persona }, j) => ({ model: model.id, persona, ok: ok[j]! })), cached };
 }
 
 // ---- cache (product_analyses) ----

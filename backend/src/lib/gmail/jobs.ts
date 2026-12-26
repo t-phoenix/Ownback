@@ -2,7 +2,7 @@
 import { getSql } from '../../db/client.js';
 import { ApiError } from '../../shared/errors.js';
 import { recentlyActive } from '../activity.js';
-import { endJob, settleItem, type JobKind } from '../credit.js';
+import { endJob, settleItem, unitsFor, type JobKind } from '../credit.js';
 import { decimalToCents, localCentsToUsd6, rateToScaled, usdRate } from '../fx.js';
 import { newId } from '../ids.js';
 import { explain } from '../insights.js';
@@ -77,7 +77,7 @@ async function readOne(job: Job, id: string): Promise<boolean> {
   return true;
 }
 
-/** Runs the same private jury a snapped receipt gets. The result waits on the normal Confirm screen; nothing is saved to a jar here. */
+/** Runs the same private jury a snapped receipt gets, on every product. The result waits on the normal Confirm screen; nothing is saved to a jar here. */
 async function matchOne(job: Job, id: string): Promise<boolean> {
   const sql = getSql();
   const [m] = await sql<{ shop: string | null; sent_on: string; amount_local: string; currency: string; facts: { items: { name: string }[] }; purchase_id: string | null }[]>`
@@ -96,7 +96,7 @@ async function matchOne(job: Job, id: string): Promise<boolean> {
   const runs = await sql<{ n: string }[]>`UPDATE ai_runs SET job_id = ${job.id}::uuid, user_id = ${job.user_id}::uuid WHERE purchase_id = ${pid}::uuid RETURNING COALESCE(cost_usd6, 0)::text AS n`;
   const cost = runs.reduce((n, r) => n + BigInt(r.n), 0n);
   const ok = out.status !== 'read_failed' && out.status !== 'needs_details';
-  const saved = ok && (await settleItem(job.id, id, cost, true, async (tx) => { await tx`UPDATE gmail_messages SET purchase_id = ${pid}::uuid, status = 'matched' WHERE user_id = ${job.user_id}::uuid AND message_id = ${id}`; }));
+  const saved = ok && (await settleItem(job.id, id, cost, true, async (tx) => { await tx`UPDATE gmail_messages SET purchase_id = ${pid}::uuid, status = 'matched' WHERE user_id = ${job.user_id}::uuid AND message_id = ${id}`; }, unitsFor('match', items.length)));
   if (!saved) await sql`DELETE FROM purchases WHERE id = ${pid}::uuid AND status <> 'saved'`;
   return ok || skip(false);
 }
@@ -131,7 +131,7 @@ export async function runJob(id: string): Promise<void> {
       if (bad >= 5) stopped = true; // the AI or Gmail is down: give the rest of the money back
     }
   };
-  await Promise.all(Array.from({ length: job.kind === 'read' ? 4 : 1 }, worker));
+  await Promise.all(Array.from({ length: job.kind === 'read' ? 4 : 2 }, worker));
   await endJob(id, stopped || bad >= job.total ? 'failed' : 'done');
 }
 

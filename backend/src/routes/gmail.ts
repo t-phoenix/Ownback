@@ -1,11 +1,14 @@
 /** Gmail: connect, fetch new invoices by hand, run history, and the list (docs/22). Emails are never stored; reading them is a paid job in routes/ai.ts. */
 import { Hono } from 'hono';
+import type { TransactionSql } from 'postgres';
 import { z } from 'zod';
 import { getSql } from '../db/client.js';
+import { categoryOf, shopFace } from '../shared/brands.js';
 import { ApiError } from '../shared/errors.js';
 import { jsonError, requireCsrf, requireUser } from '../lib/http.js';
 import { grantOnce } from '../lib/credit.js';
 import { decimalToCents, localCentsToUsd6, rateToScaled, usdRate } from '../lib/fx.js';
+import { findAmounts } from '../lib/gmail/amounts.js';
 import { CATEGORIES } from '../lib/gmail/facts.js';
 import { runJson, startFetch, stopFetch, type Run } from '../lib/gmail/fetch.js';
 import { connectUrl, disconnect, finishConnect, gmailEnabled, readState, requireGmail } from '../lib/gmail/google.js';
@@ -86,7 +89,7 @@ gmailRoutes.get('/gmail/runs', async (c) => {
 type Msg = { message_id: string; sender_domain: string | null; sender_name: string | null; sender_ok: boolean | null; sent_at: Date | null; doc_type: string | null; read_state: string; check_reason: string | null; shop: string | null; summary: string | null; category: string | null; amount_local: string | null; currency: string | null; amount_usd6: string | null; sent_on: string; pay_status: string | null; order_no: string | null; invoice_no: string | null; due_on: string | null; renews_on: string | null; return_by: string | null; duplicate_of: string | null; purchase_id: string | null; status: string; facts: Record<string, unknown> | null };
 const COLS = 'message_id, sender_domain, sender_name, sender_ok, sent_at, doc_type, read_state, check_reason, shop, summary, category, amount_local::text, currency, amount_usd6::text, sent_on::text, pay_status, order_no, invoice_no, due_on::text, renews_on::text, return_by::text, duplicate_of, purchase_id, status, facts';
 const row = (m: Msg) => ({
-  messageId: m.message_id, shop: m.shop ?? m.sender_name ?? m.sender_domain ?? '', summary: m.summary ?? '', docType: m.doc_type, date: m.sent_on, state: m.read_state, from: m.sender_domain, status: m.status,
+  messageId: m.message_id, ...shopFace(m.shop ?? m.sender_name ?? m.sender_domain, m.sender_domain), ...(m.sent_at ? { at: m.sent_at.toISOString() } : {}), items: ((m.facts?.items as unknown[] | undefined) ?? []).length, summary: m.summary ?? '', kind: m.category ?? categoryOf(shopFace(m.shop ?? m.sender_name, m.sender_domain).shop, m.summary), docType: m.doc_type, date: m.sent_on, state: m.read_state, from: m.sender_domain, status: m.status,
   ...(m.amount_local && m.currency ? { local: { amount: m.amount_local, currency: m.currency } } : {}), ...(m.amount_usd6 ? { amountUsd6: m.amount_usd6 } : {}),
   ...(m.category ? { category: m.category } : {}), ...(m.check_reason && m.check_reason !== 'kept' ? { checkReason: m.check_reason } : {}), ...(m.duplicate_of ? { duplicateOf: m.duplicate_of } : {}), ...(m.purchase_id ? { purchaseId: m.purchase_id } : {}),
 });
@@ -105,7 +108,26 @@ gmailRoutes.get('/gmail/invoices', async (c) => {
   } catch (e) { return jsonError(c, bad(e)); }
 });
 
-const FORGET = "read_state = 'ignored', check_reason = NULL, sender_domain = NULL, sender_name = NULL, shop = NULL, summary = NULL, category = NULL, amount_local = NULL, currency = NULL, amount_usd6 = NULL, sent_on = NULL, pay_status = NULL, order_no = NULL, invoice_no = NULL, due_on = NULL, renews_on = NULL, return_by = NULL, facts = NULL";
+/** Finds the printed totals of up to 40 unread invoices a call; the app calls again while `left` is above 0. */
+const looking = new Set<string>();
+gmailRoutes.post('/gmail/amounts', async (c) => {
+  try {
+    requireCsrf(c);
+    const user = await requireUser(c);
+    requireGmail();
+    if (looking.has(user.id)) throw new ApiError('RATE_LIMITED', { retryAfterMs: 5_000 });
+    looking.add(user.id);
+    try { return c.json(await findAmounts(user.id)); } finally { looking.delete(user.id); }
+  } catch (e) { return jsonError(c, bad(e)); }
+});
+
+const FORGET = "read_state = 'ignored', check_reason = NULL, sender_domain = NULL, sender_name = NULL, shop = NULL, summary = NULL, category = NULL, amount_local = NULL, currency = NULL, amount_usd6 = NULL, sent_on = NULL, pay_status = NULL, order_no = NULL, invoice_no = NULL, due_on = NULL, renews_on = NULL, return_by = NULL, facts = NULL, duplicate_of = NULL, purchase_id = NULL";
+/** Before these rows are forgotten (or stop matching), the oldest copy of each takes its place, so the purchase still counts, once. */
+async function passOn(tx: TransactionSql, userId: string, ids: string[]) {
+  await tx`WITH heir AS (SELECT DISTINCT ON (duplicate_of) duplicate_of AS old, message_id AS id FROM gmail_messages WHERE user_id = ${userId}::uuid AND duplicate_of = ANY(${ids}) AND NOT message_id = ANY(${ids}) ORDER BY duplicate_of, sent_at, message_id)
+    UPDATE gmail_messages m SET duplicate_of = NULLIF(h.id, m.message_id), purchase_id = CASE WHEN h.id = m.message_id THEN COALESCE(m.purchase_id, o.purchase_id) ELSE m.purchase_id END
+    FROM heir h JOIN gmail_messages o ON o.user_id = ${userId}::uuid AND o.message_id = h.old WHERE m.user_id = ${userId}::uuid AND m.duplicate_of = h.old AND NOT m.message_id = ANY(${ids})`;
+}
 /**
  * Tidying many rows at once. `remove` and `hide_sender` only move unread rows to "Filtered out"; `undo` takes that back; `restore` also tells later
  * fetches to trust the sender; `forget` wipes what we kept. Rows being read right now are never touched. Answers with the rows it changed.
@@ -122,6 +144,7 @@ gmailRoutes.post('/gmail/invoices/bulk', async (c) => {
       if (action === 'remove') return tx<{ id: string }[]>`UPDATE gmail_messages SET read_state = 'ignored', check_reason = 'removed' WHERE ${mine} AND ${picked} AND read_state IN ('found', 'failed') RETURNING message_id AS id`;
       if (action === 'hide_sender') return tx<{ id: string }[]>`UPDATE gmail_messages m SET read_state = 'ignored', check_reason = 'hidden_sender' WHERE ${mine} AND read_state IN ('found', 'failed') AND ${sameSender} RETURNING message_id AS id`;
       if (action === 'undo') return tx<{ id: string }[]>`UPDATE gmail_messages SET read_state = 'found', check_reason = NULL WHERE ${mine} AND ${picked} AND read_state = 'ignored' AND check_reason IN ('removed', 'hidden_sender') RETURNING message_id AS id`;
+      if (action === 'forget') await passOn(tx, user.id, (await tx<{ id: string }[]>`SELECT message_id AS id FROM gmail_messages WHERE ${mine} AND ${picked} AND read_state <> 'queued'`).map((r) => r.id));
       if (action === 'forget') return tx<{ id: string }[]>`UPDATE gmail_messages SET ${tx.unsafe(FORGET)} WHERE ${mine} AND ${picked} AND read_state <> 'queued' RETURNING message_id AS id`;
       await tx`UPDATE gmail_messages m SET check_reason = 'removed' WHERE ${mine} AND check_reason = 'hidden_sender' AND ${sameSender}`; // the sender is welcome again
       return tx<{ id: string }[]>`UPDATE gmail_messages SET read_state = 'found', check_reason = 'kept' WHERE ${mine} AND ${picked} AND read_state = 'ignored' AND check_reason IS NOT NULL RETURNING message_id AS id`;
@@ -151,9 +174,15 @@ gmailRoutes.patch('/gmail/invoices/:id', async (c) => {
     if (m.read_state !== 'read' && m.read_state !== 'check') throw new ApiError('VALIDATION', { reason: 'not_read_yet' });
     if (decimalToCents(b.total) <= 0n) throw new ApiError('VALIDATION', { reason: 'total' });
     const fx = await usdRate(b.currency, b.date).catch(() => { throw new ApiError('VALIDATION', { reason: 'no_fx' }); });
-    await getSql()`UPDATE gmail_messages SET shop = ${b.shop}, amount_local = ${b.total}::numeric, currency = ${b.currency}, sent_on = ${b.date}::date, category = ${b.category}, read_state = 'read', check_reason = NULL,
-      amount_usd6 = ${localCentsToUsd6(decimalToCents(b.total), rateToScaled(fx.rate)).toString()}::bigint, facts = COALESCE(facts, '{}'::jsonb) || ${getSql().json({ corrected: true, fxRate: fx.rate, fxDate: fx.date })}
+    // A different total is a different purchase: it stops being a copy, and its own copies stop following it.
+    const same = m.currency === b.currency && m.amount_local !== null && decimalToCents(m.amount_local) === decimalToCents(b.total);
+    await getSql().begin(async (tx) => {
+    if (!same) await passOn(tx, user.id, [id]);
+    await tx`UPDATE gmail_messages SET shop = ${b.shop}, amount_local = ${b.total}::numeric, currency = ${b.currency}, sent_on = ${b.date}::date, category = ${b.category}, read_state = 'read', check_reason = NULL,
+      amount_usd6 = ${localCentsToUsd6(decimalToCents(b.total), rateToScaled(fx.rate)).toString()}::bigint, facts = COALESCE(facts, '{}'::jsonb) || ${tx.json({ corrected: true, fxRate: fx.rate, fxDate: fx.date })}
+      ${same ? tx`` : tx`, duplicate_of = NULL`}
       WHERE user_id = ${user.id}::uuid AND message_id = ${id}`;
+    });
     return c.json(detail(await load(user.id, id)));
   } catch (e) { return jsonError(c, bad(e)); }
 });
@@ -162,7 +191,8 @@ gmailRoutes.delete('/gmail/invoices/:id', async (c) => {
   try {
     requireCsrf(c);
     const user = await requireUser(c);
-    await getSql()`UPDATE gmail_messages SET ${getSql().unsafe(FORGET)} WHERE user_id = ${user.id}::uuid AND message_id = ${c.req.param('id')}`;
+    const id = c.req.param('id');
+    await getSql().begin(async (tx) => { await passOn(tx, user.id, [id]); await tx`UPDATE gmail_messages SET ${tx.unsafe(FORGET)} WHERE user_id = ${user.id}::uuid AND message_id = ${id}`; });
     return c.body(null, 204);
   } catch (e) { return jsonError(c, e); }
 });

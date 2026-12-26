@@ -70,6 +70,25 @@ export function doubt(r: EmailRead, text: string, senderOk: boolean): Check | nu
   return r.confidence < 0.7 ? 'unsure' : null;
 }
 
+const MONEY = String.raw`(?:(₹|rs\b\.?|inr|us\$|\$|usd|€|eur|£|gbp)\s*)?(\d[\d.,'’]*\d|\d)(?:\s*(₹|(?:inr|usd|eur|gbp)\b|€|£)(?!\s*\d))?`;
+const CODE: Record<string, string> = { '₹': 'INR', rs: 'INR', 'rs.': 'INR', inr: 'INR', 'us$': 'USD', $: 'USD', usd: 'USD', '€': 'EUR', eur: 'EUR', '£': 'GBP', gbp: 'GBP' };
+/** Strongest wording first. "Subtotal", "total savings" and "total items" never match. */
+const TOTALS = ['(?:grand|order|invoice|bill|net) total(?: \\(?incl[^)\\n]{0,24}\\)?)?', '(?:total|amount|you) (?:paid|charged|payable|due)', '(?:total|bill|invoice|net) amount', '(?<!sub[ -]?)(?<!\\w)total'].map((w) => new RegExp(`${w}[\\s:|\\-–]{0,12}${MONEY}`, 'gi'));
+/** The total printed in an email, found by code, no AI: only when it stands next to the word "total" and has a currency. Null when unsure. */
+export function printedTotal(text: string): { total: string; currency: string } | null {
+  for (const re of TOTALS) {
+    const found = new Set<string>();
+    for (const m of text.matchAll(re)) {
+      if (/^\s{0,3}(?:₹|rs\b|inr|\$|usd|€|eur|£|gbp)\s*\d/i.test(text.slice(m.index + m[0].length))) return null; // a crossed-out price beside the real one
+      const currency = CODE[(m[1] ?? m[3] ?? '').toLowerCase()], cents = [...amountsIn(m[2]!)];
+      if (currency && cents.length === 1 && BigInt(cents[0]!) > 0n) found.add(`${currency} ${cents[0]}`);
+    }
+    if (found.size === 1) { const [currency, c] = [...found][0]!.split(' ') as [string, string]; return { currency, total: `${BigInt(c) / 100n}.${(BigInt(c) % 100n).toString().padStart(2, '0')}` }; }
+    if (found.size > 1) return null; // two different totals: a person or the AI should look
+  }
+  return null;
+}
+
 /** Shops can put their order in the email as schema.org data. When it is complete, no AI is needed. */
 export function fromJsonLd(blocks: unknown[]): EmailRead | null {
   type Any = Record<string, any>;

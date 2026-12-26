@@ -7,7 +7,7 @@
 import { getSql } from '../../db/client.js';
 import { newId } from '../ids.js';
 import { decimalToCents, localCentsToUsd6, rateToScaled, usdRate } from '../fx.js';
-import { splitInvest } from '../split.js';
+import { splitBasket, splitInvest, type BasketPart } from '../split.js';
 import type { ReadError } from '../../shared/errors.js';
 import type { PurchaseStatus, ReadStepKey, ReadStepState } from '../../shared/states.js';
 import { ogErrorKind, ogHeaders } from './client.js';
@@ -15,7 +15,7 @@ import { configForJob } from './models.js';
 import { PARSE_TYPED, READ_RECEIPT, REPAIR_RECEIPT } from './prompts.js';
 import { chatJson, logRun } from './runs.js';
 import { missingFields, normaliseRead, ReceiptRead } from './schemas.js';
-import { getCachedVerdict, productKey, putCachedVerdict, runJury, seedVerdict, type JuryRun } from '../match/jury.js';
+import { getCachedVerdict, productKey, putCachedVerdict, runBasket, runJury, seedVerdict, type JuryRun, type JuryVerdict } from '../match/jury.js';
 import { resolveRow, type JuryRow } from '../match/resolve.js';
 
 export type ReadInput =
@@ -174,8 +174,39 @@ export async function readPurchase(purchaseId: string, userId: string, rules: Ru
   }
 }
 
-const pickPrimary = (items: DetailsIn['items']) =>
-  [...items].sort((a, b) => Number(decimalToCents(b.lineTotal ?? '0') - decimalToCents(a.lineTotal ?? '0')))[0]!;
+type Line = DetailsIn['items'][number];
+const asProduct = (i: Line, merchant?: string | null) => ({ name: i.name, brand: i.brand, model: i.model, category: i.category, merchant });
+const lineCents = (i: Line) => (i.lineTotal ? decimalToCents(i.lineTotal) : i.unitPrice ? decimalToCents(i.unitPrice) * BigInt(i.qty) : 0n);
+
+/** One entry per different product, the biggest first, with its share of the receipt. A line without a price counts as an average one. */
+export function productsOf(items: Line[]): { item: Line; qty: number; weight: number }[] {
+  const by = new Map<string, { item: Line; qty: number; weight: number }>();
+  for (const item of items) {
+    const key = productKey(asProduct(item)) || item.name, cur = by.get(key), weight = Number(lineCents(item));
+    if (cur) { cur.qty += item.qty; cur.weight += weight; } else by.set(key, { item, qty: item.qty, weight });
+  }
+  const all = [...by.values()], priced = all.filter((p) => p.weight > 0);
+  const average = priced.length ? Math.max(1, Math.round(priced.reduce((n, p) => n + p.weight, 0) / priced.length)) : 1;
+  return all.map((p) => ({ ...p, weight: p.weight || average })).sort((a, b) => b.weight - a.weight);
+}
+
+export type ProductAnalysis = { name: string; qty: number; weight: number; parent: JuryRow | null; enablers: JuryRow[]; commodities: JuryRow[] };
+/** What the split needs from each product. Only rows that can be bought get money. */
+export const basketParts = (products: ProductAnalysis[]): BasketPart[] => products.map((p) => {
+  const ids = (rows: (JuryRow | null)[]) => [...new Set(rows.flatMap((r) => (r?.status === 'buyable' && r.assetId ? [r.assetId] : [])))];
+  const maker = ids([p.parent])[0], behind = ids(p.enablers).filter((x) => x !== maker);
+  return { weight: p.weight, ...(maker ? { maker } : {}), behind, materials: ids(p.commodities).filter((x) => x !== maker && !behind.includes(x)) };
+});
+
+async function resolveVerdict(v: JuryVerdict, of: number) {
+  const [parent, enablers, commodities] = await Promise.all([
+    v.parent ? resolveRow('company', v.parent, of) : Promise.resolve(null),
+    Promise.all(v.enablers.map((r) => resolveRow('company', r, of))),
+    Promise.all(v.commodities.map((r) => resolveRow('commodity', r, of))),
+  ]);
+  return { parent, enablers, commodities };
+}
+const heard = (v: JuryVerdict) => v.jurors.filter((j) => j.ok).length || 1;
 
 /**
  * Convert → jury (or cache / seed) → resolve → split → write. Also the PUT /details path.
@@ -200,7 +231,7 @@ export async function analysePurchase(
   if (localCents <= 0n) return needsDetails();
   let fx: { rate: string; source: string; date: string };
   try {
-    fx = await usdRate(d.currency);
+    fx = await usdRate(d.currency, d.date ?? undefined); // the day it was bought (backend/integrations.md § FX)
   } catch {
     await steps.set('convert', 'failed');
     return needsDetails();
@@ -214,63 +245,72 @@ export async function analysePurchase(
   }
   await steps.set('convert', 'done');
 
-  const primary = pickPrimary(d.items);
-  const product = { name: primary.name, brand: primary.brand, model: primary.model, category: primary.category, merchant: d.merchant };
-  const key = productKey(product);
-  let run: JuryRun;
-  const cached = await getCachedVerdict(key).catch(() => null);
-  if (cached) {
-    run = { ...cached, requestIds: [], source: 'cache' };
-    for (const k of ['understand', 'jury', 'judge'] as const) await steps.set(k, 'done');
+  const lines = productsOf(d.items), primary = lines[0]!.item, product = asProduct(primary, d.merchant), pct = { maker: rules.split_maker, behind: rules.split_behind, materials: rules.split_materials };
+  let split: { investUsd6: bigint; rows: { assetId: string; role: string; amountUsd6: bigint }[] }, anyBuyable: boolean, unsureParent: boolean, analysis: object, whys: JuryRow[];
+
+  if (lines.length > 1) {
+    await steps.set('understand', 'done');
+    await steps.set('jury', 'running');
+    let run: Awaited<ReturnType<typeof runBasket>>;
+    try { run = await runBasket(purchaseId, lines.map((l) => asProduct(l.item, d.merchant))); } catch { await steps.set('jury', 'failed'); return fail(purchaseId, 'og_unavailable'); }
+    await steps.set('jury', 'done');
+    await steps.set('judge', 'done');
+    await steps.set('resolve', 'running');
+    const products: ProductAnalysis[] = await Promise.all(lines.map(async (l, i) => {
+      const v = run.verdicts[i];
+      return { name: l.item.name.slice(0, 200), qty: l.qty, weight: l.weight, ...(v ? await resolveVerdict(v, heard(v)) : { parent: null, enablers: [], commodities: [] }) };
+    }));
+    const parts = basketParts(products);
+    split = splitBasket({ amountUsd6, rateBps: rules.rate_bps, split: pct, parts, fallbackAsset: rules.fallback_asset });
+    anyBuyable = parts.some((p) => p.maker || p.behind.length || p.materials.length);
+    const sure = products.reduce((n, p) => n + (p.parent && (p.parent.of < 2 || p.parent.agree >= 2) ? p.weight : 0), 0), all = products.reduce((n, p) => n + p.weight, 0);
+    unsureParent = sure * 2 < all; // the jurors disagree about more than half of the money
+    whys = products.flatMap((p) => [p.parent, ...p.enablers, ...p.commodities].filter((r): r is JuryRow => !!r));
+    // Older apps only know one product: the biggest one's maker, then everyone else once, the buyable ones first.
+    const once = (rows: JuryRow[], max: number, seen = new Set([products[0]!.parent?.assetId ?? products[0]!.parent?.name])) => [...rows].sort((a, b) => Number(b.status === 'buyable') - Number(a.status === 'buyable')).filter((r) => !seen.has(r.assetId ?? r.name) && seen.add(r.assetId ?? r.name)).slice(0, max);
+    analysis = {
+      productType: null, category: primary.category ?? null, parent: products[0]!.parent, enablers: once(products.flatMap((p, i) => [...(i && p.parent ? [p.parent] : []), ...p.enablers]), 8), commodities: once(products.flatMap((p) => p.commodities), 4),
+      jurors: run.jurors, cached: run.cached === products.length, source: run.cached === products.length ? 'cache' : 'jury', products,
+    };
   } else {
-    try {
-      run = await runJury(purchaseId, product, { onStep: (k, s) => steps.set(k, s) });
-      if (run.jurors.filter((j) => j.ok).length >= 2) await putCachedVerdict(key, primary.name.slice(0, 200), run).catch(() => {});
-    } catch {
-      const seed = await seedVerdict(product);
-      if (!seed) return fail(purchaseId, 'og_unavailable');
-      run = { ...seed, requestIds: [], source: 'seed' };
-      await steps.set('judge', 'done');
+    const key = productKey(product);
+    let run: JuryRun;
+    const cached = await getCachedVerdict(key).catch(() => null);
+    if (cached) {
+      run = { ...cached, requestIds: [], source: 'cache' };
+      for (const k of ['understand', 'jury', 'judge'] as const) await steps.set(k, 'done');
+    } else {
+      try {
+        run = await runJury(purchaseId, product, { onStep: (k, s) => steps.set(k, s) });
+        if (run.jurors.filter((j) => j.ok).length >= 2) await putCachedVerdict(key, primary.name.slice(0, 200), run).catch(() => {});
+      } catch {
+        const seed = await seedVerdict(product);
+        if (!seed) return fail(purchaseId, 'og_unavailable');
+        run = { ...seed, requestIds: [], source: 'seed' };
+        await steps.set('judge', 'done');
+      }
     }
+    await steps.set('resolve', 'running');
+    const of = heard(run), { parent, enablers, commodities } = await resolveVerdict(run, of);
+    whys = [...(parent ? [parent] : []), ...enablers, ...commodities];
+    const taken = new Set<string>();
+    const buyable = (list: JuryRow[]) =>
+      list.filter((r) => r.status === 'buyable' && r.assetId && !taken.has(r.assetId) && taken.add(r.assetId)).map((r) => r.assetId!);
+    split = splitInvest({
+      amountUsd6, rateBps: rules.rate_bps, split: pct,
+      makers: buyable(parent ? [parent] : []).map((assetId) => ({ assetId, role: 'maker' as const })),
+      behind: buyable(enablers).map((assetId) => ({ assetId, role: 'supplier' as const })),
+      materials: buyable(commodities).map((assetId) => ({ assetId, role: 'material' as const })),
+      fallbackAsset: rules.fallback_asset,
+    });
+    anyBuyable = taken.size > 0;
+    unsureParent = of >= 2 && (parent?.agree ?? 0) < 2;
+    analysis = {
+      productType: run.understanding?.productType ?? null, category: run.understanding?.category ?? primary.category ?? null, parent, enablers, commodities,
+      jurors: run.jurors, cached: run.source === 'cache', source: run.source,
+    };
   }
-
-  await steps.set('resolve', 'running');
-  const of = run.jurors.filter((j) => j.ok).length || 1;
-  const [parent, enablers, commodities] = await Promise.all([
-    run.parent ? resolveRow('company', run.parent, of) : Promise.resolve(null),
-    Promise.all(run.enablers.map((r) => resolveRow('company', r, of))),
-    Promise.all(run.commodities.map((r) => resolveRow('commodity', r, of))),
-  ]);
-  const rows: JuryRow[] = [...(parent ? [parent] : []), ...enablers, ...commodities];
-  const taken = new Set<string>();
-  const buyable = (list: JuryRow[]) =>
-    list.filter((r) => r.status === 'buyable' && r.assetId && !taken.has(r.assetId) && taken.add(r.assetId)).map((r) => r.assetId!);
-  const makerIds = buyable(parent ? [parent] : []);
-  const behindIds = buyable(enablers);
-  const materialIds = buyable(commodities);
-  const split = splitInvest({
-    amountUsd6,
-    rateBps: rules.rate_bps,
-    split: { maker: rules.split_maker, behind: rules.split_behind, materials: rules.split_materials },
-    makers: makerIds.map((assetId) => ({ assetId, role: 'maker' as const })),
-    behind: behindIds.map((assetId) => ({ assetId, role: 'supplier' as const })),
-    materials: materialIds.map((assetId) => ({ assetId, role: 'material' as const })),
-    fallbackAsset: rules.fallback_asset,
-  });
-
-  const anyBuyable = taken.size > 0;
-  const unsureParent = of >= 2 && (parent?.agree ?? 0) < 2;
   const status: PurchaseStatus = !anyBuyable ? 'not_listed' : confidence < 0.7 || unsureParent ? 'needs_review' : 'ready';
-  const analysis = {
-    productType: run.understanding?.productType ?? null,
-    category: run.understanding?.category ?? primary.category ?? null,
-    parent,
-    enablers,
-    commodities,
-    jurors: run.jurors,
-    cached: run.source === 'cache',
-    source: run.source,
-  };
   const today = new Date().toISOString().slice(0, 10);
   const date = d.date && d.date <= today ? d.date : today;
 
@@ -282,13 +322,13 @@ export async function analysePurchase(
       fx_rate = ${fx.rate}, fx_source = ${fx.source}, fx_date = ${fx.date},
       amount_usd6 = ${amountUsd6.toString()}::bigint, rate_bps = ${rules.rate_bps},
       invest_usd6 = ${split.investUsd6.toString()}::bigint,
-      split = ${sql.json({ maker: rules.split_maker, behind: rules.split_behind, materials: rules.split_materials })}::jsonb,
+      split = ${sql.json(pct)}::jsonb,
       analysis = ${sql.json(analysis as never)}::jsonb,
       read_error = NULL, updated_at = now()
     WHERE id = ${purchaseId}::uuid AND user_id = ${userId}::uuid
   `;
   await sql`DELETE FROM allocations WHERE purchase_id = ${purchaseId}::uuid`;
-  const whyOf = new Map(rows.filter((r) => r.assetId).map((r) => [r.assetId!, r.why]));
+  const whyOf = new Map(whys.filter((r) => r.assetId).reverse().map((r) => [r.assetId!, r.why])); // the first (biggest) product's reason wins
   for (const row of split.rows) {
     await sql`
       INSERT INTO allocations (id, purchase_id, asset_id, role, amount_usd6, selected, why)

@@ -8,6 +8,8 @@ import { arcPublic } from './buy-pipeline.js';
 import { jupiterPriceUsd6, JUP_BASE } from './jupiter-price.js';
 import { solRpc } from './jupiter-swap.js';
 import { relayStatus } from './swap-fee.js';
+import { envFlag } from './env.js';
+import { gmailEnabled, gmailMissing } from './gmail/google.js';
 import { CCTP } from '../shared/chains.js';
 import { KAMINO_API, KAMINO_XSTOCKS_MARKET } from './lend/venues.js';
 
@@ -323,8 +325,8 @@ async function buildCards(): Promise<Card[]> {
     {
       id: 'google', name: 'Google Cloud (Gmail)', group: 'Auth', tier: 'partial',
       what: 'OAuth client for reading purchase emails from Gmail.',
-      status: process.env.GMAIL_ENABLED === 'true' || process.env.GMAIL_ENABLED === '1' ? 'up' : 'unknown',
-      note: process.env.GMAIL_ENABLED === 'true' || process.env.GMAIL_ENABLED === '1' ? undefined : 'Gmail is off (GMAIL_ENABLED).',
+      status: gmailEnabled() ? 'up' : envFlag('GMAIL_ENABLED', false) ? 'warn' : 'unknown',
+      note: gmailEnabled() ? undefined : gmailMissing().length ? `Gmail is off. Missing settings: ${gmailMissing().join(', ')}.` : 'Gmail is off (GMAIL_ENABLED).', // names only, never values
       metrics: [], links: [{ label: 'Google Cloud credentials', url: 'https://console.cloud.google.com/apis/credentials' }],
     },
     {

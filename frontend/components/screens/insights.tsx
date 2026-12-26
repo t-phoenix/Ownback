@@ -1,10 +1,11 @@
 "use client";
 
-/** Where the money went, from read invoices only. Every number here is plain arithmetic; the AI only writes the optional note. */
-import { useState, type CSSProperties } from "react";
+/** Where the money went: read invoices and purchases added by hand, each order once. Every number here is plain arithmetic; the AI only writes the optional note. */
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { CalendarClock, ChevronRight, Download, ReceiptText, RotateCcw, ScanText, Sparkles, Undo2, WalletCards, type LucideIcon } from "lucide-react";
 import { Spinner } from "../ui";
 import { useApp } from "../app-context";
+import { ProductIcon } from "../color-icon";
 import { Empty, ErrorState, Skeleton } from "../states";
 import { api, ApiError, type AiScope, type Insights as Data, type InvoiceRow } from "../../lib/api";
 import { refreshAll, useApi } from "../../lib/use-api";
@@ -12,8 +13,8 @@ import { errorCopy } from "../../lib/copy";
 import { fmtUsd6 } from "../../lib/money";
 import { csvOf, plainUsd, rangeOf, type Period } from "../../lib/periods";
 import { AiSheet } from "./credit";
-import { CategoryIcon } from "./invoice-icons";
-import { categoryName, shortDay, SpendTabs } from "./gmail";
+import { CategoryTile, ShopIcon } from "./invoice-icons";
+import { categoryName, GmailLine, shortDay, SpendTabs } from "./gmail";
 
 const PERIODS: [Period, string][] = [["month", "This month"], ["last", "Last month"], ["quarter", "3 months"], ["year", "This year"], ["all", "All"]];
 
@@ -37,22 +38,23 @@ export function Insights() {
     setSaving(false);
   };
   return <div className="page">
-    <header className="page-head"><div><p className="kicker">Where your money went</p><h1 className="h-page">Insights</h1></div></header>
+    <header className="page-head"><div><p className="kicker">Where your money went</p><h1 className="h-page">Spending</h1></div></header>
     <SpendTabs on="/insights" />
-    <div className="chips h-scroll" role="group" aria-label="Period">{PERIODS.map(([id, label]) => <button key={id} className={`chip ${p === id ? "on" : ""}`} aria-pressed={p === id} onClick={() => { setP(id); setRange(rangeOf(id)); }}>{label}</button>)}</div>
-    <div className="gm-two gm-dates"><label className="field">From<input type="date" value={range.from} max={range.to} onChange={e => { setP(null); setRange(r => ({ ...r, from: e.target.value })); }} /></label><label className="field">To<input type="date" value={range.to} min={range.from} onChange={e => { setP(null); setRange(r => ({ ...r, to: e.target.value })); }} /></label></div>
+    <div className="gm-when"><div className="chips h-scroll" role="group" aria-label="Period">{PERIODS.map(([id, label]) => <button key={id} className={`chip ${p === id ? "on" : ""}`} aria-pressed={p === id} onClick={() => { setP(id); setRange(rangeOf(id)); }}>{label}</button>)}</div>
+    <div className="gm-two gm-dates"><label className="field">From<input type="date" value={range.from} max={range.to} onChange={e => { setP(null); setRange(r => ({ ...r, from: e.target.value })); }} /></label><label className="field">To<input type="date" value={range.to} min={range.from} onChange={e => { setP(null); setRange(r => ({ ...r, to: e.target.value })); }} /></label></div></div>
     <ErrorState error={ok ? res.error : null} onRetry={res.reload} />
     {ok && !d && !res.error && <Loading />}
     {d && <>
       {(d.toCheck > 0 || d.unread > 0) && <button className="card row gm-gap" onClick={() => navigate("/invoices")}><span className="mini-icon warn"><ScanText size={20} /></span><span className="row-main"><span className="row-title">Not counted yet</span><span className="row-sub wrap">{[d.unread && `${d.unread} not read`, d.toCheck && `${d.toCheck} to check`].filter(Boolean).join(" · ")}</span></span><ChevronRight size={18} className="soft" /></button>}
-      {!d.purchases && d.refundsUsd6 === "0" ? <Empty title="No invoices in this period" body="Pick another period, or read more invoices." /> : <>
+      {!d.purchases && d.refundsUsd6 === "0" ? <><Empty title="Nothing bought in this period" body="Pick another period, or add what’s missing."><button className="button primary" onClick={() => navigate("/add")}>Add a purchase</button></Empty><GmailLine /></> : <>
         <Spend d={d} />
         <div className="gm-cols">
-          <Ranked title="Categories" rows={d.categories.map(c => ({ ...c, name: categoryName(c.name), icon: c.name }))} />
-          <Ranked title="Shops" rows={d.shops} />
+          <Ranked title="Categories" rows={d.categories.map(c => ({ ...c, name: categoryName(c.name), icon: <CategoryTile name={c.name} /> }))} />
+          <Ranked title="Shops" rows={d.shops.map(s => ({ ...s, name: s.name || "Shop not given", icon: <ShopIcon face={{ ...s, shop: s.name }} size={28} /> }))} />
           <Dates title="Renewing soon" Icon={CalendarClock} rows={d.renewals} /><Dates title="Still to pay" Icon={WalletCards} rows={d.due} /><Dates title="Can still be returned" Icon={RotateCcw} rows={d.returns} />
-          {!!d.products.length && <section className="block"><p className="micro">Bought most</p><div className="card list">{d.products.map(x => <div key={x.name} className="row"><span className="row-main row-title">{x.name}</span><span className="row-value soft">{x.qty}×</span></div>)}</div></section>}
+          {!!d.products.length && <section className="block"><p className="micro">Bought most often</p><div className="card list">{d.products.map(x => <div key={x.name} className="row"><ProductIcon item={x.name} size={34} /><span className="row-main"><span className="row-title">{x.name}</span></span><span className="row-end"><span className="row-value">{x.orders} order{x.orders === 1 ? "" : "s"}</span>{x.qty > x.orders && <span className="row-sub">{x.qty} in total</span>}</span></div>)}</div></section>}
         </div>
+        {d.copies > 0 && <p className="fineprint">{d.copies} {d.copies === 1 ? "purchase was" : "purchases were"} added twice, so {d.copies === 1 ? "it counts" : "each counts"} once here. See them under Purchases.</p>}
         <section className="block"><p className="micro">In words</p><div className="card gm-pad">
           {d.note ? <><p>{d.note.summary}</p>{!!d.note.points.length && <ul className="gm-points">{d.note.points.map((x, i) => <li key={i}>{x}</li>)}</ul>}<p className="fineprint">Written by AI from the totals above on {shortDay(d.note.at)}. Not financial advice.</p></>
             : <p className="sub">Get a short summary of this period. Only the totals are sent to the AI, never your emails.</p>}
@@ -96,16 +98,16 @@ function Loading() {
     <div className="gm-cols"><Skeleton h={220} mt={28} /><Skeleton h={220} mt={28} /></div></div>;
 }
 
-function Ranked({ title, rows }: { title: string; rows: { name: string; usd6: string; count: number; icon?: string }[] }) {
+function Ranked({ title, rows }: { title: string; rows: { name: string; usd6: string; count: number; icon: ReactNode }[] }) {
   if (!rows.length) return null;
   const max = rows.reduce((m, r) => (BigInt(r.usd6) > m ? BigInt(r.usd6) : m), 1n);
-  return <section className="block"><p className="micro">{title}</p><div className="card gm-pad gm-ranked">{rows.map(r => { const v = BigInt(r.usd6); return <div key={r.name}>
-    <span className="gm-rank-name">{r.icon && <CategoryIcon name={r.icon} size={16} />}{r.name}</span><span className="gm-rank-val">{fmtUsd6(r.usd6)}</span>
-    <i aria-hidden="true" style={{ width: `${v > 0n ? Math.max(1, Number((v * 1000n) / max) / 10) : 0}%` }} />
+  return <section className="block"><p className="micro">{title}</p><div className="card gm-pad gm-ranked">{rows.map(r => { const v = BigInt(r.usd6); return <div key={r.name}>{r.icon}
+    <span className="gm-rank-name">{r.name}<small> {r.count} {r.count === 1 ? "order" : "orders"}</small></span><span className="gm-rank-val">{fmtUsd6(r.usd6)}</span>
+    <span className="gm-rank-bar" aria-hidden="true"><i style={{ width: `${v > 0n ? Math.max(1, Number((v * 1000n) / max) / 10) : 0}%` }} /></span>
   </div>; })}</div></section>;
 }
 function Dates({ title, Icon, rows }: { title: string; Icon: LucideIcon; rows: Data["renewals"] }) {
   const { navigate } = useApp();
   if (!rows.length) return null;
-  return <section className="block"><p className="micro">{title}</p><div className="card list">{rows.map(r => <button key={r.id} className="row" onClick={() => navigate(`/invoices/${encodeURIComponent(r.id)}`)}><span className="mini-icon sm"><Icon size={17} /></span><span className="row-main"><span className="row-title">{r.shop}</span><span className="row-sub">{shortDay(r.on)}</span></span>{r.usd6 && <span className="row-value">{fmtUsd6(r.usd6)}</span>}</button>)}</div></section>;
+  return <section className="block"><p className="micro">{title}</p><div className="card list">{rows.map(r => <button key={r.id} className="row" onClick={() => navigate(`/invoices/${encodeURIComponent(r.id)}`)}><ShopIcon face={r} size={34} /><span className="row-main"><span className="row-title">{r.shop || "Shop not given"}</span><span className="row-sub"><Icon size={13} /> {shortDay(r.on)}</span></span>{r.usd6 && <span className="row-value">{fmtUsd6(r.usd6)}</span>}</button>)}</div></section>;
 }

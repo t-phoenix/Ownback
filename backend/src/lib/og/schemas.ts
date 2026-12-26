@@ -80,6 +80,16 @@ export const Ballot = z.object({
 });
 export type Ballot = z.infer<typeof Ballot>;
 
+/** One juror's answer for a whole receipt. A product it got wrong is dropped; the others still count. */
+export const BasketBallot = z.object({ products: z.array(z.unknown()) }).transform(({ products }) => {
+  const out = new Map<number, Ballot>();
+  for (const p of products) {
+    const n = z.object({ n: z.coerce.number().int() }).safeParse(p), b = Ballot.safeParse(p);
+    if (n.success && b.success && !out.has(n.data.n)) out.set(n.data.n, { ...b.data, enablers: b.data.enablers.slice(0, 3), commodities: b.data.commodities.slice(0, 2) });
+  }
+  return out;
+}).refine((m) => m.size > 0);
+
 /** The judge's merged verdict (agreement is recounted in code). */
 export const Verdict = z.object({
   parent: CompanyRow.extend({ agree }).nullable(),

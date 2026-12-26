@@ -57,7 +57,7 @@ function payError(e: unknown, wallet: string) {
 const what = { read: ["Read", "email"], match: ["Match", "purchase"], explain: ["Explain this period", ""] } as const;
 
 /** Price first, then run: nothing is charged above the maximum shown, and only what it really cost. */
-export function AiSheet({ scope, title, onClose, onDone }: { scope: AiScope | null; title: string; onClose: () => void; onDone?: (j: AiJob) => void }) {
+export function AiSheet({ scope, title, onClose, onDone, onReview }: { scope: AiScope | null; title: string; onClose: () => void; onDone?: (j: AiJob) => void; onReview?: () => void }) {
   const { navigate } = useApp();
   const { me } = useSession();
   const wallet = me?.evmAddress ?? "";
@@ -93,13 +93,14 @@ export function AiSheet({ scope, title, onClose, onDone }: { scope: AiScope | nu
   const short = quote && quote.shortUsd6 !== "0";
   const [verb, noun] = what[scope.kind];
   return <Sheet open title={title} onClose={onClose}>
-    {jobId ? <JobProgress job={job} onClose={onClose} /> : <>
+    {jobId ? <JobProgress job={job} onClose={onClose} onReview={onReview} /> : <>
       {!quote && !err && <div aria-busy="true"><Skeleton h={150} /><Skeleton h={48} r={99} mt={22} /></div>}
       {quote && quote.count === 0 && <p className="sub">Nothing here needs this.</p>}
       {quote && quote.count > 0 && <>
+        {scope.kind === "match" && <p className="sub">We find the companies behind {quote.products && quote.products > 1 ? `all ${quote.products} items on ${quote.count > 1 ? `these ${quote.count} invoices` : "this invoice"}` : quote.count > 1 ? `these ${quote.count} purchases` : "this purchase"}. Nothing goes into a jar until you approve it.</p>}
         {scope.kind === "read" && <p className="sub gm-private"><Lock size={15} /> <span>A private AI opens these emails once, keeps the shop, items and amounts, and forgets the rest.</span></p>}
         <dl className="gm-facts">
-          <div><dt>{noun ? `${verb} ${quote.count} ${noun}${quote.count > 1 ? "s" : ""}` : verb}</dt><dd>{BigInt(quote.estUsd6) < 10_000n ? "" : "about "}{fmtTiny(quote.estUsd6)}</dd></div>
+          <div><dt>{noun ? `${verb} ${quote.count} ${noun}${quote.count > 1 ? "s" : ""}` : verb}{quote.products && quote.products > quote.count ? ` · ${quote.products} items` : ""}</dt><dd>{BigInt(quote.estUsd6) < 10_000n ? "" : "about "}{fmtTiny(quote.estUsd6)}</dd></div>
           <div><dt>Never more than</dt><dd>{fmtTiny(quote.maxUsd6, true)}</dd></div>
           <div><dt>Your AI credit</dt><dd>{fmtTiny(quote.creditUsd6)}</dd></div>
         </dl>
@@ -139,7 +140,7 @@ export function useJob(id: string | null) {
 const doing = { read: "Reading your emails", match: "Finding who’s behind it", explain: "Writing your summary" } as const;
 
 /** One look for every AI task: what it's doing, how far along, and what it has cost so far. */
-export function JobProgress({ job, onClose }: { job: AiJob | null; onClose?: () => void }) {
+export function JobProgress({ job, onClose, onReview }: { job: AiJob | null; onClose?: () => void; onReview?: () => void }) {
   const [stopping, setStopping] = useState(false);
   if (!job) return <Skeleton h={150} />;
   const at = job.done + job.failed, running = job.status === "running", broke = job.status === "failed", lone = job.total <= 1;
@@ -159,7 +160,8 @@ export function JobProgress({ job, onClose }: { job: AiJob | null; onClose?: () 
     </dl>
     {(running || onClose) && <div className="dock">
       {running && <button className="button quiet full" disabled={stopping} onClick={async () => { setStopping(true); await api.aiStop(job.id).catch(() => setStopping(false)); }}>{stopping ? <><Spinner /> Stopping…</> : "Stop"}</button>}
-      {!running && onClose && <button className="button primary full" onClick={onClose}>Done</button>}
+      {!running && onReview && job.done > 0 && <button className="button primary full" onClick={() => { onClose?.(); onReview(); }}>Review {job.done > 1 ? `these ${job.done}` : "it"}</button>}
+      {!running && onClose && <button className={`button full ${onReview && job.done > 0 ? "quiet" : "primary"}`} onClick={onClose}>Done</button>}
     </div>}
   </div>;
 }

@@ -1,9 +1,9 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowRight, Camera, Check, ChevronDown, FileText, Lock, LockOpen, Mic, Plus, ShieldCheck, Square, Trash2, X } from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronDown, ImageUp, Lock, LockOpen, Mic, PencilLine, Plus, ShieldCheck, Square, Trash2, X } from "lucide-react";
 import { useApp } from "../app-context";
-import { ConfirmAction, Creative, GlassJar, Money, Monogram, Spinner, Tilt, haptic, useCoarse } from "../ui";
+import { ConfirmAction, Creative, GlassJar, Money, Monogram, Sheet, Spinner, Tilt, haptic, useCoarse } from "../ui";
 import { ErrorState, Skeleton } from "../states";
 import { api, ApiError, type Allocation, type DetailField, type JuryRow, type Purchase, type VenueStat, type PurchaseDetails, type ReadStep } from "../../lib/api";
 import { useApi, refreshAll } from "../../lib/use-api";
@@ -16,7 +16,8 @@ import { fmtBps, fmtCompact, fmtPrice } from "../../lib/markets";
 import { IssuerTag } from "../venue-tags";
 import { parseDollars, roundNice, spread, stepFor, sumOf, type Cents } from "../../lib/amounts";
 import { FlowHead } from "./home";
-import { GmailPanel } from "./gmail";
+import { GmailLine } from "./gmail";
+import { ProductIcon, Tile } from "../color-icon";
 
 /** Start a read from anywhere (Add, desktop drop, paste). */
 export function startRead(p: PendingRead, navigate: (p: string) => void) { setPending(p); navigate("/add/reading"); }
@@ -35,48 +36,42 @@ function useRecorder(onDone: (b: Blob) => void) {
       r.start(); rec.current = r; setOn(true); haptic(10);
     } catch { setErr("We need the microphone to record a voice note."); }
   };
+  // Closing the window mid-recording throws the recording away and frees the microphone.
+  useEffect(() => () => { const r = rec.current; if (r?.state === "recording") { r.onstop = null; r.stop(); r.stream.getTracks().forEach(t => t.stop()); } }, []);
   const stop = () => rec.current?.state === "recording" && rec.current.stop();
   return { on, err, start, stop };
 }
 
-export function AddPurchase() {
+/** Every way to add a purchase, over whatever screen you're on. */
+export function AddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return <Sheet open={open} title="Add a purchase" onClose={onClose}><AddOptions onClose={onClose} /></Sheet>;
+}
+
+function AddOptions({ onClose }: { onClose: () => void }) {
   const { navigate } = useApp();
   const coarse = useCoarse();
-  const file = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
+  const photo = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null);
   const voice = useRecorder(b => startRead({ kind: "audio", file: b, name: `note.${b.type.includes("mp4") ? "m4a" : "webm"}` }, navigate));
   const pick = (f?: File | null) => { if (f) startRead({ kind: "image", file: f, name: f.name || "receipt.jpg" }, navigate); };
-  return <div className="page page-add">
-    <header className="page-head"><div><p className="kicker">Add</p><h1 className="h-page">A purchase</h1></div></header>
-
-    <div className="add-layout">
-      {/* Primary action: biggest, lowest on the phone (thumb), first in reading order on desktop. */}
-      <button className={`capture ${over ? "over" : ""}`} onClick={() => { haptic(8); file.current?.click(); }}
-        onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-        onDrop={e => { e.preventDefault(); e.stopPropagation(); setOver(false); pick(e.dataTransfer.files[0]); }}>
-        <Tilt className="capture-art" strength={7}><Creative name="receipt" /></Tilt>
-        <span className="capture-icon"><Camera size={22} /></span>
-        <span className="capture-title">Snap or upload</span>
-        <span className="capture-sub">{coarse ? "A receipt or order screenshot" : "Drop a receipt here, or paste a screenshot with ⌘V"}</span>
-        <span className="capture-go" aria-hidden="true"><ArrowRight size={20} /></span>
-      </button>
-      <input ref={file} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" hidden onChange={e => pick(e.target.files?.[0])} />
-
-      <div className="add-side">
-        <div className="add-pair">
-          <button className={`mini-action ${voice.on ? "recording" : ""}`} onClick={() => (voice.on ? voice.stop() : voice.start())} aria-pressed={voice.on}>
-            <span className="mini-icon">{voice.on ? <Square size={18} /> : <Mic size={20} />}</span>
-            <strong>{voice.on ? "Recording…" : "Say it"}</strong><span className="sub">{voice.on ? "Tap to stop" : "Record a voice note"}</span>
-          </button>
-          <button className="mini-action" onClick={() => navigate("/add/type")}><span className="mini-icon"><FileText size={20} /></span><strong>Type it</strong><span className="sub">Enter the details</span></button>
-        </div>
-        {voice.err && <p className="error">{voice.err}</p>}
-
-        <GmailPanel />
-      </div>
+  const types = "image/jpeg,image/png,image/webp,image/heic,image/heif";
+  return <div className="add-sheet">
+    <button className="capture" onClick={() => { haptic(8); (coarse ? photo : file).current?.click(); }}>
+      <Tilt className="capture-art" strength={7}><Creative name="receipt" /></Tilt>
+      <span className="capture-icon">{coarse ? <Camera size={22} /> : <ImageUp size={22} />}</span>
+      <span className="capture-title">{coarse ? "Take a photo" : "Upload a receipt"}</span>
+      <span className="capture-sub">{coarse ? "Of a receipt or a bill" : "Or drop it anywhere, or paste a screenshot"}</span>
+    </button>
+    <input ref={photo} type="file" accept={types} capture="environment" hidden onChange={e => pick(e.target.files?.[0])} />
+    <input ref={file} type="file" accept={types} hidden onChange={e => pick(e.target.files?.[0])} />
+    <div className={`add-ways ${coarse ? "three" : ""}`}>
+      {coarse && <button className="mini-action" onClick={() => file.current?.click()}><Tile icon={[ImageUp, "sky"]} size={40} /><strong>Upload</strong><span className="sub">A screenshot</span></button>}
+      <button className={`mini-action ${voice.on ? "recording" : ""}`} onClick={() => (voice.on ? voice.stop() : voice.start())} aria-pressed={voice.on}>
+        <Tile icon={[voice.on ? Square : Mic, voice.on ? "red" : "pink"]} size={40} /><strong>{voice.on ? "Recording…" : "Say it"}</strong><span className="sub">{voice.on ? "Tap to finish" : "A voice note"}</span></button>
+      <button className="mini-action" onClick={() => navigate("/add/type")}><Tile icon={[PencilLine, "violet"]} size={40} /><strong>Type it</strong><span className="sub">The details</span></button>
     </div>
-
-    <p className="fineprint center"><ShieldCheck size={14} /> Receipts and emails are read by a private AI model on 0G and not stored. Only details like the shop, items, amounts and dates are kept.</p>
+    {voice.err && <p className="error" role="alert">{voice.err}</p>}
+    <GmailLine onOpen={onClose} />
+    <p className="fineprint center"><ShieldCheck size={14} /> Read by a private AI on 0G. We keep the shop, items, amounts and dates, never the photo, recording or email.</p>
   </div>;
 }
 
@@ -181,7 +176,7 @@ export function Reading() {
   useEffect(() => {
     if (started.current) return; started.current = true;
     const p = takePending();
-    if (!p) { navigate("/add", { dir: "back" }); return; }
+    if (!p) { navigate("/", { dir: "back" }); return; }
     let alive = true;
     (async () => {
       try {
@@ -333,7 +328,8 @@ type Mix = "suggested" | "even" | "maker";
 const short$ = (c: bigint) => fmtUsd(c).replace(/\.00$/, "");
 
 export function Confirm({ id }: { id: string }) {
-  const { navigate } = useApp();
+  const { navigate, notify } = useApp();
+  const [remove, setRemove] = useState(false);
   const p = useApi(`purchase:${id}`, () => api.purchase(id));
   const home = useApi("home", api.home);
   const [why, setWhy] = useState(false);
@@ -398,8 +394,8 @@ export function Confirm({ id }: { id: string }) {
       setBusy(false); inFlight.current = false;
     }
   };
-  if (p.error) return <div className="page flow"><FlowHead title="Confirm purchase" back="/add" /><ErrorState error={p.error} onRetry={p.reload} /></div>;
-  if (!data) return <div className="page flow"><FlowHead title="Confirm purchase" back="/add" /><Skeleton h={110} /><Skeleton h={260} mt={18} /></div>;
+  if (p.error) return <div className="page flow"><FlowHead title="Confirm purchase" back="/receipts" /><ErrorState error={p.error} onRetry={p.reload} /></div>;
+  if (!data) return <div className="page flow"><FlowHead title="Confirm purchase" back="/receipts" /><Skeleton h={110} /><Skeleton h={260} mt={18} /></div>;
 
   if (data.status === "needs_details" || editing) return <CheckDetails p={data} onCancel={editing ? () => setEditing(false) : undefined} />;
 
@@ -407,7 +403,7 @@ export function Confirm({ id }: { id: string }) {
   const spent = r ? centsOf(r.amountUsd6) : 0n;
   // Wallet USDC not already promised to other jars.
   const freeCents = home.data ? (w => (w > 0n ? w : 0n))(centsOf(home.data.balance.usdc.freeUsd6) - centsOf(home.data.balance.usdc.inJarsUsd6)) : null;
-  const done = data.status === "saved" || data.status === "confirming";
+  const done = data.status === "saved"; // "confirming" is a save that was cut off, so it can be finished here
   const kept = ids.filter(x => (amt[x] ?? 0n) > 0n).length;
   const lockedSum = ids.reduce((s, x) => s + (locked.has(x) ? amt[x] ?? 0n : 0n), 0n);
   const maxOf = (...xs: bigint[]) => xs.reduce((m, x) => (x > m ? x : m), 0n);
@@ -426,12 +422,12 @@ export function Confirm({ id }: { id: string }) {
   const short = freeCents != null && total > freeCents ? total - freeCents : 0n;
 
   return <div className="page flow wide">
-    <FlowHead title={data.status === "not_listed" ? "Brand not listed" : "Confirm purchase"} back="/add" />
+    <FlowHead title={data.status === "not_listed" ? "Brand not listed" : "Confirm purchase"} back="/receipts" />
     <div className="two-col confirm-cols">
       <div className="confirm-main">
         <section className="card product">
           <div className="product-art" aria-hidden="true"><span /></div>
-          <div className="row-main"><p className="micro clip">{[r?.shop, r?.date ? new Date(r.date).toLocaleDateString([], { day: "numeric", month: "short" }) : ""].filter(Boolean).join(" · ")}</p><h2 className="h-card big clip2">{r?.items[0] ?? "Purchase"}</h2>{r && <p className="sub clip">{fmtLocal(r.local.amount, r.local.currency)}{r.local.currency !== "USD" ? ` → ${fmtUsd6(r.amountUsd6)}` : ""}</p>}</div>
+          <div className="row-main"><p className="micro clip">{[r?.shop, r?.date ? new Date(r.date).toLocaleDateString([], { day: "numeric", month: "short" }) : ""].filter(Boolean).join(" · ")}</p><h2 className="h-card big clip2">{r?.items[0] ?? "Purchase"}{(r?.items.length ?? 0) > 1 && <span className="more"> +{r!.items.length - 1} more</span>}</h2>{r && <p className="sub clip">{fmtLocal(r.local.amount, r.local.currency)}{r.local.currency !== "USD" ? ` → ${fmtUsd6(r.amountUsd6)}` : ""}</p>}</div>
         </section>
 
         {data.status === "not_listed" && <div className="insight"><span>This brand has no shares to buy yet, so your {(data.rateBps ?? 500) / 100}% ({fmtUsd6(data.investUsd6)}) can go to your fallback instead.</span></div>}
@@ -511,6 +507,10 @@ export function Confirm({ id }: { id: string }) {
       </div>
 
       <div className="confirm-side">
+        {!!data.analysis?.products?.length && <section className="jury-section"><h3 className="micro">What each item matched</h3><div className="card list">{data.analysis.products.map((x, i) => {
+          const names = [...new Set([x.parent, ...x.enablers, ...x.commodities].filter((c): c is JuryRow => c?.status === "buyable").map(c => c.name))];
+          return <div key={`${x.name}-${i}`} className="row"><ProductIcon item={x.name} size={38} /><span className="row-main"><span className="row-title">{x.name}</span><span className="row-sub wrap">{names.length ? names.join(", ") : "Nothing you can buy yet"}</span></span>{x.qty > 1 && <span className="row-value soft">{x.qty}×</span>}</div>;
+        })}</div></section>}
         {data.analysis ? <WhyThese a={data.analysis} allocs={allocs} /> : <section className="jury-section"><h3 className="micro">Why these</h3><div className="card list">
           {allocs.map(a => <div key={a.assetId} className="row jury-row">
             <Monogram name={assetName(a.assetId, a.name)} icon={a.icon} tone={toneFor(a.assetId)} size={38} />
@@ -525,6 +525,12 @@ export function Confirm({ id }: { id: string }) {
           {!data.ogRequestIds.length && data.source === "typed" && <p className="sub">Typed entry — matched from the company registry (no receipt AI read).</p>}
         </div>}
         {!done && data.details && <button className="button quiet full" onClick={() => setEditing(true)}>Wrong details? Edit them</button>}
+        <button className="button quiet full bad-text" onClick={() => setRemove(true)}>Remove this purchase</button>
+        <Sheet open={remove} title="Remove this purchase?" onClose={() => setRemove(false)}>
+          <p className="sub">It leaves your list and your spending.{done ? " What it already put in your jars stays there." : ""} This can’t be undone.</p>
+          <div className="dock"><button className="button primary full" onClick={async () => { try { await api.receiptDelete(id); refreshAll(); notify("Purchase removed"); navigate("/receipts", { dir: "back" }); } catch (e) { setRemove(false); setErr(errorCopy(e instanceof ApiError ? e.code : undefined)); } }}>Remove it</button>
+            <button className="button quiet full" onClick={() => setRemove(false)}>Keep it</button></div>
+        </Sheet>
       </div>
     </div>
   </div>;

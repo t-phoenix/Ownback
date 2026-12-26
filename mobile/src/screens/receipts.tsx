@@ -11,7 +11,7 @@ import { useApp } from '../nav';
 import { useTheme } from '../theme';
 import { Btn, Card, Chip, Chips, Empty, ErrorState, Monogram, PageHead, Row, Screen, Section, SkeletonList, T } from '../ui';
 
-const stateLabel: Record<RowT['status'], string> = { bought: 'Bought', in_jar: 'In jars', needs_review: 'Needs review', fallback: 'Fallback' };
+const stateLabel: Record<RowT['status'], string> = { bought: 'Bought', in_jar: 'In jars', needs_review: 'Needs review', to_confirm: 'Not in jars yet', skipped: 'Skipped', fallback: 'Fallback' };
 
 function shortDate(d: string) {
   const dt = new Date(`${d.slice(0, 10)}T00:00:00`);

@@ -141,6 +141,7 @@ type Deposit = { id; chain; amountUsd6; fromAddress; txHash; status: DepositStat
 |---|---|---|---|---|
 | POST | `/api/purchases` | multipart `image` \| `audio`, or JSON `{ text: { product, amount, currency, maker?, model?, shop?, date? } }` | `{ purchaseId }` at once (status `reading`); the read + jury run after the response and write `steps` as they go | `UPLOAD_TOO_LARGE` (> 8 MB), `UNSUPPORTED_MEDIA` |
 | GET | `/api/purchases/:id` | — | `Purchase` (poll every 700 ms while `reading`; `steps` are real) | `NOT_FOUND` |
+| GET | `/api/purchases/pending` | — | `{ items: (Purchase & { face: { shop; brand?; logo?; kind }; items: number })[] }`: waiting for the user's OK, newest first, 40 | — |
 | PUT | `/api/purchases/:id/details` | `PurchaseDetails` (the "Check the details" form) | `Purchase` (status `reading`; the jury re-runs, no image re-read) | `VALIDATION` (also when status is `confirming` / `saved`) |
 | PUT | `/api/purchases/:id/split` | `{ maker, behind, materials, makerOnly?: boolean, saveForFuture: boolean }` | `Purchase` | `VALIDATION` |
 | PUT | `/api/purchases/:id/assets` | `{ deselect: AssetId[] }` (tick boxes on Confirm; `[]` re-selects every row) | `Purchase` | — |
@@ -280,13 +281,14 @@ Holdings (D49): rows add `freeQty` (what can be sent or sold) and `lockedQty` wh
 |---|---|---|
 | GET | `/api/receipts?filter=all\|in_jars\|bought\|needs_review&cursor=` | `{ stats: { count; spentUsd6; putToWorkUsd6 }; groups: { month: string; rows: ReceiptRow[] }[]; nextCursor }` |
 | GET | `/api/receipts/:id` | `{ receipt; investUsd6; where: { label; detail; amountUsd6; assetIds }[]; proof: ProofTrail; stored: 'fields_only' }` |
-| DELETE | `/api/receipts/:id` | `204`: fields wiped, amounts kept for limits |
+| DELETE | `/api/receipts/:id` | `204`: fields wiped, amounts kept for limits; its Gmail invoice can fill jars again. `NOT_FOUND` |
+| POST | `/api/receipts/:id/keep` | `204`: "two purchases", so it stops counting as a copy. `NOT_FOUND` |
 | DELETE | `/api/receipts` | `204`: same for all |
 | GET | `/api/activity` | `{ groups: { label: 'Today' \| 'Earlier'; items: ActivityItem[] }[] }`, newest first, at most 200 |
 
 `ActivityItem = { id; kind; category: ActivityCategory; title; body; link; at; amountUsd6?; asset?: { assetId; name; icon?; token?; qty? }; txUrl? }`. `amountUsd6` is signed for the wallet (`-` went out) except on receipts, where it is the purchase price. Receipts, buys, sells, deposits and moves are read from their own tables; `events` adds rules, sends, loans and notices.
 
-`ReceiptRow = { id; shop; item; local; amountUsd6; date; status: 'bought' | 'in_jar' | 'needs_review' | 'fallback'; investUsd6; category? }`. `category` is what the AI called the product ("graphics processing unit"); the app picks a product icon from it. No token logo on receipts.
+`ReceiptRow = { id; shop; brand?; logo?; kind; item; items; source; addedAt; local; amountUsd6; date; status: 'in_jar' | 'needs_review' | 'to_confirm' | 'skipped'; investUsd6; category?; copyOf?; copyOfInvoice? }`. `in_jar` only after the user confirmed. `logo` is `/brands/*.svg` or an https token icon; `kind` is the spending category to draw without one. `copyOf` rows count once in `stats` and Spending. `category` is what the AI called the product ("graphics processing unit"); the app picks a product icon from it.
 
 `POST /api/wallet/send/arc/sent { txHash }` → `204`: logs an Arc send after the server reads the amount from its receipt (`TX_NOT_FOUND` if it holds no USDC transfer from the user). `/api/wallet/send` also takes `asset: 'sol'` (amount in lamports; `VALIDATION sol_leftover | sol_too_small`), and `/api/wallet/assets` returns `solana.sol?: { lamports; valueUsd6 }`.
 
@@ -419,16 +421,17 @@ Off unless `GMAIL_ENABLED` and `AI_CREDIT_ENABLED`. Types: `frontend/lib/api.ts`
 | POST / DELETE | `/api/gmail/scan` | Fetch new invoices, or `{ months }` further back (0 = everything) → `{ run }` · stop |
 | GET | `/api/gmail/runs` | Run history, newest first, 50 |
 | GET | `/api/gmail/invoices?state,from,to,q,before,limit` | `{ items, nextBefore? }`. `state`: `all`, `found`, `read`, `check`, `filtered` |
+| POST | `/api/gmail/amounts` | Printed totals of up to 40 unread rows → `{ checked, found, left }`. One at a time per user (`RATE_LIMITED`) |
 | GET / PATCH / DELETE | `/api/gmail/invoices/:id` | Detail · confirm or correct · forget |
 | POST | `/api/gmail/invoices/bulk` | `{ action: 'remove' \| 'hide_sender' \| 'undo' \| 'restore' \| 'forget', ids }` (1 to 2,000) → `{ ids }` it changed. Rows being read are never touched (docs/22 § Filtered out) |
 | DELETE | `/api/gmail?facts=keep\|delete` | Disconnect and revoke at Google |
-| POST | `/api/ai/quote` | `{ kind: 'read' \| 'match' \| 'explain', ids?, from?, to? }` → count, estimate, maximum, shortfall |
+| POST | `/api/ai/quote` | `{ kind: 'read' \| 'match' \| 'explain', ids?, from?, to? }` → count, products (match), estimate, maximum, shortfall |
 | POST | `/api/ai/jobs` | The same plus `maxUsd6` the user agreed to → `{ jobId }`. `QUOTE_EXPIRED`, `AI_CREDIT_LOW`, `JOB_RUNNING` |
 | GET / DELETE | `/api/ai/jobs/:id` | Progress · stop |
 | GET | `/api/ai/credit` | Balance, what it covers, history |
 | POST | `/api/ai/credit/topup` | `{ usd6 }` → `{ to, usd6, feeUsd6, action }`: one USDC transfer for the user to sign |
 | POST | `/api/ai/credit/topup/confirm` | `{ txHash }`. Reads the transfer from Arc; safe to repeat |
-| GET | `/api/insights?from&to` | Totals from read invoices. No AI, always free |
+| GET | `/api/insights?from&to` | Totals from read invoices and hand-added purchases, each order once (`copies` = left out). `products`: `{ name, qty, orders }`. No AI, always free |
 
 `POST /api/jars/:assetId/cancel` now releases the jar: `{ ok, releasedUsd6 }`, or `DEPOSIT_NOT_READY` (`buy_running`) while its money is moving.
 

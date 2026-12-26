@@ -116,6 +116,19 @@ describe('fetch', () => {
   });
 });
 
+describe('amounts in the list', () => {
+  it('opens listed emails only when asked, keeps only the printed total, and never opens one twice', async () => {
+    const item = async (id: string) => (await call('GET', '/gmail/invoices')).body.items.find((i: any) => i.messageId === id);
+    expect((await item('m1')).local).toBeUndefined(); expect((await item('m1')).at).toBe('2026-12-10T10:00:00.000Z');
+    expect((await call('POST', '/gmail/amounts', {}, bobSid)).body).toEqual({ checked: 0, found: 0, left: 0 });
+    expect((await call('POST', '/gmail/amounts', {})).body).toEqual({ checked: 3, found: 3, left: 0 });
+    expect(await item('m1')).toMatchObject({ state: 'found', local: { amount: '1600.00', currency: 'INR' } }); expect((await item('m1')).amountUsd6).toBeUndefined();
+    expect((await call('GET', '/insights?from=2026-12-01&to=2026-12-31')).body.purchases).toBe(0); // a printed total isn't a read invoice yet
+    g.calls = []; expect((await call('POST', '/gmail/amounts', {})).body.checked).toBe(0); expect(g.calls).toEqual([]);
+    expect((await getSql()`SELECT facts FROM gmail_messages WHERE message_id = 'm1'`)[0]!.facts).toEqual({ peeked: true });
+  });
+});
+
 describe('read and credit', () => {
   const answer = (mail: string) => ({ isInvoice: true, docType: 'invoice', merchant: 'Acme', currency: 'INR', total: mail.includes('1,600') ? '1600' : mail.includes('800') ? '800' : '99999', orderNo: mail.includes('800') ? 'A-55' : null, payStatus: 'paid', category: 'electronics', confidence: 0.95, items: [{ name: 'Lamp', qty: 1, lineTotal: '800' }] });
   it('quotes, charges what it cost, and flags a total the email never showed', async () => {
@@ -215,6 +228,23 @@ describe('explain and fill jars', () => {
     const [p] = await getSql()`SELECT source, status, amount_usd6::text AS usd6, (SELECT COALESCE(SUM(saved_usd6), 0)::text FROM allocations WHERE purchase_id = purchases.id) AS saved FROM purchases WHERE id = ${purchaseId}::uuid AND user_id = ${amy}::uuid`;
     expect(p).toMatchObject({ source: 'gmail', usd6: '20000000', saved: '0' }); expect(['ready', 'needs_review', 'not_listed']).toContain(p!.status);
     expect((await call('GET', '/insights?from=2026-12-01&to=2026-12-31')).body.spentUsd6).toBe('15000000'); // still counted once
+    expect(await books()).toEqual([true, '0']);
+  });
+  it('fills jars from several invoices, all their products, and lists them for one review', async () => {
+    const co = (name: string, ticker: string) => ({ name, ticker, why: 'makes it' }), text = (id: string) => `Order B-${id} total ₹${id}00.00`;
+    for (const id of ['71', '72']) inbox.set(`b${id}`, { subject: 'Your order', html: text(id) });
+    await getSql()`UPDATE gmail_runs SET started_at = started_at - interval '1 minute'`; await fetchNow();
+    g.ai = (m) => ({ isInvoice: true, docType: 'invoice', merchant: 'Swiggy Instamart', currency: 'INR', total: m.match(/₹(\d+)/)![1], payStatus: 'paid', category: 'groceries', confidence: 0.95, items: Array.from({ length: 12 }, (_, i) => ({ name: `Item ${m.match(/B-(\d+)/)![1]}-${i}`, qty: 1, lineTotal: '10' })) });
+    await run({ kind: 'read', ids: ['b71', 'b72'] });
+    expect((await call('GET', '/gmail/invoices')).body.items.find((i: any) => i.messageId === 'b71')).toMatchObject({ shop: 'Swiggy Instamart', brand: 'swiggy-instamart', items: 12, state: 'read' });
+    // twelve products are two paid units each
+    expect((await call('POST', '/ai/quote', { kind: 'match', ids: ['b71', 'b72'] })).body).toMatchObject({ count: 2, products: 24, maxUsd6: '240000' });
+    g.ai = (m) => ({ products: [...m.matchAll(/^(\d+)\. /gm)].map((x) => ({ n: Number(x[1]), parent: co('Apple', 'AAPL'), enablers: [], commodities: [] })) });
+    expect(await run({ kind: 'match', ids: ['b71', 'b72'] })).toMatchObject({ status: 'done', total: 2, failed: 0 });
+    const { items } = (await call('GET', '/purchases/pending')).body, two = items.filter((p: any) => p.face.brand === 'swiggy-instamart');
+    expect(two.map((p: any) => [p.items, p.analysis.products.length])).toEqual([[12, 12], [12, 12]]);
+    expect((await call('GET', '/purchases/pending', undefined, bobSid)).body.items).toEqual([]);
+    await call('DELETE', `/receipts/${two[0].id}`); expect((await call('GET', '/purchases/pending')).body.items.length).toBe(items.length - 1);
     expect(await books()).toEqual([true, '0']);
   });
 });

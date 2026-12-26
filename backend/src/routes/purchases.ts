@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getSql } from '../db/client.js';
 import { ApiError } from '../shared/errors.js';
 import { formatUsd, parseUsd6, toUsd6 } from '../shared/money.js';
-import { splitInvest } from '../lib/split.js';
+import { splitBasket, splitInvest } from '../lib/split.js';
 import { applyAmounts, remainingThisMonth } from '../lib/limits.js';
 import {
   assertIdempotencyKey,
@@ -16,9 +16,10 @@ import {
 } from '../lib/http.js';
 import { newId } from '../lib/ids.js';
 import { mockChain } from '../lib/env.js';
-import { analysePurchase, freshSteps, readPurchase, type ReadInput, type Rules } from '../lib/og/read.js';
+import { analysePurchase, basketParts, freshSteps, readPurchase, type ProductAnalysis, type ReadInput, type Rules } from '../lib/og/read.js';
 import { PurchaseDetails } from '../lib/og/schemas.js';
 import { getCatalogCompany } from '../lib/registry/catalog.js';
+import { categoryOf, shopFace } from '../shared/brands.js';
 import { companyOf, getAsset, iconField, verifiedMint } from '../shared/assets.js';
 
 export const purchaseRoutes = new Hono();
@@ -110,7 +111,7 @@ function purchaseJson(
       };
     }),
     ogRequestIds: (p.og_request_ids as string[] | undefined) ?? [],
-    ...(p.rest_usd6 && (p.rest_usd6 as bigint) > 0n
+    ...(p.rest_usd6 && BigInt(p.rest_usd6 as string) > 0n
       ? { restPendingUsd6: toUsd6(p.rest_usd6 as bigint) }
       : {}),
     ...(p.read_error ? { readError: p.read_error } : {}),
@@ -186,6 +187,18 @@ purchaseRoutes.post('/purchases', async (c) => {
   }
 });
 
+/** Everything waiting for the user's OK, so many invoices can be confirmed on one screen. Newest first. */
+purchaseRoutes.get('/purchases/pending', async (c) => {
+  try {
+    const user = await requireUser(c);
+    const ids = await getSql()<{ id: string }[]>`SELECT id FROM purchases p WHERE user_id = ${user.id}::uuid AND status IN ('ready', 'needs_review', 'not_listed', 'confirming')
+      AND EXISTS (SELECT 1 FROM allocations a WHERE a.purchase_id = p.id AND a.selected) ORDER BY created_at DESC LIMIT 40`;
+    const items = [];
+    for (const { id } of ids) { const { p, allocs } = await loadPurchase(user.id, id); items.push({ ...purchaseJson(p, allocs), face: { ...shopFace(p.shop as string | null), kind: categoryOf(p.shop as string | null, (p.analysis as { category?: string } | null)?.category, (p.items as { name?: string }[] | null)?.[0]?.name) }, items: Array.isArray(p.items) ? p.items.length : 0 }); }
+    return c.json({ items });
+  } catch (e) { return jsonError(c, e); }
+});
+
 purchaseRoutes.get('/purchases/:id', async (c) => {
   try {
     const user = await requireUser(c);
@@ -235,16 +248,15 @@ purchaseRoutes.put('/purchases/:id/split', async (c) => {
     const materials = body.makerOnly
       ? []
       : allocs.filter((a) => a.role === 'material').map((a) => ({ assetId: a.asset_id, role: 'material' as const }));
-    const split = splitInvest({
-      amountUsd6: p.amount_usd6 as bigint,
+    const products = (p.analysis as { products?: ProductAnalysis[] } | null)?.products;
+    const base = {
+      amountUsd6: BigInt(p.amount_usd6 as string), // the database hands bigint back as text
       rateBps: p.rate_bps as number,
       split: { maker: body.maker, behind: body.behind, materials: body.materials },
-      makers,
-      behind,
-      materials,
       fallbackAsset: rules[0]!.fallback_asset,
       makerOnly: body.makerOnly,
-    });
+    };
+    const split = products?.length ? splitBasket({ ...base, parts: basketParts(products) }) : splitInvest({ ...base, makers, behind, materials });
     await writeAllocations(c.req.param('id'), split.rows, whyByAsset(allocs, p.analysis));
     await sql`
       UPDATE purchases SET invest_usd6 = ${split.investUsd6.toString()}::bigint,
@@ -281,7 +293,8 @@ purchaseRoutes.put('/purchases/:id/assets', async (c) => {
 /** why per asset: current allocations first, then the jury rows (so /split and /match never drop it). */
 function whyByAsset(allocs: { asset_id: string; why: string | null }[], analysis: unknown): Map<string, string> {
   const m = new Map<string, string>();
-  const a = analysis as { parent?: { assetId?: string; why: string } | null; enablers?: { assetId?: string; why: string }[]; commodities?: { assetId?: string; why: string }[] } | null;
+  const a = analysis as { products?: ProductAnalysis[]; parent?: { assetId?: string; why: string } | null; enablers?: { assetId?: string; why: string }[]; commodities?: { assetId?: string; why: string }[] } | null;
+  for (const p of [...(a?.products ?? [])].reverse()) for (const r of [...p.commodities, ...p.enablers, p.parent]) if (r?.assetId) m.set(r.assetId, r.why);
   for (const r of [a?.parent, ...(a?.enablers ?? []), ...(a?.commodities ?? [])]) if (r?.assetId) m.set(r.assetId, r.why);
   for (const x of allocs) if (x.why) m.set(x.asset_id, x.why);
   return m;
@@ -316,7 +329,7 @@ purchaseRoutes.put('/purchases/:id/details', async (c) => {
     const steps = freshSteps(true);
     await sql`
       UPDATE purchases SET status = 'reading', read_error = NULL, steps = ${sql.json(steps)}::jsonb,
-        details = ${sql.json({ ...body, missing: [] } as never)}::jsonb, shop = ${body.merchant ?? null}, updated_at = now()
+        details = ${sql.json({ ...body, missing: [], ...((p.details as { separate?: boolean } | null)?.separate ? { separate: true } : {}) } as never)}::jsonb, shop = ${body.merchant ?? null}, updated_at = now()
       WHERE id = ${id}::uuid AND user_id = ${user.id}::uuid
     `;
     // The user typed these, so the read confidence is 1.
@@ -371,7 +384,7 @@ purchaseRoutes.put('/purchases/:id/match', async (c) => {
         ? []
         : [{ assetId: body.companyId, role: 'maker' as const }];
     const split = splitInvest({
-      amountUsd6: p.amount_usd6 as bigint,
+      amountUsd6: BigInt(p.amount_usd6 as string), // the database hands bigint back as text
       rateBps: r.rate_bps,
       split: { maker: r.split_maker, behind: r.split_behind, materials: r.split_materials },
       makers,
@@ -383,7 +396,7 @@ purchaseRoutes.put('/purchases/:id/match', async (c) => {
     if ('companyId' in body && !why.has(body.companyId)) why.set(body.companyId, 'You picked this company as the maker.');
     await writeAllocations(c.req.param('id'), split.rows, why);
     await sql`
-      UPDATE purchases SET status = 'ready', invest_usd6 = ${split.investUsd6.toString()}::bigint, updated_at = now()
+      UPDATE purchases SET status = 'ready', invest_usd6 = ${split.investUsd6.toString()}::bigint, analysis = analysis - 'products', updated_at = now()
       WHERE id = ${c.req.param('id')}::uuid
     `;
     const loaded = await loadPurchase(user.id, c.req.param('id'));

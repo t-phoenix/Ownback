@@ -21,7 +21,11 @@ export function installShotApi() {
   api.jars = async () => f.jars;
   api.holdings = async () => f.holdings;
   api.receipts = async () => f.receipts;
-  api.gmailState = async () => f.gmail;
+  api.pending = async () => ({ items: f.pending });
+  api.receiptDelete = async () => {};
+  api.receiptKeep = async () => {};
+  api.gmailAmounts = async () => ({ checked: 0, found: 0, left: 0 });
+  api.gmailState = async () => { const g = new URLSearchParams(location.search).get("gmail"); return g === "off" ? { state: "no_access", enabled: false } : g === "none" ? { state: "no_access", enabled: true } : g ? { ...f.gmail, state: g as typeof f.gmail.state } : f.gmail; }; // ?gmail=off|none|revoked|scanning
   api.gmailRuns = async () => ({ runs: f.gmailRuns });
   api.gmailFetch = async () => ({ run: f.gmailRuns[0] });
   api.invoices = async ({ state }) => ({ items: f.invoices.filter(i => state === "all" ? i.state !== "ignored" : state === "found" ? ["found", "failed"].includes(i.state) : i.state === (state === "filtered" ? "ignored" : state)) });
@@ -45,7 +49,7 @@ export function installShotApi() {
   api.buyProgress = async () => f.buyDone;
   api.deselect = async () => f.purchase;
   api.makerOnly = async () => f.purchase;
-  api.confirm = async () => ({ action: { kind: "typed_data" as const, typedData: {}, summary: "demo" } });
+  api.confirm = async () => ({ action: { kind: "evm_calls" as const, chain: "arc", calls: [], summary: "demo" } });
   api.confirmSubmitted = async () => ({ ...f.purchase, status: "saved" as const });
   // Demo: an Arc-funded buy, so the one-approval step sheet shows (calldata is display-only here).
   api.buy = async () => ({

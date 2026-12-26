@@ -87,9 +87,12 @@ export type JobKind = 'read' | 'match' | 'explain';
 /** Most one item may cost the user, and what it usually costs (docs/22 § Money rules). Anything above the maximum is ours to pay. */
 export const PRICE: Record<JobKind, { max: bigint; est: bigint }> = { read: { max: 3_000n, est: 500n }, match: { max: 60_000n, est: 24_400n }, explain: { max: 5_000n, est: 900n } };
 
+/** How many paid units one invoice is: finding who is behind it costs the same for one product or ten. */
+export const unitsFor = (kind: JobKind, products: number) => (kind === 'match' ? Math.max(1, Math.ceil(Math.min(products, 30) / 10)) : 1);
+
 /** Sets the maximum aside and starts, or doesn't start at all. */
-export async function startJob(userId: string, kind: JobKind, o: { ids?: string[]; from?: string; to?: string; agreedMax: bigint }): Promise<string> {
-  const total = kind === 'explain' ? 1 : (o.ids?.length ?? 0), max = PRICE[kind].max * BigInt(total);
+export async function startJob(userId: string, kind: JobKind, o: { ids?: string[]; /** Paid units in total; one per item unless given. */ units?: number; from?: string; to?: string; agreedMax: bigint }): Promise<string> {
+  const total = kind === 'explain' ? 1 : (o.ids?.length ?? 0), max = PRICE[kind].max * BigInt(o.units ?? total);
   if (!total) throw new ApiError('VALIDATION', { reason: 'nothing_to_read' });
   if (max > o.agreedMax) throw new ApiError('QUOTE_EXPIRED');
   if (!(await houseLeft())) throw new ApiError('RATE_LIMITED', { reason: 'house_limit' });
@@ -108,12 +111,12 @@ export async function startJob(userId: string, kind: JobKind, o: { ids?: string[
 }
 
 /** One finished item: `save` writes its result in the same transaction as the charge. false: the job was stopped meanwhile, so nothing is saved or charged. */
-export async function settleItem(jobId: string, item: string, cost: bigint, ok: boolean, save: (tx: Tx) => Promise<void>): Promise<boolean> {
+export async function settleItem(jobId: string, item: string, cost: bigint, ok: boolean, save: (tx: Tx) => Promise<void>, units = 1): Promise<boolean> {
   return getSql().begin(async (tx) => {
-    const [j] = await tx<{ user_id: string; kind: JobKind; status: string }[]>`SELECT user_id, kind, status FROM ai_jobs WHERE id = ${jobId}::uuid FOR UPDATE`;
+    const [j] = await tx<{ user_id: string; kind: JobKind; status: string; left: string }[]>`SELECT user_id, kind, status, (max_usd6 - spent_usd6)::text AS left FROM ai_jobs WHERE id = ${jobId}::uuid FOR UPDATE`;
     if (j?.status !== 'running') return false;
     await save(tx);
-    const max = PRICE[j.kind].max, charge = !ok ? 0n : cost < max ? cost : max;
+    const max = PRICE[j.kind].max * BigInt(units), cap = max < BigInt(j.left) ? max : BigInt(j.left), charge = !ok ? 0n : cost < cap ? cost : cap;
     if (charge > 0n && (await book(tx, j.user_id, 'charge', -charge, `${jobId}:${item}`, charge))) {
       await tx`UPDATE ai_jobs SET spent_usd6 = spent_usd6 + ${charge.toString()}::bigint WHERE id = ${jobId}::uuid`;
     }

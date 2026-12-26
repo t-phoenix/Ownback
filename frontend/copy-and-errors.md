@@ -141,22 +141,27 @@ Shared by the PWA and the native app (`frontend/lib/loans.ts` `loanErrorCopy`).
 
 Health: **Safe** (under 60% of the sell-off point) · **Watch** (60–85%) · **At risk** (above 85%; Borrow needs the tick "I understand my {token} is sold if it falls {drop}."). Several stocks: "Sold if your stocks fall together −{drop}". Loans page: "Use {n} stocks together: borrow up to {max}"; a lender down: "{lender} isn't answering, so loans there are missing below. They are unchanged." Holding and Markets asset pages: "Borrow against {token}" with each lender's terms; Home "Need cash? Borrow up to {max} against your {token} without selling." (shown with ≥ $20 of a lendable stock and no loan).
 
-## Gmail card
+## Gmail line
 
-| State | Title · body · button |
+One line everywhere Gmail is offered (`lib/gmail-line.ts`, checked by `gmail-line.check.ts`). First match wins.
+
+| State | Title · body · tap |
 |---|---|
-| 1 none | "Connect Gmail" · "Find invoices in your inbox automatically. Pick a Google account; we only look at emails from shops." · Connect Gmail |
-| 2 no_access | "Let us find your receipts" · "You're signed in as {email}. Allow read-only access so we can find order emails from the last 30 days. We never send, delete or keep emails." · Allow read access |
-| 3 scanning | "Looking through your inbox…" · "Checking order emails from the last 30 days · {done} of {total}" |
-| 4 found | "{n} new invoices found" · "{shop1} · {shop2} · {shop3}" · Review {n} invoices |
-| 5 caught_up | "You're all caught up" · "Last checked {ago} · we check again when you open the app." · Check now |
-| 6 revoked | "Gmail disconnected" · "Your past receipts stay. Reconnect to keep finding new ones." · Reconnect |
+| Not set up on the server | "Gmail isn't available yet" · "You can still snap, say or type a purchase." |
+| Not connected | "Connect Gmail" · "Finds your order and invoice emails. Read-only." · Connect |
+| Switched off, account linked | "Gmail is paused" · "We can't look for new invoices right now. What you have stays." · opens From Gmail |
+| Revoked | "Gmail disconnected" · "Google ended our access. What you have stays." · Reconnect |
+| Scanning | "Looking through your inbox…" · "You can leave this page; it carries on." |
+| Last check failed | "The last check didn't finish" · "Open to try again." |
+| To read / to check / done | "{n} emails to read" · "{n} invoices to check" · "Gmail is up to date" |
+
+Purchase statuses: "{amount} in jars" · "Needs review" · "Not in jars yet" · "Skipped". Copies: "Looks like a copy, so it counts once" · Remove · Two purchases. Check these: "We read these, but something didn’t add up, like a total we couldn’t find in the email. They stay out of Spending until you open one and confirm or correct it."
 
 ## Purchase flow
 
 | Screen / state | Copy |
 |---|---|
-| Add footer | "Receipts and emails are read by a private AI model on 0G and not stored. Only shop, item, amount and date are kept." |
+| Add footer | "Read by a private AI on 0G. We keep the shop, items, amounts and dates, never the photo, recording or email." |
 | Reading steps (D30, from the server) | "Read the receipt" · "Convert to dollars" · "Understand the product" · "Ask 3 private AI jurors" · "Merge their answers" · "Check which ones you can buy" · sub "Three private AI models on 0G look at it. Usually under a minute." · footer "Read by a private AI model on 0G. The photo is deleted after reading. Request ID {id}" |
 | Check the details | title "Check the details" · needs_details "We couldn't read everything. Fix or fill in what's highlighted, then we'll find the companies." · edit "Change anything that's wrong. We'll look for the companies again." · missing field hint "We couldn't read this" · "Add an item" · button "Find the companies" · "Keep the current match" · Confirm link "Wrong details? Edit them" |
 | Confirm sections (D30) | "Parent company" · "Top 5 companies that help build it" · "Top 3 commodities" · "Your fallback" ("Gets the share we can't buy on-chain yet.") · row badge "Buy on Solana · {symbol}" / "Not on-chain yet" / "Private company" · "{n}/{of} agree" · disclosure "How we chose these" |

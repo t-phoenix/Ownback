@@ -1,3 +1,4 @@
+import { receiptRow, type PurchaseRow } from '../lib/receipts.js';
 import { portfolio } from '../lib/portfolio.js';
 import { balanceJson, heldRow, jarsTotal } from './activity.js';
 import { freeByChain } from '../lib/wallet-sync.js';
@@ -190,23 +191,10 @@ meRulesHomeRoutes.get('/home', async (c) => {
       GROUP BY a.asset_id
     `;
     const readyJars = jars.filter((j) => jarState(BigInt(j.amt), readyMin) === 'ready').length;
-    const recent = await sql<
-      {
-        id: string;
-        shop: string | null;
-        amount_usd6: bigint | null;
-        local_amount: string | null;
-        local_currency: string | null;
-        invest_usd6: bigint | null;
-        purchased_on: string | null;
-        status: string;
-        items: unknown;
-        category: string | null;
-      }[]
-    >`
-      SELECT id, shop, amount_usd6, amount_local::text AS local_amount, currency AS local_currency, invest_usd6, purchased_on::text, status, items, analysis->>'category' AS category
+    const recent = await sql<PurchaseRow[]>`
+      SELECT id, shop, amount_usd6, invest_usd6, purchased_on::text, status, items, currency, amount_local::text, analysis->>'category' AS category, source, created_at
       FROM purchases
-      WHERE user_id = ${user.id}::uuid AND status NOT IN ('deleted', 'read_failed')
+      WHERE user_id = ${user.id}::uuid AND status NOT IN ('deleted', 'read_failed', 'reading')
       ORDER BY created_at DESC LIMIT 2
     `;
 
@@ -218,20 +206,7 @@ meRulesHomeRoutes.get('/home', async (c) => {
         inJarsUsd6: toUsd6(inJars),
       },
       topHoldings: p.held.slice(0, 3).map(heldRow),
-      recentReceipts: recent.map((r) => {
-        const items = Array.isArray(r.items) ? (r.items as { name?: string }[]) : [];
-        return {
-          id: r.id,
-          shop: r.shop ?? '',
-          item: items[0]?.name ?? '',
-          local: { amount: r.local_amount ?? '0', currency: r.local_currency ?? 'USD' },
-          amountUsd6: toUsd6(BigInt(r.amount_usd6 ?? 0)),
-          date: r.purchased_on ?? '',
-          status: r.status === 'needs_review' ? 'needs_review' : r.status === 'saved' ? 'in_jar' : 'needs_review',
-          investUsd6: toUsd6(BigInt(r.invest_usd6 ?? 0)),
-          ...(r.category ? { category: r.category } : {}),
-        };
-      }),
+      recentReceipts: recent.map(receiptRow),
       nextBuy: {
         at: nextSundayIstIso(),
         readyJars,

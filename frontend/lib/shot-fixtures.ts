@@ -4,7 +4,7 @@
  */
 import type { AdminCampaign, AdminPoolDesk, AdminRewards, RewardCampaign, RewardHistory, Rewards, Activity,
   SellSize,
-  Balance, Loan, LoanDetail, LoanHistoryPage, LoanMarkets, LoanStocks, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailRun, GmailState, AiCredit, Insights, Invoice, InvoiceRow, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
+  Balance, Loan, LoanDetail, LoanHistoryPage, LoanMarkets, LoanStocks, Loans, BuyProgress, BuyReview, Candles, ChartRange, GmailRun, GmailState, AiCredit, Insights, Invoice, InvoiceRow, PendingPurchase, Home, Holdings, Jars, MarketBuyReview, MarketDetail, MarketItem, Markets, Me, Purchase, Receipts, Rules, SellReview,
 } from "./api";
 
 const u = (dollars: number) => String(Math.round(dollars * 1_000_000));
@@ -46,7 +46,7 @@ export const home: Home = {
   ],
   recentReceipts: [
     { id: SHOT_IDS.purchase, shop: "Croma", item: "iPhone 16 Pro", local: { amount: "79900", currency: "INR" }, amountUsd6: u(955), date: "2026-11-06", status: "in_jar", investUsd6: u(47.75) },
-    { id: "airpods", shop: "Apple Store", item: "AirPods Pro", local: { amount: "24900", currency: "INR" }, amountUsd6: u(297.63), date: "2026-11-05", status: "bought", investUsd6: u(14.88) },
+    { id: "airpods", shop: "Apple", brand: "apple", logo: "/brands/apple.svg", item: "AirPods Pro", local: { amount: "24900", currency: "INR" }, amountUsd6: u(297.63), date: "2026-11-05", status: "bought", investUsd6: u(14.88) },
   ],
   nextBuy: { at: "2026-11-09T04:30:00.000Z", readyJars: 2 },
 };
@@ -177,15 +177,23 @@ export const holdings: Holdings = {
   ],
 };
 
+/** Three purchases waiting for one OK. */
+export const pending: PendingPurchase[] = [
+  { ...purchase, id: "p1", face: { shop: "Swiggy", logo: "/brands/swiggy.svg", kind: "eating_out" }, items: 5, receipt: { ...purchase.receipt!, items: ["Paneer butter masala"], amountUsd6: u(9.98) }, allocations: purchase.allocations.slice(0, 2).map(a => ({ ...a, amountUsd6: u(0.25) })) },
+  { ...purchase, id: "p2", face: { shop: "Croma", kind: "electronics" }, items: 1 },
+  { ...purchase, id: "p3", status: "needs_review", face: { shop: "", kind: "other" }, items: 1, receipt: { ...purchase.receipt!, items: ["Desk lamp"], amountUsd6: u(40) }, allocations: purchase.allocations.slice(4).map(a => ({ ...a, amountUsd6: u(1) })) },
+];
 export const receipts: Receipts = {
   stats: { count: 6, spentUsd6: u(1842), putToWorkUsd6: u(92.1) },
   groups: [{
     month: "November 2026",
     rows: [...home.recentReceipts,
       { id: "gpu", shop: "Best Buy", item: "NVIDIA GeForce RTX 5090", category: "graphics processing unit", local: { amount: "2376.13", currency: "USD" }, amountUsd6: u(2376.13), date: "2026-11-04", status: "needs_review", investUsd6: u(118.81) },
-      { id: "shoe", shop: "Nike", item: "Air Max 90", category: "air cushioned sneaker", local: { amount: "130", currency: "USD" }, amountUsd6: u(130), date: "2026-11-03", status: "bought", investUsd6: u(6.5) },
+      { id: "shoe", shop: "Nike", logo: "/brands/nike.svg", item: "Air Max 90", category: "air cushioned sneaker", local: { amount: "130", currency: "USD" }, amountUsd6: u(130), date: "2026-11-03", status: "bought", investUsd6: u(6.5) },
       { id: "cloud", shop: "AWS", item: "AWS EC2 + S3", category: "cloud computing infrastructure", local: { amount: "42", currency: "USD" }, amountUsd6: u(42), date: "2026-11-02", status: "in_jar", investUsd6: u(2.1) },
-      { id: "battery", shop: "Tesla", item: "Tesla Powerwall 3", category: "home battery storage", local: { amount: "9300", currency: "USD" }, amountUsd6: u(9300), date: "2026-11-01", status: "in_jar", investUsd6: u(465) },
+      { id: "battery", shop: "Tesla", logo: "/brands/tesla.svg", item: "Tesla Powerwall 3", category: "home battery storage", local: { amount: "9300", currency: "USD" }, amountUsd6: u(9300), date: "2026-11-01", status: "in_jar", investUsd6: u(465) },
+      { id: "battery2", shop: "Tesla", logo: "/brands/tesla.svg", item: "Tesla Powerwall 3", local: { amount: "9300", currency: "USD" }, amountUsd6: u(9300), date: "2026-11-01", status: "in_jar", investUsd6: u(465), copyOf: "battery" },
+      { id: "swig", shop: "Swiggy", logo: "/brands/swiggy.svg", item: "Paneer butter masala", items: 5, local: { amount: "842", currency: "INR" }, amountUsd6: u(9.98), date: "2026-11-01", status: "to_confirm", investUsd6: u(0.5) },
     ],
   }],
   nextCursor: null,
@@ -199,17 +207,18 @@ export const gmailRuns: GmailRun[] = [gmail.lastRun!,
   { id: "r2", kind: "new", status: "failed", from: "2026-11-01T00:00:00Z", to: "2026-11-10T18:40:00Z", checked: 120, found: 6, startedAt: "2026-11-10T18:40:00Z", finishedAt: "2026-11-10T18:43:00Z", error: "google_busy" },
   { id: "r1", kind: "first", status: "done", from: "2026-08-14T00:00:00Z", to: "2026-11-01T08:00:00Z", checked: 1284, found: 33, startedAt: "2026-11-01T08:00:00Z", finishedAt: "2026-11-01T08:04:00Z" }];
 export const invoices: InvoiceRow[] = [
-  { messageId: "i1", shop: "Amazon.in", summary: "", docType: "order", date: "2026-11-13", state: "found" },
-  { messageId: "i2", shop: "Swiggy", summary: "", docType: "receipt", date: "2026-11-12", state: "found" },
-  ...Array.from({ length: 6 }, (_, k): InvoiceRow => ({ messageId: `z${k}`, shop: "Zomato", from: "zomato.com", summary: "", docType: "order", date: `2026-11-${String(12 - k).padStart(2, "0")}`, state: "found" })),
+  { messageId: "i1", shop: "Amazon", kind: "shopping", summary: "", docType: "order", date: "2026-11-13", at: "2026-11-13T09:02:00Z", state: "found", local: { amount: "1499.00", currency: "INR" } },
+  { messageId: "i2", shop: "Swiggy", logo: "/brands/swiggy.svg", kind: "eating_out", summary: "", docType: "receipt", date: "2026-11-12", at: "2026-11-12T15:21:00Z", state: "found" },
+  ...Array.from({ length: 6 }, (_, k): InvoiceRow => ({ messageId: `z${k}`, shop: "Zomato", logo: "/brands/zomato.svg", at: `2026-11-${String(12 - k).padStart(2, "0")}T14:3${k}:00Z`, local: { amount: `${312 + k * 41}.00`, currency: "INR" }, from: "zomato.com", summary: "", docType: "order", date: `2026-11-${String(12 - k).padStart(2, "0")}`, state: "found" })),
   ...Array.from({ length: 3 }, (_, k): InvoiceRow => ({ messageId: `c${k}`, shop: "Cloud Hosting Services, Inc dba Cloud", from: "stripe.com", summary: "", docType: k ? "receipt" : "invoice", date: `2026-1${k ? 0 : 1}-0${9 - k}`, state: "found" })),
   ...Array.from({ length: 5 }, (_, k): InvoiceRow => ({ messageId: `n${k}`, shop: "Morning Markets", from: "mail.example", summary: "", docType: "bill", date: `2026-11-0${9 - k}`, state: "ignored", checkReason: "newsletter" })),
   { messageId: "t1", shop: "Coin Exchange", from: "coins.example", summary: "", docType: "order", date: "2026-11-08", state: "ignored", checkReason: "finance" },
   { messageId: "r1", shop: "Old Shop", from: "old.example", summary: "", docType: "order", date: "2026-11-02", state: "ignored", checkReason: "removed" },
-  { messageId: "i3", shop: "Croma", summary: "", docType: "invoice", date: "2026-11-11", state: "failed" },
-  { messageId: "i4", shop: "Apple", summary: "iPhone 17 Pro 256GB", docType: "invoice", date: "2026-11-05", state: "read", local: { amount: "134900.00", currency: "INR" }, amountUsd6: u(1598.34), category: "electronics" },
+  { messageId: "i3", shop: "Croma", kind: "electronics", at: "2026-11-11T07:45:00Z", summary: "", docType: "invoice", date: "2026-11-11", state: "failed" },
+  { messageId: "sw", shop: "Swiggy", logo: "/brands/swiggy.svg", items: 5, summary: "Paneer butter masala, garlic naan, dal and 2 more", docType: "receipt", date: "2026-11-06", at: "2026-11-06T14:12:00Z", state: "read", local: { amount: "842.00", currency: "INR" }, amountUsd6: u(9.98), category: "eating_out" },
+  { messageId: "i4", shop: "Apple", logo: "/brands/apple.svg", items: 1, at: "2026-11-05T10:00:00Z", summary: "iPhone 17 Pro 256GB", docType: "invoice", date: "2026-11-05", state: "read", local: { amount: "134900.00", currency: "INR" }, amountUsd6: u(1598.34), category: "electronics" },
   { messageId: "i5", shop: "A shop with a very long name that keeps going Private Limited", summary: "Running shoes", docType: "order", date: "2026-11-04", state: "check", checkReason: "total", local: { amount: "8995.00", currency: "INR" }, amountUsd6: u(106.58), category: "fashion" },
-  { messageId: "i6", shop: "Nike", summary: "Running shoes", docType: "refund", date: "2026-11-02", state: "read", local: { amount: "8995.00", currency: "INR" }, amountUsd6: u(106.58), category: "fashion" },
+  { messageId: "i6", shop: "Nike", logo: "/brands/nike.svg", summary: "Running shoes", docType: "refund", date: "2026-11-02", state: "read", local: { amount: "8995.00", currency: "INR" }, amountUsd6: u(106.58), category: "fashion" },
 ];
 export const invoice: Invoice = { ...invoices.find(i => i.messageId === "i4")!, senderDomain: "email.apple.com", senderOk: true, receivedAt: "2026-11-05T10:00:00Z", payStatus: "paid", orderNo: "W1234567890", invoiceNo: "MA98765", dueOn: null, renewsOn: null, returnBy: "2026-11-19",
   facts: { subtotal: "114322.03", tax: "20577.97", taxType: "GST", payMethod: "Card", fxRate: "84.40", fxDate: "2026-11-05", items: [{ name: "iPhone 17 Pro 256GB", brand: "Apple", qty: 1, lineTotal: "134900.00" }] } };
@@ -219,15 +228,15 @@ export const aiCredit: AiCredit = { availableUsd6: "3412000", reservedUsd6: "0",
 export const insights: Insights = { from: "2026-09-01", to: "2026-11-14", step: "week", spentUsd6: u(3284.12), previousUsd6: u(2790.4), previousFrom: "2026-06-18", previousTo: "2026-08-31", purchases: 37, refundsUsd6: u(106.58), taxUsd6: u(412.7),
   series: [210, 95.5, 340, 0, 180.2, 260, 88, 1704.92, 155.5, 120, 130].map((v, i) => ({ on: new Date(Date.UTC(2026, 7, 31 + i * 7)).toISOString().slice(0, 10), usd6: u(v) })),
   categories: [{ name: "electronics", usd6: u(1820), count: 4 }, { name: "groceries", usd6: u(610.4), count: 14 }, { name: "eating_out", usd6: u(402.22), count: 11 }, { name: "software", usd6: u(251.5), count: 6 }, { name: "fashion", usd6: u(200), count: 2 }],
-  shops: [{ name: "Apple", usd6: u(1598.34), count: 1 }, { name: "BigBasket", usd6: u(610.4), count: 14 }, { name: "Swiggy", usd6: u(402.22), count: 11 }, { name: "A shop with a very long name that keeps going Private Limited", usd6: u(220), count: 3 }],
-  products: [{ name: "Coffee beans 500g", qty: 6 }], renewals: [{ id: "i4", shop: "Netflix", on: "2026-11-20", usd6: u(7.69) }], returns: [{ id: "i4", shop: "Apple", on: "2026-11-19", usd6: u(1598.34) }], due: [], toCheck: 2, unread: 14,
+  copies: 1, shops: [{ name: "Apple", logo: "/brands/apple.svg", usd6: u(1598.34), count: 1 }, { name: "BigBasket", category: "groceries", usd6: u(610.4), count: 14 }, { name: "Swiggy", logo: "/brands/swiggy.svg", usd6: u(402.22), count: 11 }, { name: "A shop with a very long name that keeps going Private Limited", usd6: u(220), count: 3 }],
+  products: [{ name: "Coffee beans 500g", qty: 6, orders: 6 }, { name: "Air Max 90", qty: 12, orders: 1 }], renewals: [{ id: "i4", shop: "Netflix", logo: "/brands/netflix.svg", on: "2026-11-20", usd6: u(7.69) }], returns: [{ id: "i4", shop: "Apple", logo: "/brands/apple.svg", on: "2026-11-19", usd6: u(1598.34) }], due: [], toCheck: 2, unread: 14,
   note: { summary: "Spending rose, and one phone explains most of it.", points: ["Electronics made up over half of the total.", "Groceries stayed steady week to week."], at: "2026-11-14T09:30:00Z" } };
 export const rules: Rules = {
   rateBps: 500, monthlyCapUsd6: u(50), readyMinUsd6: u(5), maxFeeBps: 500,
   fallbackAsset: "idx:sp500", split: { maker: 70, behind: 20, materials: 10 }, buyDay: "sun", onchainSynced: true,
 };
 
-export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "borrow-mix", "loans", "loans-wide", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide", "admin-pool-wide", "invoices", "invoices-wide", "invoice", "insights", "insights-wide", "credit"] as const;
+export const SCREENS = ["signin", "home", "confirm", "jars", "buy-review", "buy-done", "holdings", "receipts", "settings", "type-it", "markets", "market-asset", "markets-wide", "market-asset-wide", "confirm-wide", "jars-wide", "send", "send-asset", "delete-wallet", "borrow", "borrow-mix", "loans", "loans-wide", "loan", "loan-wide", "activity", "holdings-wide", "settings-wide", "app", "admin-wide", "admin-service-wide", "rewards", "rewards-wide", "admin-rewards-wide", "admin-pool-wide", "invoices", "invoices-wide", "invoice", "insights", "insights-wide", "credit", "receipts-wide", "review", "review-wide", "add", "add-wide", "invoices-read"] as const;
 
 /** Send / Delete wallet (example balances). */
 export const walletAssets = {

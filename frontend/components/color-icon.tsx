@@ -37,7 +37,7 @@ const PRODUCT: Record<ProductKind, readonly [LucideIcon, Hue]> = {
   fitness: [Dumbbell, "red"], book: [Book, "teal"], streaming: [Clapperboard, "red"], software: [Code, "violet"], jewellery: [Gem, "sky"], toy: [ToyBrick, "amber"], pet: [PawPrint, "orange"], other: [Package, "amber"],
 };
 
-function Tile({ icon: [Icon, hue], size, className = "" }: { icon: readonly [LucideIcon, Hue]; size: number; className?: string }) {
+export function Tile({ icon: [Icon, hue], size, className = "" }: { icon: readonly [LucideIcon, Hue]; size: number; className?: string }) {
   return <span className={`ci hue-${hue} ${className}`} style={{ "--ci": `${size}px` } as CSSProperties} aria-hidden="true"><Icon size={Math.round(size * .56)} strokeWidth={2.1} /></span>;
 }
 
