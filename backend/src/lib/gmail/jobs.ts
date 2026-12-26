@@ -67,7 +67,7 @@ async function readOne(job: Job, id: string): Promise<boolean> {
       SELECT message_id FROM gmail_messages WHERE user_id = ${job.user_id}::uuid AND message_id <> ${id} AND read_state IN ('read', 'check') AND duplicate_of IS NULL AND doc_type <> 'refund'
         AND sender_domain IS NOT DISTINCT FROM ${row.sender_domain} AND amount_local = ${k.total}::numeric AND currency = ${k.currency}
         AND (order_no = ${k.orderNo} OR invoice_no = ${k.invoiceNo}) ORDER BY sent_at LIMIT 1` : [];
-    await tx`UPDATE gmail_messages SET read_state = ${why ? 'check' : 'read'}, check_reason = ${why}, read_at = now(), doc_type = ${k.docType}, shop = ${k.shop}, category = ${k.category},
+    await tx`UPDATE gmail_messages SET read_state = ${why ? 'check' : 'read'}, check_reason = COALESCE(${why}, CASE WHEN check_reason = 'kept' THEN 'kept' END), read_at = now(), doc_type = ${k.docType}, shop = ${k.shop}, category = ${k.category},
       summary = ${k.facts.items[0]?.name ?? null}, amount_local = ${k.total}::numeric, currency = ${k.currency}, amount_usd6 = ${usd6?.toString() ?? null}::bigint, sent_on = ${k.spentOn}::date,
       pay_status = ${k.payStatus}, order_no = ${k.orderNo}, invoice_no = ${k.invoiceNo}, due_on = ${k.dueOn}, renews_on = ${k.renewsOn}, return_by = ${k.returnBy}, duplicate_of = ${twin?.message_id ?? null},
       facts = ${tx.json({ ...k.facts, ...(fx ? { fxRate: fx.rate, fxDate: fx.date } : {}) } as never)}

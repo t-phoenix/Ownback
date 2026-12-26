@@ -192,8 +192,8 @@ export const receipts: Receipts = {
 };
 
 export const gmail: GmailState = {
-  state: "found", enabled: true, email: "you@example.com", counts: { waiting: 14, toCheck: 2, read: 37 }, coveredFrom: "2026-08-14T00:00:00Z",
-  lastRun: { id: "r3", kind: "new", status: "done", from: "2026-11-10T00:00:00Z", to: "2026-11-14T09:12:00Z", checked: 41, found: 14, startedAt: "2026-11-14T09:12:00Z", finishedAt: "2026-11-14T09:12:20Z" },
+  state: "found", enabled: true, email: "you@example.com", counts: { waiting: 12, toCheck: 1, read: 2, filtered: 7 }, coveredFrom: "2026-08-14T00:00:00Z",
+  lastRun: { id: "r3", kind: "new", status: "done", from: "2026-11-10T00:00:00Z", to: "2026-11-14T09:12:00Z", checked: 41, found: 12, startedAt: "2026-11-14T09:12:00Z", finishedAt: "2026-11-14T09:12:20Z" },
 };
 export const gmailRuns: GmailRun[] = [gmail.lastRun!,
   { id: "r2", kind: "new", status: "failed", from: "2026-11-01T00:00:00Z", to: "2026-11-10T18:40:00Z", checked: 120, found: 6, startedAt: "2026-11-10T18:40:00Z", finishedAt: "2026-11-10T18:43:00Z", error: "google_busy" },
@@ -201,12 +201,17 @@ export const gmailRuns: GmailRun[] = [gmail.lastRun!,
 export const invoices: InvoiceRow[] = [
   { messageId: "i1", shop: "Amazon.in", summary: "", docType: "order", date: "2026-11-13", state: "found" },
   { messageId: "i2", shop: "Swiggy", summary: "", docType: "receipt", date: "2026-11-12", state: "found" },
+  ...Array.from({ length: 6 }, (_, k): InvoiceRow => ({ messageId: `z${k}`, shop: "Zomato", from: "zomato.com", summary: "", docType: "order", date: `2026-11-${String(12 - k).padStart(2, "0")}`, state: "found" })),
+  ...Array.from({ length: 3 }, (_, k): InvoiceRow => ({ messageId: `c${k}`, shop: "Cloud Hosting Services, Inc dba Cloud", from: "stripe.com", summary: "", docType: k ? "receipt" : "invoice", date: `2026-1${k ? 0 : 1}-0${9 - k}`, state: "found" })),
+  ...Array.from({ length: 5 }, (_, k): InvoiceRow => ({ messageId: `n${k}`, shop: "Morning Markets", from: "mail.example", summary: "", docType: "bill", date: `2026-11-0${9 - k}`, state: "ignored", checkReason: "newsletter" })),
+  { messageId: "t1", shop: "Coin Exchange", from: "coins.example", summary: "", docType: "order", date: "2026-11-08", state: "ignored", checkReason: "finance" },
+  { messageId: "r1", shop: "Old Shop", from: "old.example", summary: "", docType: "order", date: "2026-11-02", state: "ignored", checkReason: "removed" },
   { messageId: "i3", shop: "Croma", summary: "", docType: "invoice", date: "2026-11-11", state: "failed" },
   { messageId: "i4", shop: "Apple", summary: "iPhone 17 Pro 256GB", docType: "invoice", date: "2026-11-05", state: "read", local: { amount: "134900.00", currency: "INR" }, amountUsd6: u(1598.34), category: "electronics" },
   { messageId: "i5", shop: "A shop with a very long name that keeps going Private Limited", summary: "Running shoes", docType: "order", date: "2026-11-04", state: "check", checkReason: "total", local: { amount: "8995.00", currency: "INR" }, amountUsd6: u(106.58), category: "fashion" },
   { messageId: "i6", shop: "Nike", summary: "Running shoes", docType: "refund", date: "2026-11-02", state: "read", local: { amount: "8995.00", currency: "INR" }, amountUsd6: u(106.58), category: "fashion" },
 ];
-export const invoice: Invoice = { ...invoices[3], senderDomain: "email.apple.com", senderOk: true, receivedAt: "2026-11-05T10:00:00Z", payStatus: "paid", orderNo: "W1234567890", invoiceNo: "MA98765", dueOn: null, renewsOn: null, returnBy: "2026-11-19",
+export const invoice: Invoice = { ...invoices.find(i => i.messageId === "i4")!, senderDomain: "email.apple.com", senderOk: true, receivedAt: "2026-11-05T10:00:00Z", payStatus: "paid", orderNo: "W1234567890", invoiceNo: "MA98765", dueOn: null, renewsOn: null, returnBy: "2026-11-19",
   facts: { subtotal: "114322.03", tax: "20577.97", taxType: "GST", payMethod: "Card", fxRate: "84.40", fxDate: "2026-11-05", items: [{ name: "iPhone 17 Pro 256GB", brand: "Apple", qty: 1, lineTotal: "134900.00" }] } };
 export const aiCredit: AiCredit = { availableUsd6: "3412000", reservedUsd6: "0", canPay: true, feeBps: 1000, minUsd6: "100000", maxUsd6: "100000000", covers: { read: 6824, match: 139 }, history: [
   { id: "c4", kind: "charge", usd6: "-13024", at: "2026-11-14T09:20:00Z" }, { id: "c3", kind: "fee", usd6: "-400000", at: "2026-11-10T09:00:00Z" },

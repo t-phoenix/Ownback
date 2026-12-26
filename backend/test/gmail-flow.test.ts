@@ -12,7 +12,7 @@ import { addUser, testDb } from './helpers/db.js';
 const env = { ...process.env }, SECRET = 'MARKER-7f3a';
 let stop: () => Promise<void>, app: ReturnType<typeof createApp>, amy: string, bob: string, amySid: string, bobSid: string;
 const b64 = (s: string) => Buffer.from(s).toString('base64url');
-type Mail = { from?: string; subject: string; html: string; at?: string };
+type Mail = { from?: string; subject: string; html: string; at?: string; list?: boolean };
 const inbox = new Map<string, Mail>();
 const g = { scope: 'openid email https://www.googleapis.com/auth/gmail.readonly', revoked: false, limit: 0, sub: 'g-amy', calls: [] as string[], ai: (_mail: string): unknown => ({}), aiDown: false };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
@@ -30,7 +30,7 @@ const fakeFetch = async (input: string | URL | Request, init?: RequestInit) => {
     const id = u.pathname.split('/messages/')[1];
     if (!id) { const ids = [...inbox.keys()], p = Number(u.searchParams.get('pageToken') ?? 0); return json({ messages: ids.slice(p, p + 2).map((x) => ({ id: x })), ...(p + 2 < ids.length ? { nextPageToken: String(p + 2) } : {}) }); }
     const m = inbox.get(id)!;
-    return json({ id, internalDate: String(Date.parse(m.at ?? '2026-12-10T10:00:00Z')), payload: { mimeType: 'text/html', headers: [{ name: 'From', value: m.from ?? 'Acme <a@acme.com>' }, { name: 'Subject', value: m.subject }, { name: 'Authentication-Results', value: 'mx.google.com; dmarc=pass' }], ...(u.searchParams.get('format') === 'full' ? { body: { data: b64(m.html) } } : {}) } });
+    return json({ id, internalDate: String(Date.parse(m.at ?? '2026-12-10T10:00:00Z')), payload: { mimeType: 'text/html', headers: [{ name: 'From', value: m.from ?? 'Acme <a@acme.com>' }, { name: 'Subject', value: m.subject }, { name: 'Authentication-Results', value: 'mx.google.com; dmarc=pass' }, ...(m.list ? [{ name: 'List-Unsubscribe', value: '<https://x.test>' }] : [])], ...(u.searchParams.get('format') === 'full' ? { body: { data: b64(m.html) } } : {}) } });
   }
   if (u.host === 'router-api.0g.ai' && u.pathname.endsWith('/chat/completions')) {
     if (g.aiDown) return json({ error: SECRET }, 503);
@@ -216,6 +216,47 @@ describe('explain and fill jars', () => {
     expect(p).toMatchObject({ source: 'gmail', usd6: '20000000', saved: '0' }); expect(['ready', 'needs_review', 'not_listed']).toContain(p!.status);
     expect((await call('GET', '/insights?from=2026-12-01&to=2026-12-31')).body.spentUsd6).toBe('15000000'); // still counted once
     expect(await books()).toEqual([true, '0']);
+  });
+});
+
+describe('tidying up', () => {
+  const bulk = (action: string, ids: string[], sid = amySid) => call('POST', '/gmail/invoices/bulk', { action, ids }, sid);
+  const where = async (id: string) => { const [r] = await getSql()<{ s: string; w: string | null; n: string | null }[]>`SELECT read_state AS s, check_reason AS w, sender_name AS n FROM gmail_messages WHERE user_id = ${amy}::uuid AND message_id = ${id}`; return r && [r.s, r.w, r.n]; };
+  const again = async () => { await getSql()`UPDATE gmail_runs SET started_at = started_at - interval '1 minute'`; await fetchNow(); };
+  const news = 'Town Post <hi@mail.posts.test>', shop = 'Lamp Shop <hi@mail.posts.test>'; // two senders, one mail service
+  it('a newsletter waits under Filtered out, and is never counted or read', async () => {
+    inbox.set('n1', { from: news, subject: 'Council passes the parking bill', html: '', list: true }); inbox.set('n2', { from: shop, subject: 'Your invoice from Lamp Shop', html: '', list: true });
+    await again();
+    expect((await call('GET', '/gmail/state')).body).toMatchObject({ lastRun: { found: 1 }, counts: { filtered: 1 } });
+    expect((await call('GET', '/gmail/invoices?state=filtered')).body.items).toMatchObject([{ messageId: 'n1', shop: 'Town Post', state: 'ignored', checkReason: 'newsletter' }]);
+    expect((await call('GET', '/gmail/invoices?limit=500')).body.items.map((i: any) => i.messageId)).not.toContain('n1');
+    expect((await call('POST', '/ai/quote', { kind: 'read', ids: ['n1'] })).body.count).toBe(0);
+  });
+  it('restoring one trusts its sender from then on', async () => {
+    expect((await bulk('restore', ['n1'], bobSid)).body.ids).toEqual([]);
+    expect((await bulk('restore', ['n1'])).body.ids).toEqual(['n1']);
+    inbox.set('n3', { from: news, subject: 'The bill, explained', html: '', list: true }); await again();
+    expect(await where('n3')).toEqual(['found', null, 'Town Post']);
+  });
+  it('hiding a sender takes all of theirs, now and later, but not a neighbour on the same mail service', async () => {
+    const { ids } = (await bulk('hide_sender', ['n1'])).body;
+    expect(ids.sort()).toEqual(['n1', 'n3']);
+    inbox.set('n4', { from: news, subject: 'Your invoice', html: '' }); await again();
+    expect(await where('n4')).toEqual(['ignored', 'hidden_sender', 'Town Post']);
+    expect((await where('n2'))![0]).toBe('found');
+    await bulk('undo', ids); expect((await where('n1'))!.slice(0, 2)).toEqual(['found', null]);
+    await bulk('restore', ['n4']); inbox.set('n5', { from: news, subject: 'Your invoice', html: '' }); await again();
+    expect((await where('n5'))![0]).toBe('found');
+  });
+  it('remove can be undone, forget cannot, and a row being read is left alone', async () => {
+    await bulk('remove', ['n2']); expect((await where('n2'))!.slice(0, 2)).toEqual(['ignored', 'removed']);
+    await bulk('undo', ['n2']); expect((await where('n2'))![0]).toBe('found');
+    await getSql()`UPDATE gmail_messages SET read_state = 'queued' WHERE message_id = 'n3'`;
+    for (const a of ['remove', 'hide_sender', 'forget']) expect((await bulk(a, ['n3'])).body.ids, a).not.toContain('n3');
+    await bulk('forget', ['n1']); expect(await where('n1')).toEqual(['ignored', null, null]);
+    expect((await bulk('restore', ['n1'])).body.ids).toEqual([]);
+    expect((await bulk('sell', ['n1'])).status).toBe(400);
+    await getSql()`UPDATE gmail_messages SET read_state = 'found' WHERE message_id = 'n3'`;
   });
 });
 

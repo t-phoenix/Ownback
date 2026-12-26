@@ -27,7 +27,8 @@ import { Loans } from "./screens/lending";
 import { AddPurchase, Reading, ReadError, TypeIt, Confirm, Saved, startRead } from "./screens/add";
 import { Jars, BuyReview, BuyDone, SellReview, SellDone } from "./screens/buy";
 import { Receipts } from "./screens/receipts";
-import { GmailFinish, InvoiceDetail, Invoices } from "./screens/gmail";
+import { GmailFinish, InvoiceDetail } from "./screens/gmail";
+import { Invoices } from "./screens/invoice-list";
 import { Credit } from "./screens/credit";
 import { Insights } from "./screens/insights";
 import { Settings } from "./screens/settings";
@@ -75,7 +76,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
   const [dir, setDir] = useState<"fwd" | "back" | "left" | "right">("fwd");
   const [funds, setFunds] = useState<FundsChain | null>(null);
   const at = useRef(0); // this screen's place in the in-app history
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string; action?: { label: string; run: () => void } } | null>(null);
   const [dropping, setDropping] = useState(false);
   const [pull, setPull] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -105,10 +106,10 @@ export function Shell({ initialPath }: { initialPath: string }) {
     setDir("back"); history.replaceState({ i: 0 }, "", fallback); setPath(fallback); scrollTo({ top: 0 });
   }, []);
   const closeFunds = useCallback(() => setFunds(null), []);
-  const notify = useCallback((text: string) => {
+  const notify = useCallback((text: string, action?: { label: string; run: () => void }) => {
     clearTimeout(toastTimer.current);
-    setToast({ id: Date.now(), text });
-    toastTimer.current = setTimeout(() => setToast(null), 2400);
+    setToast({ id: Date.now(), text, action });
+    toastTimer.current = setTimeout(() => setToast(null), action ? 7000 : 2400);
   }, []);
   const ctx = useMemo(() => ({ navigate, back, notify, path }), [navigate, back, notify, path]);
 
@@ -243,7 +244,7 @@ export function Shell({ initialPath }: { initialPath: string }) {
       </main>
       {isTab && me && <TabBar path={route} navigate={navigate} />}
       {me && <FundsSheet chain={funds} onClose={closeFunds} />}
-      {toast && <div key={toast.id} className="toast" role="status">{toast.text}</div>}
+      {toast && <div key={toast.id} className="toast" role="status">{toast.text}{toast.action && <button onClick={() => { toast.action!.run(); setToast(null); }}>{toast.action.label}</button>}</div>}
       {dropping && <div className="drop-veil" aria-hidden="true"><div className="drop-card"><Upload size={28} /><strong>Drop your receipt</strong><span>Read by a private AI model on 0G. The photo is deleted after reading.</span></div></div>}
     </div>
   </App.Provider>;

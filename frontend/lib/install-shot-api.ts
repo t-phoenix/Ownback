@@ -24,7 +24,8 @@ export function installShotApi() {
   api.gmailState = async () => f.gmail;
   api.gmailRuns = async () => ({ runs: f.gmailRuns });
   api.gmailFetch = async () => ({ run: f.gmailRuns[0] });
-  api.invoices = async ({ state }) => ({ items: f.invoices.filter(i => state === "all" || (state === "found" ? ["found", "failed"].includes(i.state) : i.state === state)) });
+  api.invoices = async ({ state }) => ({ items: f.invoices.filter(i => state === "all" ? i.state !== "ignored" : state === "found" ? ["found", "failed"].includes(i.state) : i.state === (state === "filtered" ? "ignored" : state)) });
+  api.invoicesBulk = async (action, ids) => { for (const i of f.invoices) if (ids.includes(i.messageId)) Object.assign(i, action === "undo" || action === "restore" ? { state: "found", checkReason: undefined } : { state: "ignored", checkReason: action === "hide_sender" ? "hidden_sender" : "removed" }); return { ids }; };
   api.invoice = async (id) => ({ ...f.invoice, ...(f.invoices.find(i => i.messageId === id) ?? {}) });
   api.invoiceFix = async () => f.invoice;
   api.aiCredit = async () => f.aiCredit;

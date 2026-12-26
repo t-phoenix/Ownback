@@ -2,7 +2,7 @@
 
 /** AI credit: what it costs before it runs, paying for it in USDC, and the history (docs/22 § Money rules). */
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { CircleCheck, CircleStop, ExternalLink, Lock, TriangleAlert } from "lucide-react";
 import { useApp } from "../app-context";
 import { useSession } from "../session-context";
 import { ConfirmAction, Sheet, Spinner } from "../ui";
@@ -54,7 +54,7 @@ function payError(e: unknown, wallet: string) {
   return "Nothing was paid. Try again.";
 }
 
-const what = { read: ["Read", "invoice"], match: ["Match", "purchase"], explain: ["Explain this period", ""] } as const;
+const what = { read: ["Read", "email"], match: ["Match", "purchase"], explain: ["Explain this period", ""] } as const;
 
 /** Price first, then run: nothing is charged above the maximum shown, and only what it really cost. */
 export function AiSheet({ scope, title, onClose, onDone }: { scope: AiScope | null; title: string; onClose: () => void; onDone?: (j: AiJob) => void }) {
@@ -94,9 +94,10 @@ export function AiSheet({ scope, title, onClose, onDone }: { scope: AiScope | nu
   const [verb, noun] = what[scope.kind];
   return <Sheet open title={title} onClose={onClose}>
     {jobId ? <JobProgress job={job} onClose={onClose} /> : <>
-      {!quote && !err && <Skeleton h={120} />}
+      {!quote && !err && <div aria-busy="true"><Skeleton h={150} /><Skeleton h={48} r={99} mt={22} /></div>}
       {quote && quote.count === 0 && <p className="sub">Nothing here needs this.</p>}
       {quote && quote.count > 0 && <>
+        {scope.kind === "read" && <p className="sub gm-private"><Lock size={15} /> <span>A private AI opens these emails once, keeps the shop, items and amounts, and forgets the rest.</span></p>}
         <dl className="gm-facts">
           <div><dt>{noun ? `${verb} ${quote.count} ${noun}${quote.count > 1 ? "s" : ""}` : verb}</dt><dd>{BigInt(quote.estUsd6) < 10_000n ? "" : "about "}{fmtTiny(quote.estUsd6)}</dd></div>
           <div><dt>Never more than</dt><dd>{fmtTiny(quote.maxUsd6, true)}</dd></div>
@@ -112,6 +113,7 @@ export function AiSheet({ scope, title, onClose, onDone }: { scope: AiScope | nu
       </>}
     </>}
     {err && <p className="error" role="alert">{err}</p>}
+    {err && !quote && <button className="button quiet full" onClick={() => load(scope)}>Try again</button>}
   </Sheet>;
 }
 
@@ -134,20 +136,31 @@ export function useJob(id: string | null) {
   return job;
 }
 
+const doing = { read: "Reading your emails", match: "Finding who’s behind it", explain: "Writing your summary" } as const;
+
+/** One look for every AI task: what it's doing, how far along, and what it has cost so far. */
 export function JobProgress({ job, onClose }: { job: AiJob | null; onClose?: () => void }) {
   const [stopping, setStopping] = useState(false);
-  if (!job) return <Skeleton h={90} />;
-  const at = job.done + job.failed, running = job.status === "running";
-  const head = running ? `${job.kind === "match" ? "Matching" : job.kind === "read" ? "Reading" : "Thinking"}… ${job.total > 1 ? `${at} of ${job.total}` : ""}`
-    : job.status === "stopped" ? `Stopped after ${job.done}` : job.status === "failed" ? "This stopped early" : job.failed ? `${job.done} done, ${job.failed} couldn't be read` : "Done";
-  return <div className="gm-job" role="status">
-    <strong>{head}</strong>
-    <progress max={Math.max(1, job.total)} value={running ? at : Math.max(1, job.total)} aria-label="Progress" />
-    <p className="sub">{running ? "You can leave this page; it carries on." : job.status === "failed" ? `The AI service had trouble. You paid ${fmtTiny(job.spentUsd6)}; the rest of your credit is back.` : `It cost ${fmtTiny(job.spentUsd6)}.`}</p>
-    <div className="dock">
-      {running && <button className="button quiet full" disabled={stopping} onClick={async () => { setStopping(true); await api.aiStop(job.id).catch(() => setStopping(false)); }}>{stopping ? "Stopping…" : "Stop"}</button>}
-      {!running && onClose && <button className="button primary full" onClick={onClose}>Close</button>}
+  if (!job) return <Skeleton h={150} />;
+  const at = job.done + job.failed, running = job.status === "running", broke = job.status === "failed", lone = job.total <= 1;
+  const head = running ? doing[job.kind] : job.status === "stopped" ? "Stopped" : broke ? "This stopped early" : !job.done && job.failed ? "It couldn’t be read" : "All done";
+  const pct = Math.round((100 * at) / Math.max(1, job.total));
+  return <div className="gm-job">
+    <div className="gm-job-head">
+      <span className={`mini-icon ${broke ? "warn" : ""}`}>{running ? <Spinner size={22} /> : broke ? <TriangleAlert size={20} /> : job.status === "stopped" ? <CircleStop size={20} /> : <CircleCheck size={20} />}</span>
+      <div className="row-main"><strong role="status">{head}</strong><span className="row-sub wrap">{running ? "You can leave this page; it carries on." : broke ? "The AI service had trouble. What you didn’t use is back in your credit." : "Only what it really cost was taken from your credit."}</span></div>
+      {!lone && <span className="gm-pct">{pct}%</span>}
     </div>
+    {running && lone ? <div className="gm-meter" role="progressbar" aria-label={head} /> : <progress max={Math.max(1, job.total)} value={at} aria-label={head} />}
+    <dl className="gm-stats">
+      {!lone && <div><dt>Done</dt><dd>{job.done.toLocaleString()} <small>of {job.total.toLocaleString()}</small></dd></div>}
+      {!lone && job.failed > 0 && <div><dt>Couldn’t read</dt><dd>{job.failed.toLocaleString()} <small>free</small></dd></div>}
+      <div><dt>{running ? "Cost so far" : "It cost"}</dt><dd>{fmtTiny(job.spentUsd6)}</dd></div>
+    </dl>
+    {(running || onClose) && <div className="dock">
+      {running && <button className="button quiet full" disabled={stopping} onClick={async () => { setStopping(true); await api.aiStop(job.id).catch(() => setStopping(false)); }}>{stopping ? <><Spinner /> Stopping…</> : "Stop"}</button>}
+      {!running && onClose && <button className="button primary full" onClick={onClose}>Done</button>}
+    </div>}
   </div>;
 }
 
@@ -185,7 +198,7 @@ export function Credit() {
   return <div className="page narrow">
     <FlowHead title="AI credit" back="/settings" />
     <ErrorState error={credit.error} onRetry={credit.reload} />
-    {!d && !credit.error && <Skeleton h={140} />}
+    {!d && !credit.error && <div aria-busy="true"><Skeleton h={130} /><Skeleton h={250} mt={28} /></div>}
     {d && <>
       <section className="card gm-balance">
         <p className="micro">You have</p>
@@ -215,8 +228,8 @@ export function Credit() {
   </div>;
 }
 
-export function RunningJob({ id, onDone }: { id: string; onDone: () => void }) {
+export function RunningJob({ id, onDone }: { id: string; onDone: (j: AiJob) => void }) {
   const job = useJob(id);
-  useEffect(() => { if (job && job.status !== "running") onDone(); }, [job?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (job && job.status !== "running") onDone(job); }, [job?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   return <JobProgress job={job} />;
 }

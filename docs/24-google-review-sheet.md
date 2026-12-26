@@ -43,7 +43,7 @@ Google lists the kinds of app allowed to use this permission: email clients, bac
 > Ownback helps people keep track of what they buy. With Gmail connected, it finds the user's own invoices, receipts, orders and refunds, and shows them as one list with spending totals, upcoming renewals, bills still to pay and return deadlines. Users can also set aside a small share of a purchase to invest in the companies behind it.
 
 **2. Why do you need gmail.readonly?**
-> The amount, items, tax and due dates are in the body of the email or in an attached PDF. When the user presses "Fetch new invoices", we run a Gmail search for purchase emails and read the sender, subject and date of the results to build a list. We open an email only when the user chooses it. We never send, change, label or delete mail.
+> The amount, items, tax and due dates are in the body of the email or in an attached PDF. When the user presses "Fetch new invoices", we run a Gmail search for purchase emails and read the sender, subject and date of the results, and whether they were sent to a mailing list, to build a list. We open an email only when the user chooses it. We never send, change, label or delete mail.
 
 **3. Why won't a narrower scope work?**
 > gmail.metadata doesn't return the body or attachments, and it doesn't allow the search parameter, so we would have to go through the whole mailbox. gmail.readonly is the narrowest scope that can search and read an invoice. We don't request modify, compose or send.

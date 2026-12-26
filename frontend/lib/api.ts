@@ -158,9 +158,9 @@ export type DepositAddress = { chain: string; address: string; minUsd6: Usd6; sa
 export type DepositWatch = { checkedAt: string; deposit?: { id: string; chain: string; amountUsd6: Usd6; status: string } };
 /* docs/22: Gmail invoices, AI credit and Insights */
 export type GmailRun = { id: string; kind: "first" | "new" | "older"; status: "running" | "done" | "stopped" | "failed"; from: string; to: string; checked: number; found: number; startedAt: string; finishedAt?: string; error?: "revoked" | "google_busy" | "ours" };
-export type GmailState = { state: "none" | "no_access" | "scanning" | "found" | "caught_up" | "revoked"; enabled?: boolean; email?: string; counts?: { waiting: number; toCheck: number; read: number }; lastRun?: GmailRun; coveredFrom?: string };
-export type InvoiceState = "found" | "queued" | "read" | "check" | "failed";
-export type InvoiceRow = { messageId: string; shop: string; summary: string; docType: string | null; date: string; state: InvoiceState; local?: { amount: string; currency: string }; amountUsd6?: Usd6; category?: string; checkReason?: string; duplicateOf?: string; purchaseId?: string };
+export type GmailState = { state: "none" | "no_access" | "scanning" | "found" | "caught_up" | "revoked"; enabled?: boolean; email?: string; counts?: { waiting: number; toCheck: number; read: number; filtered?: number }; lastRun?: GmailRun; coveredFrom?: string };
+export type InvoiceState = "found" | "queued" | "read" | "check" | "failed" | "ignored";
+export type InvoiceRow = { messageId: string; /** The sender's domain. */ from?: string | null; shop: string; summary: string; docType: string | null; date: string; state: InvoiceState; local?: { amount: string; currency: string }; amountUsd6?: Usd6; category?: string; checkReason?: string; duplicateOf?: string; purchaseId?: string };
 export type InvoiceFacts = { legalName?: string | null; subtotal?: string | null; tax?: string | null; taxType?: string | null; sellerTaxId?: string | null; shipping?: string | null; discount?: string | null; tip?: string | null; payMethod?: string | null; trialEndsOn?: string | null; deliveryOn?: string | null; billingPeriod?: string | null; every?: string | null; fxRate?: string; fxDate?: string; items?: { name: string; brand?: string | null; qty: number; lineTotal?: string | null }[] };
 export type Invoice = InvoiceRow & { senderDomain: string | null; senderOk: boolean | null; receivedAt?: string; payStatus: string | null; orderNo: string | null; invoiceNo: string | null; dueOn: string | null; renewsOn: string | null; returnBy: string | null; facts: InvoiceFacts };
 export type InvoiceFix = { shop: string; total: string; currency: string; date: string; category: string };
@@ -331,9 +331,10 @@ export const api = {
   gmailStop: () => send<void>("DELETE", "/gmail/scan"),
   gmailRuns: () => get<{ runs: GmailRun[] }>("/gmail/runs"),
   gmailDisconnect: (forget: boolean) => send<void>("DELETE", `/gmail?facts=${forget ? "delete" : "keep"}`),
-  invoices: (o: { state: "all" | "found" | "read" | "check"; q?: string; from?: string; to?: string; before?: string; limit?: number }) => get<{ items: InvoiceRow[]; nextBefore?: string }>(`/gmail/invoices?${new URLSearchParams({ state: o.state, ...(o.q ? { q: o.q } : {}), ...(o.from ? { from: o.from } : {}), ...(o.to ? { to: o.to } : {}), ...(o.before ? { before: o.before } : {}), limit: String(o.limit ?? 100) })}`),
+  invoices: (o: { state: "all" | "found" | "read" | "check" | "filtered"; q?: string; from?: string; to?: string; before?: string; limit?: number }) => get<{ items: InvoiceRow[]; nextBefore?: string }>(`/gmail/invoices?${new URLSearchParams({ state: o.state, ...(o.q ? { q: o.q } : {}), ...(o.from ? { from: o.from } : {}), ...(o.to ? { to: o.to } : {}), ...(o.before ? { before: o.before } : {}), limit: String(o.limit ?? 100) })}`),
   invoice: (id: string) => get<Invoice>(`/gmail/invoices/${encodeURIComponent(id)}`),
   invoiceFix: (id: string, fix: InvoiceFix) => send<Invoice>("PATCH", `/gmail/invoices/${encodeURIComponent(id)}`, fix),
+  invoicesBulk: (action: "remove" | "hide_sender" | "undo" | "restore" | "forget", ids: string[]) => send<{ ids: string[] }>("POST", "/gmail/invoices/bulk", { action, ids }),
   invoiceForget: (id: string) => send<void>("DELETE", `/gmail/invoices/${encodeURIComponent(id)}`),
   aiQuote: (s: AiScope) => send<AiQuote>("POST", "/ai/quote", s),
   aiStart: (s: AiScope, maxUsd6: Usd6) => send<{ jobId: string }>("POST", "/ai/jobs", { ...s, maxUsd6 }),

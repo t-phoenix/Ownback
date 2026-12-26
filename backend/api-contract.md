@@ -418,8 +418,9 @@ Off unless `GMAIL_ENABLED` and `AI_CREDIT_ENABLED`. Types: `frontend/lib/api.ts`
 | POST | `/api/gmail/finish` | `{ code, state }` → `{ email }`. `VALIDATION` with `gmail_state` or `gmail_scope` |
 | POST / DELETE | `/api/gmail/scan` | Fetch new invoices, or `{ months }` further back (0 = everything) → `{ run }` · stop |
 | GET | `/api/gmail/runs` | Run history, newest first, 50 |
-| GET | `/api/gmail/invoices?state,from,to,q,before,limit` | `{ items, nextBefore? }` |
+| GET | `/api/gmail/invoices?state,from,to,q,before,limit` | `{ items, nextBefore? }`. `state`: `all`, `found`, `read`, `check`, `filtered` |
 | GET / PATCH / DELETE | `/api/gmail/invoices/:id` | Detail · confirm or correct · forget |
+| POST | `/api/gmail/invoices/bulk` | `{ action: 'remove' \| 'hide_sender' \| 'undo' \| 'restore' \| 'forget', ids }` (1 to 2,000) → `{ ids }` it changed. Rows being read are never touched (docs/22 § Filtered out) |
 | DELETE | `/api/gmail?facts=keep\|delete` | Disconnect and revoke at Google |
 | POST | `/api/ai/quote` | `{ kind: 'read' \| 'match' \| 'explain', ids?, from?, to? }` → count, estimate, maximum, shortfall |
 | POST | `/api/ai/jobs` | The same plus `maxUsd6` the user agreed to → `{ jobId }`. `QUOTE_EXPIRED`, `AI_CREDIT_LOW`, `JOB_RUNNING` |

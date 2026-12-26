@@ -1645,3 +1645,40 @@ button.ln-tr:not(:disabled):hover { background: var(--soft-2); } button.ln-tr:fo
 .gm-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gm-rank-val { font-weight: 600; font-variant-numeric: tabular-nums; } .gm-points { margin: 10px 0 0; padding-left: 20px; } .gm-points li + li { margin-top: 6px; }
 @media (min-width: 900px) { .gm-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; } }
 @media (forced-colors: active) { .gm-col i, .gm-ranked i { background: CanvasText; } }
+
+/* Invoices: list, selection and progress (docs/22). */
+.iv-layout { display: grid; gap: 20px; } .iv-layout > * { min-width: 0; } .iv-side { display: grid; gap: 14px; align-content: start; }
+.iv-tabs { margin-top: 0; margin-bottom: 12px; }
+.iv-tools { display: grid; gap: 10px; margin-bottom: 12px; } .iv-by button { padding: 0 14px; }
+.iv-note, .gm-private { display: flex; gap: 8px; margin: 0 0 12px; } .iv-note svg, .gm-private svg { flex: none; margin-top: 2px; }
+.iv-all { display: flex; align-items: center; min-height: 44px; padding-right: 16px; font-size: 14px; font-weight: 600; } .iv-total { margin-left: auto; color: var(--muted); font-weight: 500; }
+.iv-tick { flex: none; width: 48px; align-self: stretch; min-height: 44px; display: grid; place-items: center; cursor: pointer; }
+.tick:indeterminate { border-color: var(--primary); background: linear-gradient(var(--primary), var(--primary)) center / 12px 3px no-repeat, var(--surface); } .tick:disabled { opacity: .4; cursor: default; }
+.iv-head, .iv-row { display: flex; align-items: center; transition: background var(--t); } .iv-sender + .iv-sender, .iv-row + .iv-row { border-top: 1px solid var(--line); }
+.iv-open { flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; text-align: left; color: var(--ink); } .iv-tick + .iv-open { padding-left: 0; }
+div.iv-open { cursor: pointer; } .iv-open .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.iv-chev { flex: none; color: var(--muted); transition: transform var(--t); } .open > .iv-head .iv-chev { transform: rotate(180deg); }
+.iv-hide { flex: none; width: 44px; height: 44px; margin-right: 4px; color: var(--muted); }
+.iv-rows { background: var(--paper); border-top: 1px solid var(--line); animation: fade 160ms ease both; } .iv-rows .iv-open { min-height: 56px; }
+.iv-head:has(.tick:checked), .iv-row.picked { background: var(--soft); }
+@media (hover: hover) { .iv-hide:hover { background: var(--paper-2); color: var(--ink); } .iv-open:hover .row-title { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; } }
+.iv-month + .iv-month { margin-top: 22px; } .iv-month h2 { margin-left: 4px; }
+.iv-pages { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+.iv-bar { position: sticky; bottom: calc(12px + var(--safe-b)); z-index: 6; display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 8px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); animation: fade 160ms ease both; }
+.iv-bar .icon-btn { width: 44px; height: 44px; flex: none; } .iv-count { margin-right: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; } .iv-bar .button { padding: 0 16px; }
+.mini-icon.warn { background: var(--warn-soft); color: var(--warn); }
+.gm-email { overflow: hidden; text-overflow: ellipsis; } .gm-kind { margin-bottom: 12px; } .gm-legal svg { vertical-align: -2px; }
+.gm-meter { position: relative; height: 8px; border-radius: 99px; overflow: hidden; background: var(--paper-2); } .gm-meter::after { content: ""; position: absolute; inset: 0 60% 0 0; border-radius: 99px; background: var(--primary); animation: gm-slide 1.4s ease-in-out infinite; }
+@keyframes gm-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.gm-job { gap: 14px; } .gm-job-head { display: flex; align-items: center; gap: 12px; } .gm-job-head .ob-spin { margin: 0; } .gm-pct { font: 700 22px var(--font-display); font-variant-numeric: tabular-nums; } .gm-job .dock { margin-top: 4px; }
+.gm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin: 0; } .gm-stats > div { padding: 10px 12px; border-radius: 14px; background: var(--paper-2); min-width: 0; }
+.gm-stats dt { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); } .gm-stats dd { margin: 2px 0 0; font: 700 18px var(--font-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .gm-stats small { font: 500 12.5px var(--font-body); color: var(--muted); }
+.gm-axis + .gm-stats, .gm-table + .gm-stats { margin-top: 16px; }
+.gm-rank-name svg { margin-right: 8px; vertical-align: -3px; color: var(--on-soft); }
+.gm-ghost { display: flex; align-items: flex-end; gap: 6px; height: 190px; margin-top: 18px; } .gm-ghost span { flex: 1; border-radius: 4px 4px 0 0; }
+.toast button { margin: -6px -8px -6px 12px; min-height: 32px; padding: 0 12px; border-radius: 99px; background: var(--paper); color: var(--ink); font-weight: 700; }
+@media (max-width: 599px) { .iv-head .iv-open { gap: 10px; padding-right: 4px; } .iv-head .iv-hide { margin-right: 0; } .iv-act span, .iv-count span { display: none; } .iv-bar .iv-act { width: 48px; padding: 0; flex: none; } }
+@media (min-width: 600px) { .iv-tools { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (min-width: 1100px) { .iv-layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; } .iv-side { order: 2; position: sticky; top: 28px; } .iv-side .gm-fetch { display: grid; } }
+@media (prefers-reduced-motion: reduce) { .gm-meter::after { animation: none; inset: 0; opacity: .5; } .iv-chev, .iv-rows, .iv-bar { transition: none; animation: none; } }
+@media (forced-colors: active) { .iv-head:has(.tick:checked), .iv-row.picked { outline: 2px solid Highlight; outline-offset: -2px; } .gm-meter::after { background: Highlight; } .tick { appearance: auto; -webkit-appearance: auto; } }

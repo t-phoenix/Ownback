@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { content, docTypeOf, envelope, visibleText } from '../src/lib/gmail/email.js';
+import { content, docTypeOf, searchQuery, envelope, visibleText } from '../src/lib/gmail/email.js';
 import { amountsIn, doubt, fromJsonLd, keep, parseEmailRead } from '../src/lib/gmail/facts.js';
 import { windowFor } from '../src/lib/gmail/fetch.js';
 import { toPico } from '../src/lib/og/cost.js';
@@ -15,6 +15,37 @@ describe('headers', () => {
     expect(docTypeOf('Your order has shipped')).toBeNull();
     expect(docTypeOf('Big sale today')).toBeNull();
     expect(docTypeOf('Refund for your cancelled order')).toBe('refund');
+  });
+});
+
+describe('what counts as an invoice', () => {
+  const skip = (subject: string, o: { from?: string; list?: boolean; label?: string } = {}) => {
+    const m = msg(o.from ?? 'Shop <a@shop.com>', subject);
+    if (o.list !== false) m.payload.headers.push({ name: 'List-Unsubscribe', value: '<https://shop.com/u>' });
+    const e = envelope({ ...m, labelIds: ['INBOX', o.label ?? 'CATEGORY_UPDATES'] });
+    return e.docType ? e.skip : 'none';
+  };
+  it('sets newsletters aside, even when a headline says bill or refund', () => {
+    for (const s of ['Senate passes the farm bill', 'Rates Rise | The Refund Nobody Expected | Oil Falls', "The Port Bill's Unlikely Winner", 'Your Garden Just Raised Your Water Bill', 'The Budget Bill Hit $2 Trillion', 'How the new bill 2027 changes tax', 'The code behind "Payment Successful"', 'Your policy is due for renewal', 'Refund Behind the Retailer’s Margin'])
+      expect(skip(s), s).toBe('newsletter');
+    expect(skip('A bill for you', { from: 'Market Daily <a@x.com>', list: false })).toBe('newsletter');
+    expect(skip('Same bill, more cashback', { list: false, label: 'CATEGORY_PROMOTIONS' })).toBe('newsletter');
+  });
+  it('keeps real receipts that are sent through a mailing-list tool', () => {
+    for (const s of ['Your receipt from Acme Inc #1000-0001', 'New invoice from Acme (#AB-00008)', 'Payment received for Acme invoice (#AB-00008)', 'Your Foodie order from Pizza Place', 'Your Grocer order was successfully delivered', 'Order Successful', 'Order confirmed', 'Tax Invoice', 'GST Invoice For the Month of Oct', 'Cloud: Your invoice is available', 'This is your receipt', 'Receipt for your ride', 'Refund for your cancelled order', 'Your refund has been processed', 'Your Acme mobile bill for December', 'Order #12345', 'Thank you for your order', 'Your booking confirmation', 'Your plan has been renewed', 'Receipt'])
+      expect(skip(s), s).toBeNull();
+  });
+  it('sets trades and statements aside, but not the broker’s own invoice', () => {
+    for (const s of ['SIP Order Executed - ABC', 'Limit order filled', 'Your card statement is ready']) expect(skip(s, { list: false }), s).toBe('finance');
+    expect(skip('Tax invoice for your buy order', { list: false })).toBeNull();
+    expect(skip('Your Farmers Market order from Joe')).toBeNull();
+  });
+  it('ignores baskets and disputes, and leaves loose words alone when a person wrote', () => {
+    for (const s of ['Complete your order today', 'A nudge to finalize your order', 'Your refund dispute was escalated']) expect(skip(s), s).toBe('none');
+    expect(skip('Electricity bill', { list: false })).toBeNull();
+  });
+  it('asks Gmail for the loose words only outside promotions', () => {
+    expect(searchQuery(new Date(0), new Date(1000))).toContain('(subject:(bill OR refund OR renewal) -category:promotions -category:social -category:forums)');
   });
 });
 

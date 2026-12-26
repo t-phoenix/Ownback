@@ -7,7 +7,7 @@ export type AppCtx = {
   navigate: Navigate;
   /** Go to the screen the user really came from; `fallback` when this screen was opened directly. */
   back: (fallback: string) => void;
-  notify: (message: string) => void; path: string;
+  notify: (message: string, action?: { label: string; run: () => void }) => void; path: string;
 };
 
 export const App = createContext<AppCtx>({ navigate: () => {}, back: () => {}, notify: () => {}, path: "/" });

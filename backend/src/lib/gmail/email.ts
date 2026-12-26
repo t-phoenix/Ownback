@@ -11,21 +11,41 @@ const WORDS: [DocType, RegExp][] = [
   ['order', /\border\b|\bpurchase\b|\bbooking\b|\bitinerary\b|\bticket(s)?\b/i],
 ];
 const NOISE = /\b(shipped|dispatched|out for delivery|arriving|has been delivered|was delivered|rate your|review your|how was|feedback|abandoned|left (something )?in your (cart|bag)|cancel(l)?ed)\b/i;
+/** Never a purchase, whatever other word is in the subject. */
+const NUDGE = /\b(complete|finish|finali[sz]e) your (order|purchase|booking|payment)\b|\bin your (cart|bag)\b|\bdispute\b/i;
+/** Investments and account statements: money, but not something bought. */
+const FINANCE = /\bsip (order|purchase|instal\w*)\b|\b(buy|sell|limit|gtt|stop[- ]loss) order\b|\border (executed|filled)\b|\btrade (executed|confirm\w*)\b|\bcontract note\b|\bstatement\b/i;
+/**
+ * What a mailing-list email must say to count. News headlines use "bill" and "refund" too ("Congress passes the chip bill"),
+ * so a single word isn't enough; many real receipts are sent through mailing-list tools, so they can't just be dropped either.
+ */
+const CLEAR = new RegExp([
+  String.raw`\b(invoice|receipt|order|booking|bill|payment)\s*(no\.?|number|id)?\s*[:(#-]*\s*(?=[\w/-]*\d)[\w/-]{5,}`, // carries its number
+  String.raw`\b(your|new|tax|gst|this is your|e-?)\s?(invoice|receipt)\b`, String.raw`\b(invoice|receipt) (from|for|of|is)\b`, String.raw`^\W*(invoice|receipt|refund)\W*$`,
+  String.raw`\byour [^|]{0,40}\border (from|with|is|has|was|of|for|confirm\w*)\b`, String.raw`\border (confirm\w*|placed|successful|received)\b`,
+  String.raw`\b(booking|reservation) confirm\w*`, String.raw`\byour (e-?ticket|itinerary)\b`,
+  String.raw`^\W*(your )?payment (received|successful|confirm\w*|of|to)\b`, String.raw`\byou paid\b`, String.raw`\bthank(s| you) for (your )?(order|payment|purchase|paying|shopping)`,
+  String.raw`\byour [^|]{0,20}\brefund (of|for|is|has|was)\b`, String.raw`\brefund (for your|issued|processed|initiated|credited|successful)\b`,
+  String.raw`\byour (\S+ ){0,3}bill (is|for|of|dated|has)\b`, String.raw`\bsubscription (payment|confirm\w*|receipt|renewed)\b`, String.raw`\b(has been|was) renewed\b`,
+].join('|'), 'i');
+const BULK_LABEL = new Set(['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS']);
+const NEWS_NAME = /newsletter|digest|\b(daily|weekly|brief|news)\b/i;
 
 /** What Gmail is asked for. Free: only headers are read for the matches. */
 export function searchQuery(from: Date, to: Date): string {
   const s = (d: Date) => Math.floor(d.getTime() / 1000);
-  return `(category:purchases OR subject:(invoice OR receipt OR bill OR refund OR renewal OR "order confirmation" OR "your order" OR "payment received" OR "payment successful")) after:${s(from)} before:${s(to)}`;
+  return `(category:purchases OR subject:(invoice OR receipt OR "order confirmation" OR "your order" OR "payment received" OR "payment successful") OR (subject:(bill OR refund OR renewal) -category:promotions -category:social -category:forums)) after:${s(from)} before:${s(to)}`;
 }
 /** null: not a document about money (parcel updates, review requests). The subject is only looked at here and never kept. */
 export function docTypeOf(subject: string): DocType | null {
+  if (NUDGE.test(subject)) return null;
   const hit = WORDS.find(([, re]) => re.test(subject))?.[0] ?? null;
   return NOISE.test(subject) && hit !== 'refund' && hit !== 'invoice' && hit !== 'receipt' ? null : hit;
 }
 
 const header = (h: Header[] | undefined, name: string) => h?.filter((x) => x.name.toLowerCase() === name).map((x) => x.value) ?? [];
 const TWO_PART = /\.(co|com|net|org|gov|ac|edu)\.[a-z]{2}$/;
-export type Envelope = { shop: string | null; domain: string | null; genuine: boolean; docType: DocType | null; sentAt: Date };
+export type Envelope = { shop: string | null; domain: string | null; genuine: boolean; docType: DocType | null; /** Why it's probably not an invoice; it waits under "Filtered out". */ skip: 'newsletter' | 'finance' | null; sentAt: Date };
 export function envelope(m: Message): Envelope {
   const h = m.payload?.headers;
   const from = header(h, 'from')[0] ?? '';
@@ -34,9 +54,12 @@ export function envelope(m: Message): Envelope {
   const name = from.includes('<') ? from.slice(0, from.lastIndexOf('<')).replace(/^\s*"?|"?\s*$/g, '').trim() : '';
   // Only Gmail's own verdict counts; a sender can write any other Authentication-Results line.
   const auth = header(h, 'authentication-results').find((v) => /^\s*mx\.google\.com\s*;/i.test(v)) ?? '';
+  const subject = header(h, 'subject')[0] ?? '', docType = docTypeOf(subject);
+  const bulk = header(h, 'list-unsubscribe').length > 0 || header(h, 'list-id').length > 0 || /bulk|list/i.test(header(h, 'precedence')[0] ?? '') || !!m.labelIds?.some((l) => BULK_LABEL.has(l)) || NEWS_NAME.test(name);
   return {
     shop: name && !name.includes('@') ? name.slice(0, 80) : domain, domain, genuine: /\bdmarc=pass\b/i.test(auth),
-    docType: docTypeOf(header(h, 'subject')[0] ?? ''), sentAt: new Date(Number(m.internalDate ?? 0)),
+    docType, skip: !docType ? null : docType !== 'invoice' && docType !== 'receipt' && FINANCE.test(subject) ? 'finance' : bulk && !CLEAR.test(subject) ? 'newsletter' : null,
+    sentAt: new Date(Number(m.internalDate ?? 0)),
   };
 }
 

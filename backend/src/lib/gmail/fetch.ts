@@ -51,27 +51,37 @@ export async function runFetch(id: string): Promise<void> {
   const [run] = await sql<Run[]>`UPDATE gmail_runs SET lease_until = now() + interval '3 minutes' WHERE id = ${id}::uuid AND status = 'running' AND (lease_until IS NULL OR lease_until < now()) RETURNING *`;
   if (!run) return;
   try {
+    // Shops share mail services' domains, so a sender is the domain and the name together.
+    const key = (domain: string | null, name: string | null) => `${domain ?? ''}\n${name ?? ''}`;
+    const said = await sql<{ d: string | null; n: string | null; hidden: boolean }[]>`SELECT sender_domain AS d, sender_name AS n, bool_or(check_reason = 'hidden_sender') AS hidden FROM gmail_messages
+      WHERE user_id = ${run.user_id}::uuid AND check_reason IN ('hidden_sender', 'kept') GROUP BY 1, 2`;
+    const choice = new Map(said.map((s) => [key(s.d, s.n), s.hidden]));
     let page = run.page_token;
     do {
       const list = await listMessages(run.user_id, searchQuery(run.from_at, run.to_at), page);
       const ids = (list?.messages ?? []).map((m) => m.id).filter((x) => /^[\w-]{1,64}$/.test(x));
       const known = new Set((await sql<{ message_id: string }[]>`SELECT message_id FROM gmail_messages WHERE user_id = ${run.user_id}::uuid AND message_id = ANY(${ids})`).map((r) => r.message_id));
-      let found = 0;
       const fresh = ids.filter((x) => !known.has(x));
+      // shortcut: a restart inside a page counts that page's emails again in "checked"; keep a per-page offset if that number ever matters.
+      const count = async (checked: number, found: number) => (await sql`UPDATE gmail_runs SET checked = checked + ${checked}, found = found + ${found}, lease_until = now() + interval '3 minutes' WHERE id = ${id}::uuid AND status = 'running' RETURNING 1`).length > 0;
+      if (!(await count(ids.length - fresh.length, 0))) return; // stopped or disconnected
       for (let i = 0; i < fresh.length; i += 5) {
+        let found = 0;
         const batch = await Promise.all(fresh.slice(i, i + 5).map((x) => messageHeaders(run.user_id, x)));
         for (const m of batch) {
           const e = m && envelope(m);
           if (!e?.docType) continue;
-          const added = await sql`INSERT INTO gmail_messages (user_id, message_id, sender_domain, sender_name, sender_ok, doc_type, sent_at, sent_on, status)
-            SELECT ${run.user_id}::uuid, ${m!.id}, ${e.domain}, ${e.shop}, ${e.genuine}, ${e.docType}, ${e.sentAt}, ${e.sentAt.toISOString().slice(0, 10)}::date, 'new'
+          const hidden = choice.get(key(e.domain, e.shop)), why = hidden ? 'hidden_sender' : hidden === false ? null : e.skip; // the user's word beats ours
+          const added = await sql`INSERT INTO gmail_messages (user_id, message_id, sender_domain, sender_name, sender_ok, doc_type, sent_at, sent_on, status, read_state, check_reason)
+            SELECT ${run.user_id}::uuid, ${m!.id}, ${e.domain}, ${e.shop}, ${e.genuine}, ${e.docType}, ${e.sentAt}, ${e.sentAt.toISOString().slice(0, 10)}::date, 'new', ${why ? 'ignored' : 'found'}, ${why}
             WHERE EXISTS (SELECT 1 FROM gmail_connections WHERE user_id = ${run.user_id}::uuid) ON CONFLICT DO NOTHING RETURNING 1`;
-          found += added.length;
+          if (!why) found += added.length;
         }
+        if (!(await count(batch.length, found))) return;
         await wait(PACE_MS * batch.length);
       }
       page = list?.nextPageToken ?? null;
-      const still = await sql`UPDATE gmail_runs SET checked = checked + ${ids.length}, found = found + ${found}, page_token = ${page}, lease_until = now() + interval '3 minutes' WHERE id = ${id}::uuid AND status = 'running' RETURNING 1`;
+      const still = await sql`UPDATE gmail_runs SET page_token = ${page}, lease_until = now() + interval '3 minutes' WHERE id = ${id}::uuid AND status = 'running' RETURNING 1`;
       if (!still.length) return; // stopped or disconnected
     } while (page);
     await sql.begin(async (tx) => {

@@ -66,7 +66,7 @@ export async function finishConnect(userId: string, code: string, state: string)
   await sql.begin(async (tx) => {
     const [old] = await tx<{ google_sub: string }[]>`SELECT google_sub FROM gmail_connections WHERE user_id = ${userId}::uuid FOR UPDATE`;
     if (old && old.google_sub !== id.sub) { // another mailbox: its window starts afresh, and unread rows can't be opened with the new sign-in
-      await tx`DELETE FROM gmail_messages WHERE user_id = ${userId}::uuid AND read_state IN ('found', 'queued', 'failed')`;
+      await tx`DELETE FROM gmail_messages WHERE user_id = ${userId}::uuid AND read_state IN ('found', 'queued', 'failed', 'ignored')`;
       await tx`DELETE FROM gmail_runs WHERE user_id = ${userId}::uuid`;
     }
     await tx`INSERT INTO gmail_connections (user_id, google_sub, email, scopes, refresh_token_enc, state) VALUES (${userId}::uuid, ${id.sub!}, ${id.email!}, ${[GMAIL_SCOPE]}, ${locked}, 'caught_up')
@@ -121,9 +121,9 @@ async function get<T>(userId: string, path: string): Promise<T | null> {
 
 export type Header = { name: string; value: string };
 export type Part = { mimeType?: string; filename?: string; headers?: Header[]; body?: { size?: number; data?: string; attachmentId?: string }; parts?: Part[] };
-export type Message = { id: string; internalDate?: string; payload?: Part };
+export type Message = { id: string; labelIds?: string[]; internalDate?: string; payload?: Part };
 export const listMessages = (userId: string, q: string, pageToken?: string | null) =>
   get<{ messages?: { id: string }[]; nextPageToken?: string }>(userId, `/messages?${new URLSearchParams({ q, maxResults: '100', ...(pageToken ? { pageToken } : {}) })}`);
-export const messageHeaders = (userId: string, id: string) => get<Message>(userId, `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Authentication-Results`);
+export const messageHeaders = (userId: string, id: string) => get<Message>(userId, `/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Authentication-Results&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Id&metadataHeaders=Precedence`);
 export const fullMessage = (userId: string, id: string) => get<Message>(userId, `/messages/${id}?format=full`);
 export const attachment = async (userId: string, id: string, att: string) => { const r = await get<{ data?: string }>(userId, `/messages/${id}/attachments/${encodeURIComponent(att)}`); return r?.data ? Buffer.from(r.data, 'base64url') : null; };
